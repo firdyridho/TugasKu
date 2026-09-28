@@ -41,7 +41,8 @@ $tasks = $conn->query("
         ct.deadline ASC
 ")->fetch_all(MYSQLI_ASSOC);
 
-$counts = $conn->query("
+
+$countsRes = $conn->query("
     SELECT 
         COUNT(*) as total,
         SUM(CASE WHEN status = 'belum' THEN 1 ELSE 0 END) as belum,
@@ -49,24 +50,61 @@ $counts = $conn->query("
         SUM(CASE WHEN status = 'selesai' THEN 1 ELSE 0 END) as selesai
     FROM course_tasks 
     WHERE course_id = $courseId AND user_id = $userId
-")->fetch_assoc();
+");
+$counts = ($countsRes && ($cr = $countsRes->fetch_assoc())) ? $cr : ['total' => 0, 'belum' => 0, 'progres' => 0, 'selesai' => 0];
 
 // Fetch uploads by type
-$materi  = $conn->query("SELECT * FROM uploads WHERE course_id = $courseId AND user_id = $userId AND tipe = 'materi' ORDER BY created_at DESC")->fetch_all(MYSQLI_ASSOC);
-$soal    = $conn->query("SELECT * FROM uploads WHERE course_id = $courseId AND user_id = $userId AND tipe = 'soal' ORDER BY created_at DESC")->fetch_all(MYSQLI_ASSOC);
-$jawaban = $conn->query("SELECT * FROM uploads WHERE course_id = $courseId AND user_id = $userId AND tipe = 'jawaban' ORDER BY created_at DESC")->fetch_all(MYSQLI_ASSOC);
-$allUploads = $conn->query("SELECT * FROM uploads WHERE course_id = $courseId AND user_id = $userId ORDER BY created_at DESC")->fetch_all(MYSQLI_ASSOC);
+$matRes = $conn->query("SELECT * FROM uploads WHERE course_id = $courseId AND user_id = $userId AND tipe = 'materi' ORDER BY created_at DESC");
+$materi = $matRes ? $matRes->fetch_all(MYSQLI_ASSOC) : [];
 
-// Fetch interactive study questions (both linked to course tasks and independent class questions)
-$studyQuestions = $conn->query("
+$soalRes = $conn->query("SELECT * FROM uploads WHERE course_id = $courseId AND user_id = $userId AND tipe = 'soal' ORDER BY created_at DESC");
+$soal = $soalRes ? $soalRes->fetch_all(MYSQLI_ASSOC) : [];
+
+$jawabanRes = $conn->query("SELECT * FROM uploads WHERE course_id = $courseId AND user_id = $userId AND tipe = 'jawaban' ORDER BY created_at DESC");
+$jawaban = $jawabanRes ? $jawabanRes->fetch_all(MYSQLI_ASSOC) : [];
+
+$allUploadsRes = $conn->query("SELECT * FROM uploads WHERE course_id = $courseId AND user_id = $userId ORDER BY created_at DESC");
+$allUploads = $allUploadsRes ? $allUploadsRes->fetch_all(MYSQLI_ASSOC) : [];
+
+// Pastikan tabel study_questions ada
+@$conn->query("CREATE TABLE IF NOT EXISTS study_questions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    course_id INT NULL,
+    org_id INT NULL,
+    task_type ENUM('course', 'org', 'none') DEFAULT 'none',
+    task_id INT NULL,
+    judul VARCHAR(255) NOT NULL,
+    pertanyaan LONGTEXT NOT NULL,
+    jawaban LONGTEXT NULL,
+    catatan LONGTEXT NULL,
+    sumber VARCHAR(255) NULL,
+    tingkat_kesulitan ENUM('mudah', 'sedang', 'sulit') DEFAULT 'sedang',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_user (user_id),
+    INDEX idx_course (course_id),
+    INDEX idx_task (task_type, task_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+$sqRes = @$conn->query("
     SELECT sq.*, ct.judul AS task_judul 
     FROM study_questions sq
     LEFT JOIN course_tasks ct ON (ct.id = sq.task_id AND sq.task_type = 'course')
     WHERE sq.user_id = $userId AND (sq.course_id = $courseId OR (sq.task_type = 'course' AND ct.course_id = $courseId))
     ORDER BY sq.created_at DESC
-")->fetch_all(MYSQLI_ASSOC);
+");
+if (!$sqRes) {
+    $sqRes = @$conn->query("
+        SELECT sq.*, NULL AS task_judul 
+        FROM study_questions sq
+        WHERE sq.user_id = $userId AND sq.course_id = $courseId
+        ORDER BY sq.created_at DESC
+    ");
+}
+$studyQuestions = $sqRes ? $sqRes->fetch_all(MYSQLI_ASSOC) : [];
 
-$allCourseTasks = $conn->query("SELECT id, judul FROM course_tasks WHERE course_id = $courseId AND user_id = $userId ORDER BY deadline ASC, id DESC")->fetch_all(MYSQLI_ASSOC);
+$allTasksRes = $conn->query("SELECT id, judul FROM course_tasks WHERE course_id = $courseId AND user_id = $userId ORDER BY deadline ASC, id DESC");
+$allCourseTasks = $allTasksRes ? $allTasksRes->fetch_all(MYSQLI_ASSOC) : [];
 
 require_once __DIR__ . '/../includes/header.php';
 

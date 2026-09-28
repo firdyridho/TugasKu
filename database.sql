@@ -129,29 +129,30 @@ CREATE TABLE study_questions (
     pertanyaan LONGTEXT NOT NULL,
     jawaban LONGTEXT NULL,
     catatan LONGTEXT NULL,
+    sumber VARCHAR(255) NULL,
     tingkat_kesulitan ENUM('mudah', 'sedang', 'sulit') DEFAULT 'sedang',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_user (user_id),
     INDEX idx_course (course_id),
-    INDEX idx_task (task_type, task_id),
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    INDEX idx_task (task_type, task_id)
 );
 
 CREATE TABLE org_materials (
     id INT AUTO_INCREMENT PRIMARY KEY,
     org_id INT NOT NULL,
     user_id INT NOT NULL,
+    org_task_id INT NULL,
     judul VARCHAR(255) NOT NULL,
-    tipe ENUM('notulensi', 'materi', 'dokumen', 'lainnya') DEFAULT 'notulensi',
+    tipe ENUM('notulensi', 'materi', 'panduan', 'dokumen', 'lainnya') DEFAULT 'notulensi',
     tanggal DATE NULL,
     konten LONGTEXT NULL,
     link_url TEXT NULL,
+    file_url TEXT NULL,
     nama_file VARCHAR(255) NULL,
     path_file VARCHAR(255) NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_org (org_id),
     INDEX idx_user (user_id),
-    FOREIGN KEY (org_id) REFERENCES organisations(id) ON DELETE CASCADE,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    INDEX idx_task (org_task_id)
 );
 

@@ -104,27 +104,35 @@ if (!empty($portalUrl) && (preg_match('~^https?://~i', $portalUrl) || filter_var
 }
 
 // Fetch Materials / Uploads linked to this task
+$materials = [];
 if ($type === 'course') {
     $courseId = (int)$task['course_id'];
-    $materials = $conn->query("
+    $matRes = $conn->query("
         SELECT * FROM uploads 
         WHERE user_id = $userId AND (course_task_id = $taskId OR (course_id = $courseId AND course_task_id IS NULL))
         ORDER BY CASE WHEN course_task_id = $taskId THEN 0 ELSE 1 END, created_at DESC
-    ")->fetch_all(MYSQLI_ASSOC);
+    ");
 } else {
-    $materials = $conn->query("
+    $matRes = $conn->query("
         SELECT * FROM uploads 
         WHERE user_id = $userId AND org_task_id = $taskId
         ORDER BY created_at DESC
-    ")->fetch_all(MYSQLI_ASSOC);
+    ");
+}
+if ($matRes) {
+    $materials = $matRes->fetch_all(MYSQLI_ASSOC);
 }
 
 // Fetch Questions (Bank Soal & Jawaban) linked to this task
-$questions = $conn->query("
+$questions = [];
+$qRes = $conn->query("
     SELECT * FROM study_questions 
     WHERE user_id = $userId AND task_type = '$type' AND task_id = $taskId 
     ORDER BY id ASC
-")->fetch_all(MYSQLI_ASSOC);
+");
+if ($qRes) {
+    $questions = $qRes->fetch_all(MYSQLI_ASSOC);
+}
 
 require_once __DIR__ . '/../includes/header.php';
 

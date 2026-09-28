@@ -35,16 +35,17 @@ if ($filter === 'active') {
     $whereFilter = "AND ot.status = 'selesai'";
 }
 
-$tasks = $conn->query("
+$tasksRes = $conn->query("
     SELECT ot.* FROM org_tasks ot 
     WHERE ot.org_id = $orgId AND ot.user_id = $userId $whereFilter 
     ORDER BY 
         CASE ot.status WHEN 'progres' THEN 0 WHEN 'belum' THEN 1 ELSE 2 END,
         ot.deadline ASC
-")->fetch_all(MYSQLI_ASSOC);
+");
+$tasks = $tasksRes ? $tasksRes->fetch_all(MYSQLI_ASSOC) : [];
 
 // Counts per status
-$counts = $conn->query("
+$countRes = $conn->query("
     SELECT 
         COUNT(*) as total,
         SUM(CASE WHEN status = 'belum' THEN 1 ELSE 0 END) as belum,
@@ -52,7 +53,10 @@ $counts = $conn->query("
         SUM(CASE WHEN status = 'selesai' THEN 1 ELSE 0 END) as selesai
     FROM org_tasks 
     WHERE org_id = $orgId AND user_id = $userId
-")->fetch_assoc();
+");
+$counts = ($countRes && ($cr = $countRes->fetch_assoc())) ? $cr : [
+    'total' => 0, 'belum' => 0, 'progres' => 0, 'selesai' => 0
+];
 
 // Filter Materi & Notulensi
 $matFilter = $_GET['mat_filter'] ?? 'all';
@@ -61,16 +65,60 @@ if (in_array($matFilter, ['notulensi', 'materi', 'panduan', 'lainnya'])) {
     $matWhere = "AND om.tipe = '" . $conn->real_escape_string($matFilter) . "'";
 }
 
-$materials = $conn->query("
+// Pastikan tabel org_materials dan kolom org_task_id ada
+@$conn->query("CREATE TABLE IF NOT EXISTS org_materials (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    org_id INT NOT NULL,
+    user_id INT NOT NULL,
+    org_task_id INT NULL,
+    judul VARCHAR(255) NOT NULL,
+    tipe ENUM('notulensi', 'materi', 'panduan', 'dokumen', 'lainnya') DEFAULT 'notulensi',
+    tanggal DATE NULL,
+    konten LONGTEXT NULL,
+    link_url TEXT NULL,
+    file_url TEXT NULL,
+    nama_file VARCHAR(255) NULL,
+    path_file VARCHAR(255) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_org (org_id),
+    INDEX idx_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+@$conn->query("ALTER TABLE org_materials ADD COLUMN org_task_id INT NULL AFTER user_id");
+@$conn->query("ALTER TABLE org_materials ADD COLUMN file_url TEXT NULL AFTER link_url");
+
+$materials = [];
+$matQuery = "
     SELECT om.*, ot.judul AS task_judul 
     FROM org_materials om
     LEFT JOIN org_tasks ot ON ot.id = om.org_task_id
     WHERE om.org_id = $orgId AND om.user_id = $userId $matWhere
     ORDER BY om.tanggal DESC, om.created_at DESC
-")->fetch_all(MYSQLI_ASSOC);
+";
+$matRes = @$conn->query($matQuery);
+if (!$matRes) {
+    // Fallback jika join org_task_id gagal
+    $matRes = @$conn->query("
+        SELECT om.*, NULL AS task_judul 
+        FROM org_materials om
+        WHERE om.org_id = $orgId AND om.user_id = $userId $matWhere
+        ORDER BY om.tanggal DESC, om.created_at DESC
+    ");
+}
+if ($matRes) {
+    $materials = $matRes->fetch_all(MYSQLI_ASSOC);
+}
 
-$totalMaterialsCount = (int)($conn->query("SELECT COUNT(*) as c FROM org_materials WHERE org_id = $orgId AND user_id = $userId")->fetch_assoc()['c'] ?? 0);
-$allOrgTasks = $conn->query("SELECT id, judul FROM org_tasks WHERE org_id = $orgId AND user_id = $userId ORDER BY deadline ASC, id DESC")->fetch_all(MYSQLI_ASSOC);
+$totalMaterialsCount = 0;
+$cntRes = @$conn->query("SELECT COUNT(*) as c FROM org_materials WHERE org_id = $orgId AND user_id = $userId");
+if ($cntRes && ($cntRow = $cntRes->fetch_assoc())) {
+    $totalMaterialsCount = (int)$cntRow['c'];
+}
+
+$allOrgTasks = [];
+$allTasksRes = @$conn->query("SELECT id, judul FROM org_tasks WHERE org_id = $orgId AND user_id = $userId ORDER BY deadline ASC, id DESC");
+if ($allTasksRes) {
+    $allOrgTasks = $allTasksRes->fetch_all(MYSQLI_ASSOC);
+}
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
