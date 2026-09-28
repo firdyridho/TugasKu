@@ -171,131 +171,130 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <?php if ($activeTab === 'todo'): ?>
-    <!-- TAB 1: TO-DO LIST HARIAN (PER TANGGAL TERTENTU) -->
-
-    <!-- Baris Navigasi Tanggal -->
-    <div class="todo-date-nav">
-        <div style="display: flex; align-items: center; gap: 0.5rem;">
-            <a href="?tab=todo&date=<?= $prevDate ?>" class="btn btn-secondary btn-sm" title="Kemarin">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
-                Kemarin
-            </a>
-            <?php if (!$isToday): ?>
-                <a href="?tab=todo&date=<?= date('Y-m-d') ?>" class="btn btn-ghost btn-sm" title="Kembali ke Hari Ini">
-                    Hari Ini
-                </a>
-            <?php endif; ?>
-        </div>
-
-        <div class="todo-date-title">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            <h2><?= $formattedFullDate ?></h2>
-            <?php if ($isToday): ?>
-                <span class="badge badge-blue">Hari Ini</span>
-            <?php endif; ?>
-        </div>
-
-        <div style="display: flex; align-items: center; gap: 0.5rem;">
-            <input type="date" value="<?= $selectedDate ?>" class="form-control" style="width: auto; height: 35px; padding: 4px 8px; font-size: 0.85rem;" onchange="window.location.href='<?= BASE_URL ?>/jadwal/?tab=todo&date='+this.value" title="Pilih Tanggal Spesifik">
-            <a href="?tab=todo&date=<?= $nextDate ?>" class="btn btn-secondary btn-sm" title="Besok">
-                Besok
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-            </a>
-        </div>
-    </div>
-
-    <!-- 7-Hari Strip Selector (Minggu Terpilih) -->
-    <div style="display: flex; align-items: center; gap: 0.35rem; margin-bottom: 1.25rem;">
-        <a href="?tab=todo&date=<?= $prevWeekDate ?>" class="btn btn-ghost btn-sm" style="padding: 0.65rem 0.5rem;" title="1 Minggu Sebelumnya">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
-        </a>
-        <div class="todo-week-strip" style="flex: 1; margin-bottom: 0;">
-            <?php foreach ($weekDays as $w): ?>
-                <?php
-                $wDate = $w['date'];
-                $hasData = isset($weekCounts[$wDate]);
-                $cTotal = $hasData ? (int)$weekCounts[$wDate]['total'] : 0;
-                $cDone = $hasData ? (int)$weekCounts[$wDate]['completed'] : 0;
-                $isAllDone = ($cTotal > 0 && $cDone === $cTotal);
-                ?>
-                <a href="?tab=todo&date=<?= $wDate ?>" class="todo-day-pill <?= $w['isSelected'] ? 'active' : '' ?> <?= $w['isToday'] ? 'is-today' : '' ?>">
-                    <span class="todo-pill-day"><?= $w['dayName'] ?></span>
-                    <span class="todo-pill-num"><?= $w['dayNum'] ?></span>
-                    <?php if ($w['isToday']): ?>
-                        <span class="todo-pill-today-tag">Hari ini</span>
-                    <?php elseif ($cTotal > 0): ?>
-                        <div class="<?= $isAllDone ? 'todo-pill-dot-done' : 'todo-pill-dot' ?>" title="<?= $cDone ?>/<?= $cTotal ?> selesai"></div>
-                    <?php else: ?>
-                        <div style="height: 6px; margin-top: 2px;"></div>
-                    <?php endif; ?>
-                </a>
-            <?php endforeach; ?>
-        </div>
-        <a href="?tab=todo&date=<?= $nextWeekDate ?>" class="btn btn-ghost btn-sm" style="padding: 0.65rem 0.5rem;" title="1 Minggu Berikutnya">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-        </a>
-    </div>
-
-    <!-- Kartu Progress Harian -->
-    <div class="todo-progress-card">
-        <div class="todo-progress-header">
-            <div>
-                <span style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary);">
-                    Progress To-Do <?= $selectedDayName ?> (<?= $selectedDayNum ?> <?= $bulanIndo[$selectedMonthNum] ?>)
-                </span>
-                <span id="todoStatsText" style="font-size: 0.84rem; color: var(--text-secondary); margin-left: 0.5rem;">
-                    <?= $completedTodos ?> dari <?= $totalTodos ?> to-do selesai
-                </span>
+    <!-- UNIFIED HERO CARD (APPLE/NOTION STYLE DATE WIDGET, WEEK STRIP & PROGRESS) -->
+    <div class="todo-hero-card">
+        <!-- Top Section: Date Info & Quick Navigation -->
+        <div class="todo-hero-top">
+            <div class="todo-hero-date-info">
+                <!-- Mini Calendar Badge -->
+                <div class="todo-cal-badge" title="<?= $formattedFullDate ?>">
+                    <span class="todo-cal-badge-month"><?= substr($bulanIndo[$selectedMonthNum], 0, 3) ?></span>
+                    <span class="todo-cal-badge-day"><?= $selectedDayNum ?></span>
+                </div>
+                <div>
+                    <div class="todo-hero-title-row">
+                        <h2 class="todo-hero-heading"><?= $formattedFullDate ?></h2>
+                        <?php if ($isToday): ?>
+                            <span class="badge badge-blue">Hari Ini</span>
+                        <?php endif; ?>
+                    </div>
+                    <div class="todo-hero-meta">
+                        <span id="todoStatsSummary">
+                            <strong><?= $completedTodos ?></strong> dari <strong><?= $totalTodos ?></strong> to-do selesai
+                        </span>
+                        <span>&bull;</span>
+                        <span id="todoStatsPercentBadge" style="font-weight: 700; color: var(--accent);"><?= $percentCompleted ?>%</span>
+                    </div>
+                </div>
             </div>
-            <span id="todoStatsPercent" style="font-size: 0.95rem; font-weight: 800; color: var(--accent);">
-                <?= $percentCompleted ?>%
-            </span>
+
+            <!-- Controls (Nav buttons & Date picker) -->
+            <div class="todo-hero-controls">
+                <div class="todo-nav-btn-group">
+                    <a href="?tab=todo&date=<?= $prevDate ?>" class="btn" title="Hari Sebelumnya (<?= date('d/m', strtotime($prevDate)) ?>)">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+                        <span>Kemarin</span>
+                    </a>
+                    <a href="?tab=todo&date=<?= date('Y-m-d') ?>" class="btn <?= $isToday ? 'active' : '' ?>" title="Hari Ini">
+                        Hari Ini
+                    </a>
+                    <a href="?tab=todo&date=<?= $nextDate ?>" class="btn" title="Hari Berikutnya (<?= date('d/m', strtotime($nextDate)) ?>)">
+                        <span>Besok</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                    </a>
+                </div>
+                <div class="todo-custom-date">
+                    <input type="date" value="<?= $selectedDate ?>" class="form-control" onchange="window.location.href='<?= BASE_URL ?>/jadwal/?tab=todo&date='+this.value" title="Pilih Tanggal Spesifik">
+                </div>
+            </div>
         </div>
-        <div class="todo-progress-track">
-            <div id="todoProgressBar" class="todo-progress-fill" style="width: <?= $percentCompleted ?>%;"></div>
+
+        <!-- Middle Section: 7-Day Week Strip -->
+        <div class="todo-hero-week">
+            <a href="?tab=todo&date=<?= $prevWeekDate ?>" class="todo-week-arrow" title="1 Minggu Sebelumnya" aria-label="1 Minggu Sebelumnya">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+            </a>
+            <div class="todo-week-pills" id="todoWeekPills">
+                <?php foreach ($weekDays as $w): ?>
+                    <?php
+                    $wDate = $w['date'];
+                    $hasData = isset($weekCounts[$wDate]);
+                    $cTotal = $hasData ? (int)$weekCounts[$wDate]['total'] : 0;
+                    $cDone = $hasData ? (int)$weekCounts[$wDate]['completed'] : 0;
+                    $isAllDone = ($cTotal > 0 && $cDone === $cTotal);
+                    ?>
+                    <a href="?tab=todo&date=<?= $wDate ?>" class="todo-day-pill <?= $w['isSelected'] ? 'active' : '' ?> <?= $w['isToday'] ? 'is-today' : '' ?>">
+                        <span class="todo-pill-day"><?= $w['dayName'] ?></span>
+                        <span class="todo-pill-num"><?= $w['dayNum'] ?></span>
+                        <?php if ($w['isToday']): ?>
+                            <span class="todo-pill-today-tag">Hari ini</span>
+                        <?php elseif ($cTotal > 0): ?>
+                            <div class="<?= $isAllDone ? 'todo-pill-dot-done' : 'todo-pill-dot' ?>" title="<?= $cDone ?>/<?= $cTotal ?> selesai"></div>
+                        <?php else: ?>
+                            <div style="height: 6px; margin-top: 2px;"></div>
+                        <?php endif; ?>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+            <a href="?tab=todo&date=<?= $nextWeekDate ?>" class="todo-week-arrow" title="1 Minggu Berikutnya" aria-label="1 Minggu Berikutnya">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+            </a>
         </div>
-        <?php if ($totalTodos > 0 && $completedTodos === $totalTodos): ?>
-            <div id="todoCheerAlert" style="margin-top: 0.5rem; font-size: 0.84rem; font-weight: 600; color: var(--success); display: flex; align-items: center; gap: 0.4rem;">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+
+        <!-- Bottom Section: Slim Progress Bar -->
+        <div class="todo-hero-progress">
+            <div class="todo-progress-track">
+                <div id="todoProgressBar" class="todo-progress-fill" style="width: <?= $percentCompleted ?>%;"></div>
+            </div>
+            <div id="todoCheerAlert" style="display: <?= ($totalTodos > 0 && $completedTodos === $totalTodos) ? 'flex' : 'none' ?>; margin-top: 0.5rem; font-size: 0.82rem; font-weight: 600; color: var(--success); align-items: center; gap: 0.4rem;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
                 Luar biasa! Seluruh to-do pada hari ini sudah berhasil Anda selesaikan!
             </div>
-        <?php else: ?>
-            <div id="todoCheerAlert" style="display: none; margin-top: 0.5rem; font-size: 0.84rem; font-weight: 600; color: var(--success); align-items: center; gap: 0.4rem;">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                Luar biasa! Seluruh to-do pada hari ini sudah berhasil Anda selesaikan!
-            </div>
-        <?php endif; ?>
+        </div>
     </div>
 
-    <!-- Quick Add Form (Cepat & Praktis) -->
+    <!-- Quick Add Form (Cepat & Responsif) -->
     <div class="todo-quick-card">
         <form method="POST" action="<?= BASE_URL ?>/proses" class="todo-quick-form">
             <input type="hidden" name="action" value="add_todo">
             <input type="hidden" name="tanggal" value="<?= $selectedDate ?>">
             
-            <div style="flex: 1; min-width: 220px;">
+            <div class="todo-quick-input-group">
                 <input type="text" name="judul" class="form-control" placeholder="Tulis to-do baru untuk hari ini (tekan Enter untuk simpan)..." required autocomplete="off">
             </div>
             
-            <div style="width: 120px;">
-                <input type="time" name="jam" class="form-control" placeholder="Waktu" title="Jam / Waktu Kegiatan (Opsional)">
-            </div>
+            <div class="todo-quick-options">
+                <div class="todo-quick-time">
+                    <input type="time" name="jam" class="form-control" placeholder="Waktu" title="Jam / Waktu Kegiatan (Opsional)">
+                </div>
 
-            <div style="width: 120px;">
-                <select name="prioritas" class="form-control" title="Prioritas">
-                    <option value="sedang">Sedang</option>
-                    <option value="tinggi">Tinggi</option>
-                    <option value="rendah">Rendah</option>
-                </select>
-            </div>
+                <div class="todo-quick-priority">
+                    <select name="prioritas" class="form-control" title="Prioritas">
+                        <option value="sedang">Sedang</option>
+                        <option value="tinggi">Tinggi</option>
+                        <option value="rendah">Rendah</option>
+                    </select>
+                </div>
 
-            <button type="submit" class="btn btn-primary" style="white-space: nowrap;">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                Tambah
-            </button>
-            <button type="button" class="btn btn-ghost" onclick="openModal('addTodoModal')" title="Tambah to-do dengan catatan lengkap">
-                Opsi Lengkap...
-            </button>
+                <button type="submit" class="btn btn-primary todo-quick-submit">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <span>Tambah</span>
+                </button>
+                <button type="button" class="btn btn-ghost todo-quick-detail-btn" onclick="openModal('addTodoModal')" title="Tambah to-do dengan catatan lengkap">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                    <span>Rincian...</span>
+                </button>
+            </div>
         </form>
     </div>
 
@@ -303,18 +302,18 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="todo-filter-bar">
         <div class="todo-filter-pills">
             <button type="button" class="todo-filter-btn active" onclick="filterTodos('all', this)">
-                Semua (<span id="countFilterAll"><?= $totalTodos ?></span>)
+                Semua <span class="todo-filter-count" id="countFilterAll">(<?= $totalTodos ?>)</span>
             </button>
             <button type="button" class="todo-filter-btn" onclick="filterTodos('pending', this)">
-                Belum Selesai (<span id="countFilterPending"><?= $pendingTodos ?></span>)
+                Belum Selesai <span class="todo-filter-count" id="countFilterPending">(<?= $pendingTodos ?>)</span>
             </button>
             <button type="button" class="todo-filter-btn" onclick="filterTodos('completed', this)">
-                Selesai (<span id="countFilterDone"><?= $completedTodos ?></span>)
+                Selesai <span class="todo-filter-count" id="countFilterDone">(<?= $completedTodos ?>)</span>
             </button>
         </div>
 
         <?php if (!empty($todos)): ?>
-            <div class="search-box">
+            <div class="search-box todo-search-box">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                 <input type="text" class="search-input" placeholder="Cari to-do hari ini..." data-search-target=".todo-item" data-search-empty="searchTodoEmpty">
             </div>
@@ -350,7 +349,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="todo-item <?= $isDone ? 'todo-done' : '' ?>" data-id="<?= $todo['id'] ?>" data-status="<?= $isDone ? 'completed' : 'pending' ?>">
                     <!-- Checkbox Bulat Interaktif -->
                     <button type="button" class="todo-check-btn" onclick="toggleTodoStatus(<?= $todo['id'] ?>, this)" title="<?= $isDone ? 'Tandai belum selesai' : 'Tandai selesai' ?>" aria-checked="<?= $isDone ? 'true' : 'false' ?>">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                     </button>
 
                     <!-- Konten To-Do -->
@@ -375,11 +374,13 @@ require_once __DIR__ . '/../includes/header.php';
 
                     <!-- Tombol Aksi -->
                     <div class="todo-item-actions">
-                        <button type="button" class="btn btn-ghost btn-sm" data-todo="<?= htmlspecialchars(json_encode($todo), ENT_QUOTES, 'UTF-8') ?>" onclick="openEditTodoModal(this)" title="Edit To-Do">
-                            Edit
+                        <button type="button" class="btn btn-ghost btn-sm todo-action-btn" data-todo="<?= htmlspecialchars(json_encode($todo), ENT_QUOTES, 'UTF-8') ?>" onclick="openEditTodoModal(this)" title="Edit To-Do" aria-label="Edit">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                            <span class="todo-action-text">Edit</span>
                         </button>
-                        <a href="<?= BASE_URL ?>/proses?action=delete_todo&id=<?= $todo['id'] ?>&date=<?= $selectedDate ?>" class="btn btn-danger-ghost btn-sm" onclick="return confirm('Hapus to-do ini?')" title="Hapus To-Do">
-                            Hapus
+                        <a href="<?= BASE_URL ?>/proses?action=delete_todo&id=<?= $todo['id'] ?>&date=<?= $selectedDate ?>" class="btn btn-danger-ghost btn-sm todo-action-btn" onclick="return confirm('Hapus to-do ini?')" title="Hapus To-Do" aria-label="Hapus">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                            <span class="todo-action-text">Hapus</span>
                         </a>
                     </div>
                 </div>
@@ -390,28 +391,28 @@ require_once __DIR__ . '/../includes/header.php';
     <!-- Integrasi dengan Rutinitas Mingguan di Hari yang Sama -->
     <?php if (!empty($dayRoutines)): ?>
         <div class="todo-routine-box">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
+            <div class="todo-routine-header">
                 <div style="display: flex; align-items: center; gap: 0.5rem;">
                     <div style="width: 8px; height: 8px; border-radius: 50%; background: var(--accent);"></div>
                     <span style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary);">
-                        Jadwal Rutin Anda di Hari <?= $selectedDayName ?>
+                        Jadwal Rutin di Hari <?= $selectedDayName ?>
                     </span>
-                    <span class="badge badge-gray" style="font-size: 0.72rem;"><?= count($dayRoutines) ?> kegiatan rutin</span>
+                    <span class="badge badge-gray" style="font-size: 0.72rem;"><?= count($dayRoutines) ?> rutinitas</span>
                 </div>
                 <a href="?tab=rutin" class="btn btn-ghost btn-sm" style="font-size: 0.78rem;">
                     Kelola Rutinitas &rarr;
                 </a>
             </div>
-            <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.85rem;">
-                Kegiatan rutin mingguan di hari <?= $selectedDayName ?> bisa langsung Anda jadikan To-Do untuk tanggal ini dengan menekan tombol <strong>"+ Jadikan To-Do"</strong>:
+            <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+                Kegiatan rutin mingguan di hari <?= $selectedDayName ?> bisa langsung Anda jadikan To-Do untuk tanggal ini:
             </p>
-            <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+            <div class="todo-routine-list">
                 <?php foreach ($dayRoutines as $r): ?>
-                    <div style="display: flex; align-items: center; justify-content: space-between; background: var(--bg-hover); padding: 0.65rem 0.85rem; border-radius: var(--radius-sm); gap: 0.75rem; flex-wrap: wrap;">
-                        <div style="display: flex; align-items: center; gap: 0.5rem;">
-                            <div style="width: 8px; height: 8px; border-radius: 2px; background: <?= htmlspecialchars($r['warna'] ?: '#6366f1') ?>;"></div>
+                    <div class="todo-routine-item-row">
+                        <div style="display: flex; align-items: center; gap: 0.5rem; min-width: 0;">
+                            <div style="width: 8px; height: 8px; border-radius: 2px; background: <?= htmlspecialchars($r['warna'] ?: '#6366f1') ?>; flex-shrink: 0;"></div>
                             <span style="font-size: 0.88rem; font-weight: 600; color: var(--text-primary);"><?= htmlspecialchars($r['judul']) ?></span>
-                            <span style="font-size: 0.78rem; color: var(--text-muted);">&bull; <?= substr($r['jam_mulai'], 0, 5) ?> - <?= substr($r['jam_selesai'], 0, 5) ?> WIB</span>
+                            <span style="font-size: 0.78rem; color: var(--text-muted); white-space: nowrap;">&bull; <?= substr($r['jam_mulai'], 0, 5) ?> - <?= substr($r['jam_selesai'], 0, 5) ?> WIB</span>
                             <?php if ($r['tempat']): ?>
                                 <span style="font-size: 0.78rem; color: var(--text-muted);">(<?= htmlspecialchars($r['tempat']) ?>)</span>
                             <?php endif; ?>
@@ -420,7 +421,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <input type="hidden" name="action" value="copy_routine_to_todo">
                             <input type="hidden" name="schedule_id" value="<?= $r['id'] ?>">
                             <input type="hidden" name="tanggal" value="<?= $selectedDate ?>">
-                            <button type="submit" class="btn btn-secondary btn-sm" style="font-size: 0.75rem; padding: 0.25rem 0.65rem;">
+                            <button type="submit" class="btn btn-secondary btn-sm" style="font-size: 0.75rem; padding: 0.3rem 0.65rem;">
                                 + Jadikan To-Do
                             </button>
                         </form>
@@ -479,7 +480,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <?php
                             $color = htmlspecialchars($s['warna'] ?: '#6366f1');
                             ?>
-                            <div class="data-card">
+                            <div class="data-card" style="border-left: 3.5px solid <?= $color ?>;">
                                 <div class="data-card-header">
                                     <div style="display: flex; align-items: center; gap: 0.5rem;">
                                         <div style="width: 10px; height: 10px; border-radius: 3px; background: <?= $color ?>;"></div>
@@ -798,20 +799,25 @@ function updateTodoProgress() {
     const bar = document.getElementById('todoProgressBar');
     if (bar) bar.style.width = percent + '%';
 
-    const pText = document.getElementById('todoStatsPercent');
-    if (pText) pText.textContent = percent + '%';
+    const pBadge = document.getElementById('todoStatsPercentBadge') || document.getElementById('todoStatsPercent');
+    if (pBadge) pBadge.textContent = percent + '%';
 
-    const sText = document.getElementById('todoStatsText');
-    if (sText) sText.textContent = completed + ' dari ' + total + ' to-do selesai';
+    const sSummary = document.getElementById('todoStatsSummary');
+    if (sSummary) {
+        sSummary.innerHTML = '<strong>' + completed + '</strong> dari <strong>' + total + '</strong> to-do selesai';
+    } else {
+        const sText = document.getElementById('todoStatsText');
+        if (sText) sText.textContent = completed + ' dari ' + total + ' to-do selesai';
+    }
 
     const fAll = document.getElementById('countFilterAll');
-    if (fAll) fAll.textContent = total;
+    if (fAll) fAll.textContent = '(' + total + ')';
 
     const fPending = document.getElementById('countFilterPending');
-    if (fPending) fPending.textContent = pending;
+    if (fPending) fPending.textContent = '(' + pending + ')';
 
     const fDone = document.getElementById('countFilterDone');
-    if (fDone) fDone.textContent = completed;
+    if (fDone) fDone.textContent = '(' + completed + ')';
 
     const cheer = document.getElementById('todoCheerAlert');
     if (cheer) {
@@ -855,6 +861,16 @@ function openEditTodoModal(btn) {
         console.error('Error parsing todo:', e);
     }
 }
+
+// Auto center active pill pada layar mobile
+document.addEventListener('DOMContentLoaded', function() {
+    const activePill = document.querySelector('.todo-day-pill.active');
+    if (activePill && window.innerWidth <= 768) {
+        setTimeout(function() {
+            activePill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }, 150);
+    }
+});
 </script>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
