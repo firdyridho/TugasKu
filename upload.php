@@ -5,27 +5,53 @@ requireLogin();
 $userId = $_SESSION['user_id'];
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    redirect('/kuliah/');
+    redirect('/dashboard/');
 }
 
-$courseId   = (int)($_POST['course_id'] ?? 0);
-$taskId     = !empty($_POST['course_task_id']) ? (int)$_POST['course_task_id'] : null;
-$tipe       = in_array($_POST['tipe'] ?? '', ['soal', 'materi', 'jawaban']) ? $_POST['tipe'] : 'materi';
-$judul      = sanitize($_POST['judul'] ?? '');
-$modeUpload = sanitize($_POST['mode_upload'] ?? 'file'); // 'file' atau 'link'
-$linkUrl    = trim($_POST['link_url'] ?? '');
+$courseId     = !empty($_POST['course_id']) ? (int)$_POST['course_id'] : null;
+$taskId       = !empty($_POST['course_task_id']) ? (int)$_POST['course_task_id'] : null;
+$orgId        = !empty($_POST['org_id']) ? (int)$_POST['org_id'] : null;
+$orgTaskId    = !empty($_POST['org_task_id']) ? (int)$_POST['org_task_id'] : null;
+$tipe         = in_array($_POST['tipe'] ?? '', ['soal', 'materi', 'jawaban', 'notulensi', 'panduan', 'lainnya']) ? $_POST['tipe'] : 'materi';
+$judul        = sanitize($_POST['judul'] ?? '');
+$catatan      = sanitize($_POST['catatan'] ?? '');
+$modeUpload   = sanitize($_POST['mode_upload'] ?? 'file'); // 'file' atau 'link'
+$linkUrl      = trim($_POST['link_url'] ?? '');
+$customReturn = trim($_POST['return_url'] ?? '');
 
-$returnUrl  = '/kuliah/detail?id=' . $courseId . '&tab=' . ($tipe === 'materi' ? 'materi' : 'files');
+// Tentukan default returnUrl
+if (!empty($customReturn) && str_starts_with($customReturn, '/')) {
+    $returnUrl = $customReturn;
+} elseif ($orgTaskId) {
+    $returnUrl = '/tugas/detail?type=org&id=' . $orgTaskId;
+} elseif ($orgId) {
+    $returnUrl = '/organisasi/detail?id=' . $orgId;
+} elseif ($taskId) {
+    $returnUrl = '/tugas/detail?type=course&id=' . $taskId;
+} elseif ($courseId) {
+    $returnUrl = '/kuliah/detail?id=' . $courseId . '&tab=' . ($tipe === 'materi' ? 'materi' : 'files');
+} else {
+    $returnUrl = '/dashboard/';
+}
 
-// Validasi kepemilikan mata kuliah
-$course = $conn->query("SELECT id FROM courses WHERE id = $courseId AND user_id = $userId")->fetch_assoc();
-if (!$course) {
-    flash('error', 'Mata kuliah tidak ditemukan.');
-    redirect('/kuliah/');
+// Validasi kepemilikan
+if ($courseId) {
+    $course = $conn->query("SELECT id FROM courses WHERE id = $courseId AND user_id = $userId")->fetch_assoc();
+    if (!$course) {
+        flash('error', 'Mata kuliah tidak ditemukan atau akses ditolak.');
+        redirect('/kuliah/');
+    }
+}
+if ($orgId) {
+    $org = $conn->query("SELECT id FROM organisations WHERE id = $orgId AND user_id = $userId")->fetch_assoc();
+    if (!$org) {
+        flash('error', 'Organisasi tidak ditemukan atau akses ditolak.');
+        redirect('/organisasi/');
+    }
 }
 
 if (empty($judul)) {
-    flash('error', 'Judul materi / soal / jawaban wajib diisi.');
+    flash('error', 'Judul berkas / tautan wajib diisi.');
     redirect($returnUrl);
 }
 
@@ -63,35 +89,21 @@ if (!empty($linkUrl) && (!$hasFile || $modeUpload === 'link')) {
         $linkName = 'Link ' . $parsedHost;
     }
 
-    // Pastikan kolom link_url tersedia
-    $checkCol = @$conn->query("SHOW COLUMNS FROM uploads LIKE 'link_url'");
-    if ($checkCol && $checkCol->num_rows === 0) {
-        @$conn->query("ALTER TABLE uploads ADD COLUMN link_url TEXT AFTER path_file");
-        @$conn->query("ALTER TABLE uploads MODIFY COLUMN nama_file VARCHAR(255) NULL");
-        @$conn->query("ALTER TABLE uploads MODIFY COLUMN path_file VARCHAR(255) NULL");
-        @$conn->query("ALTER TABLE uploads MODIFY COLUMN ukuran_file INT NULL DEFAULT 0");
-        @$conn->query("ALTER TABLE uploads MODIFY COLUMN mime_type VARCHAR(100) NULL");
-    }
-
     $zeroSize = 0;
     $mimeType = 'url';
     $emptyPath = '';
 
-    $stmt = $conn->prepare('INSERT INTO uploads (course_task_id, course_id, user_id, tipe, judul, nama_file, path_file, link_url, ukuran_file, mime_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    $stmt = $conn->prepare('INSERT INTO uploads (course_task_id, course_id, org_task_id, org_id, user_id, tipe, judul, catatan, nama_file, path_file, link_url, ukuran_file, mime_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     if ($stmt) {
-        $stmt->bind_param('iiisssssis', $taskId, $courseId, $userId, $tipe, $judul, $linkName, $emptyPath, $linkUrl, $zeroSize, $mimeType);
+        $stmt->bind_param('iiiiissssssis', $taskId, $courseId, $orgTaskId, $orgId, $userId, $tipe, $judul, $catatan, $linkName, $emptyPath, $linkUrl, $zeroSize, $mimeType);
         if ($stmt->execute()) {
-            $typeLabels = ['soal' => 'Soal / Instruksi', 'materi' => 'Materi', 'jawaban' => 'Hasil / Jawaban Video'];
+            $typeLabels = ['soal' => 'Soal / Instruksi', 'materi' => 'Materi', 'jawaban' => 'Hasil / Jawaban Video', 'notulensi' => 'Notulensi'];
             flash('success', ($typeLabels[$tipe] ?? 'Tautan') . ' "' . htmlspecialchars($judul) . '" berhasil disimpan.');
         } else {
-            flash('error', 'Gagal menyimpan tautan ke database.');
+            flash('error', 'Gagal menyimpan tautan ke database: ' . $conn->error);
         }
     } else {
-        // Fallback jika database belum update
-        $stmt2 = $conn->prepare('INSERT INTO uploads (course_task_id, course_id, user_id, tipe, judul, nama_file, path_file, ukuran_file, mime_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
-        $stmt2->bind_param('iiissssss', $taskId, $courseId, $userId, $tipe, $judul, $linkName, $linkUrl, $zeroSize, $mimeType);
-        $stmt2->execute();
-        flash('success', 'Tautan "' . htmlspecialchars($judul) . '" berhasil disimpan.');
+        flash('error', 'Gagal memproses data unggahan.');
     }
 
     redirect($returnUrl);
@@ -100,7 +112,7 @@ if (!empty($linkUrl) && (!$hasFile || $modeUpload === 'link')) {
 
 // ── KONDISI 2: PENGUNGGAHAN FILE FISIK DOKUMEN ──
 if (!$hasFile) {
-    flash('error', 'Silakan pilih file untuk diunggah atau masukkan tautan/link URL video.');
+    flash('error', 'Silakan pilih file untuk diunggah atau masukkan tautan/link URL.');
     redirect($returnUrl);
 }
 
@@ -180,22 +192,20 @@ if (!move_uploaded_file($tmpPath, $destPath)) {
     redirect($returnUrl);
 }
 
-// Save to DB (dukung link_url jika ada)
-$checkCol = @$conn->query("SHOW COLUMNS FROM uploads LIKE 'link_url'");
-if ($checkCol && $checkCol->num_rows > 0) {
-    $stmt = $conn->prepare('INSERT INTO uploads (course_task_id, course_id, user_id, tipe, judul, nama_file, path_file, link_url, ukuran_file, mime_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-    $stmt->bind_param('iiisssssis', $taskId, $courseId, $userId, $tipe, $judul, $origName, $uniqueName, $linkUrl, $size, $realMime);
-} else {
-    $stmt = $conn->prepare('INSERT INTO uploads (course_task_id, course_id, user_id, tipe, judul, nama_file, path_file, ukuran_file, mime_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
-    $stmt->bind_param('iiissssss', $taskId, $courseId, $userId, $tipe, $judul, $origName, $uniqueName, $size, $realMime);
-}
-
-if ($stmt && $stmt->execute()) {
-    $typeLabels = ['soal' => 'Soal', 'materi' => 'Materi', 'jawaban' => 'Jawaban'];
-    flash('success', ($typeLabels[$tipe] ?? 'File') . ' "' . htmlspecialchars($judul) . '" berhasil diunggah.');
+// Save to DB
+$stmt = $conn->prepare('INSERT INTO uploads (course_task_id, course_id, org_task_id, org_id, user_id, tipe, judul, catatan, nama_file, path_file, link_url, ukuran_file, mime_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+if ($stmt) {
+    $stmt->bind_param('iiiiissssssis', $taskId, $courseId, $orgTaskId, $orgId, $userId, $tipe, $judul, $catatan, $origName, $uniqueName, $linkUrl, $size, $realMime);
+    if ($stmt->execute()) {
+        $typeLabels = ['soal' => 'Soal', 'materi' => 'Materi', 'jawaban' => 'Jawaban', 'notulensi' => 'Notulensi'];
+        flash('success', ($typeLabels[$tipe] ?? 'Berkas') . ' "' . htmlspecialchars($judul) . '" berhasil diunggah.');
+    } else {
+        @unlink($destPath);
+        flash('error', 'Gagal menyimpan data berkas ke database: ' . $conn->error);
+    }
 } else {
     @unlink($destPath);
-    flash('error', 'Gagal menyimpan data berkas ke database.');
+    flash('error', 'Gagal menyiapkan query upload.');
 }
 
 redirect($returnUrl);

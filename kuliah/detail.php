@@ -57,6 +57,17 @@ $soal    = $conn->query("SELECT * FROM uploads WHERE course_id = $courseId AND u
 $jawaban = $conn->query("SELECT * FROM uploads WHERE course_id = $courseId AND user_id = $userId AND tipe = 'jawaban' ORDER BY created_at DESC")->fetch_all(MYSQLI_ASSOC);
 $allUploads = $conn->query("SELECT * FROM uploads WHERE course_id = $courseId AND user_id = $userId ORDER BY created_at DESC")->fetch_all(MYSQLI_ASSOC);
 
+// Fetch interactive study questions (both linked to course tasks and independent class questions)
+$studyQuestions = $conn->query("
+    SELECT sq.*, ct.judul AS task_judul 
+    FROM study_questions sq
+    LEFT JOIN course_tasks ct ON (ct.id = sq.task_id AND sq.task_type = 'course')
+    WHERE sq.user_id = $userId AND (sq.course_id = $courseId OR (sq.task_type = 'course' AND ct.course_id = $courseId))
+    ORDER BY sq.created_at DESC
+")->fetch_all(MYSQLI_ASSOC);
+
+$allCourseTasks = $conn->query("SELECT id, judul FROM course_tasks WHERE course_id = $courseId AND user_id = $userId ORDER BY deadline ASC, id DESC")->fetch_all(MYSQLI_ASSOC);
+
 require_once __DIR__ . '/../includes/header.php';
 
 function formatFileSize($bytes) {
@@ -125,7 +136,7 @@ function fileIcon($mime, $linkUrl = '') {
     </a>
     <a href="?id=<?= $courseId ?>&tab=files" class="detail-tab <?= $activeTab === 'files' ? 'active' : '' ?>">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-        Soal &amp; Jawaban <span class="detail-tab-count"><?= count($soal) + count($jawaban) ?></span>
+        Soal &amp; Jawaban <span class="detail-tab-count"><?= count($soal) + count($jawaban) + count($studyQuestions) ?></span>
     </a>
     <a href="?id=<?= $courseId ?>&tab=riwayat" class="detail-tab <?= $activeTab === 'riwayat' ? 'active' : '' ?>">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -216,13 +227,27 @@ function fileIcon($mime, $linkUrl = '') {
                             <span><?= date('d M Y, H:i', strtotime($task['deadline'])) ?></span>
                         </span>
                     <?php endif; ?>
-                    <?php if ($task['tempat_pengumpulan']): ?>
-                        <span class="badge badge-gray" title="Tempat Pengumpulan">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                            <?= htmlspecialchars($task['tempat_pengumpulan']) ?>
-                        </span>
+                    <?php if ($task['tempat_pengumpulan']): 
+                        $tp = $task['tempat_pengumpulan'];
+                        $isUrl = preg_match('~^https?://~i', $tp);
+                    ?>
+                        <?php if ($isUrl): ?>
+                            <a href="<?= htmlspecialchars($tp) ?>" target="_blank" rel="noopener noreferrer" class="task-place-badge is-link" title="Buka Tautan: <?= htmlspecialchars($tp) ?>">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                                <span class="task-place-text"><?= htmlspecialchars($tp) ?></span>
+                            </a>
+                        <?php else: ?>
+                            <span class="task-place-badge" title="Tempat Pengumpulan: <?= htmlspecialchars($tp) ?>">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                                <span class="task-place-text"><?= htmlspecialchars($tp) ?></span>
+                            </span>
+                        <?php endif; ?>
                     <?php endif; ?>
-                    <div style="display: flex; gap: 0.25rem;">
+                    <div style="display: flex; gap: 0.35rem; align-items: center;">
+                        <a href="<?= BASE_URL ?>/tugas/detail?type=course&id=<?= $task['id'] ?>" class="btn btn-primary-ghost btn-sm" title="Lihat Halaman Detail Tugas">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                            Detail
+                        </a>
                         <button type="button" class="btn btn-ghost btn-sm" 
                                 data-task="<?= htmlspecialchars(json_encode($task), ENT_QUOTES, 'UTF-8') ?>" 
                                 onclick="openEditCourseTaskModal(this)" title="Edit Tugas">
@@ -280,8 +305,19 @@ function fileIcon($mime, $linkUrl = '') {
                             </a>
                         </div>
                     <?php endif; ?>
+
+                    <?php if (!empty($f['catatan'])): ?>
+                        <div style="margin-top: 0.6rem; padding: 0.45rem 0.75rem; background: var(--surface); border-left: 3px solid var(--accent); border-radius: 6px; font-size: 0.8rem; color: var(--text-secondary); line-height: 1.45;">
+                            <strong style="color: var(--text-primary);"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 3px;"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg> Catatan:</strong>
+                            <div><?= nl2br(htmlspecialchars($f['catatan'])) ?></div>
+                        </div>
+                    <?php endif; ?>
                 </div>
                 <div class="upload-file-actions">
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="openEditNoteModal(<?= $f['id'] ?>, <?= htmlspecialchars(json_encode($f['catatan'] ?? ''), ENT_QUOTES, 'UTF-8') ?>)" title="Tambah/Ubah Catatan">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                        Catatan
+                    </button>
                     <?php if ($isUrl): ?>
                         <a href="<?= htmlspecialchars($targetLink) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" title="Buka Tautan Materi">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
@@ -302,6 +338,110 @@ function fileIcon($mime, $linkUrl = '') {
 
 <!-- ===== TAB: SOAL & JAWABAN ===== -->
 <?php elseif ($activeTab === 'files'): ?>
+
+<!-- Section: Bank Soal & Latihan Interaktif (Tugas & Latihan Kelas) -->
+<div style="background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem;">
+        <div>
+            <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.5rem;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                Bank Soal &amp; Latihan Interaktif
+            </h3>
+            <p style="font-size: 0.86rem; color: var(--text-secondary); margin: 0;">
+                Kelola soal latihan kelas (bukan tugas) maupun soal yang terhubung ke tugas kuliah tertentu, lengkap dengan kunci jawaban.
+            </p>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="openModal('addCourseQuestionModal')">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            + Buat Soal &amp; Jawaban
+        </button>
+    </div>
+
+    <?php if (empty($studyQuestions)): ?>
+        <div style="text-align: center; padding: 2rem 1rem; background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius-md);">
+            <div style="width: 44px; height: 44px; margin: 0 auto 0.75rem; background: var(--accent-light); color: var(--accent); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </div>
+            <h4 style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.35rem;">Belum Ada Bank Soal / Latihan</h4>
+            <p style="font-size: 0.84rem; color: var(--text-muted); max-width: 480px; margin: 0 auto 1rem;">
+                Kamu bisa mencatat soal latihan yang diberikan dosen di kelas tanpa harus menjadikannya tugas, atau menautkannya ke tugas tertentu.
+            </p>
+            <button class="btn btn-primary btn-sm" onclick="openModal('addCourseQuestionModal')">Buat Soal Pertama</button>
+        </div>
+    <?php else: ?>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem;">
+            <?php foreach ($studyQuestions as $q): 
+                $diffClass = 'diff-badge-' . ($q['tingkat_kesulitan'] ?? 'sedang');
+                $diffLabel = ucfirst($q['tingkat_kesulitan'] ?? 'sedang');
+            ?>
+                <div class="question-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap;">
+                        <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                            <span class="badge <?= $diffClass ?>" style="font-size: 0.7rem;"><?= $diffLabel ?></span>
+                            <?php 
+                            $linkedTaskId = !empty($q['task_id']) ? $q['task_id'] : (!empty($q['course_task_id']) ? $q['course_task_id'] : null);
+                            if (!empty($linkedTaskId)): 
+                            ?>
+                                <a href="<?= BASE_URL ?>/tugas/detail?type=course&id=<?= $linkedTaskId ?>" class="badge badge-blue" style="font-size: 0.7rem; text-decoration: none;" title="Terhubung ke Tugas">
+                                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                                    Tugas: <?= htmlspecialchars(mb_strimwidth($q['task_judul'] ?? 'Tugas Kuliah', 0, 20, '...')) ?>
+                                </a>
+                            <?php else: ?>
+                                <span class="badge badge-purple" style="font-size: 0.7rem;" title="Soal Latihan di Kelas (Bukan Tugas)">
+                                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
+                                    Latihan Kelas
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                        <div style="display: flex; gap: 0.25rem;">
+                            <button type="button" class="btn btn-ghost btn-sm" 
+                                    style="padding: 2px 7px; font-size: 0.75rem;" 
+                                    data-question="<?= htmlspecialchars(json_encode($q), ENT_QUOTES, 'UTF-8') ?>"
+                                    onclick="openEditCourseQuestionModal(this)" title="Edit Soal &amp; Jawaban">
+                                Edit
+                            </button>
+                            <a href="<?= BASE_URL ?>/proses?action=delete_question&id=<?= $q['id'] ?>&return=<?= urlencode('/kuliah/detail?id=' . $courseId . '&tab=files') ?>" 
+                               class="btn btn-danger-ghost btn-sm" 
+                               style="padding: 2px 7px; font-size: 0.75rem;" 
+                               onclick="return confirm('Hapus soal ini?')">Hapus</a>
+                        </div>
+                    </div>
+
+                    <div class="question-q-text">
+                        <strong style="color: var(--accent); margin-right: 4px;">Q:</strong>
+                        <?= nl2br(htmlspecialchars($q['pertanyaan'])) ?>
+                    </div>
+
+                    <?php 
+                    $catatanQ = !empty($q['catatan']) ? $q['catatan'] : ($q['sumber'] ?? '');
+                    if (!empty($catatanQ)): 
+                    ?>
+                        <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.65rem;">
+                            Catatan / Sumber: <?= htmlspecialchars($catatanQ) ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <div style="margin-top: 0.75rem;">
+                        <button type="button" class="btn-toggle-answer" onclick="toggleAnswer(<?= $q['id'] ?>, this)">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                            <span>Lihat Kunci Jawaban</span>
+                        </button>
+                        <div class="question-ans-box" id="ans-box-<?= $q['id'] ?>">
+                            <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--accent); margin-bottom: 0.3rem;">Kunci Jawaban / Solusi:</div>
+                            <div><?= nl2br(htmlspecialchars($q['jawaban'] ?: 'Belum ada penjelasan atau jawaban tertulis.')) ?></div>
+                        </div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+</div>
+
+<h4 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    Berkas &amp; Tautan Dokumen Tugas
+</h4>
+
 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
 
     <!-- Soal Column -->
@@ -722,7 +862,174 @@ function fileIcon($mime, $linkUrl = '') {
     </div>
 </div>
 
+<!-- Modal Tambah Soal / Latihan Kuliah -->
+<div class="modal-overlay" id="addCourseQuestionModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2>Buat Soal &amp; Jawaban Baru</h2>
+            <button class="modal-close" onclick="closeModal('addCourseQuestionModal')">&times;</button>
+        </div>
+        <form method="POST" action="<?= BASE_URL ?>/proses">
+            <input type="hidden" name="action" value="add_question">
+            <input type="hidden" name="course_id" value="<?= $courseId ?>">
+            <input type="hidden" name="return" value="<?= htmlspecialchars('/kuliah/detail?id=' . $courseId . '&tab=files') ?>">
+            
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="q_task_link">Kategori / Tautkan ke Tugas</label>
+                    <select id="q_task_link" name="course_task_id" class="form-control">
+                        <option value="">-- Bukan Tugas (Latihan di Kelas / Mandiri) --</option>
+                        <?php foreach ($allCourseTasks as $ct): ?>
+                            <option value="<?= $ct['id'] ?>">Tugas: <?= htmlspecialchars($ct['judul']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small style="color: var(--text-muted); font-size: 0.75rem; margin-top: 4px; display: block;">
+                        Pilih "Bukan Tugas" jika soal ini adalah kuis atau latihan mendadak saat sesi kuliah di kelas.
+                    </small>
+                </div>
+
+                <div class="form-group">
+                    <label for="q_pertanyaan">Pertanyaan / Soal <span style="color:red">*</span></label>
+                    <textarea id="q_pertanyaan" name="pertanyaan" class="form-control" rows="3" placeholder="Tuliskan butir soal atau studi kasus yang diberikan dosen..." required></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="q_jawaban">Kunci Jawaban / Solusi &amp; Penjelasan</label>
+                    <textarea id="q_jawaban" name="jawaban" class="form-control" rows="4" placeholder="Tuliskan kunci jawaban, rumus, atau pembahasan soal di sini..."></textarea>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label for="q_kesulitan">Tingkat Kesulitan</label>
+                        <select id="q_kesulitan" name="tingkat_kesulitan" class="form-control">
+                            <option value="mudah">Mudah</option>
+                            <option value="sedang" selected>Sedang</option>
+                            <option value="sulit">Sulit</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="q_sumber">Sumber / Dosen</label>
+                        <input type="text" id="q_sumber" name="sumber" class="form-control" placeholder="Contoh: Slide Pertemuan 3 / Buku Hal 45">
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('addCourseQuestionModal')">Batal</button>
+                <button type="submit" class="btn btn-primary">Simpan Soal &amp; Jawaban</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Edit Soal / Latihan Kuliah -->
+<div class="modal-overlay" id="editCourseQuestionModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2>Edit Soal &amp; Jawaban</h2>
+            <button class="modal-close" onclick="closeModal('editCourseQuestionModal')">&times;</button>
+        </div>
+        <form method="POST" action="<?= BASE_URL ?>/proses">
+            <input type="hidden" name="action" value="edit_question">
+            <input type="hidden" name="id" id="edit_q_id">
+            <input type="hidden" name="return" value="<?= htmlspecialchars('/kuliah/detail?id=' . $courseId . '&tab=files') ?>">
+            
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="edit_q_pertanyaan">Pertanyaan / Soal <span style="color:red">*</span></label>
+                    <textarea id="edit_q_pertanyaan" name="pertanyaan" class="form-control" rows="3" required></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="edit_q_jawaban">Kunci Jawaban / Solusi &amp; Penjelasan</label>
+                    <textarea id="edit_q_jawaban" name="jawaban" class="form-control" rows="4"></textarea>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label for="edit_q_kesulitan">Tingkat Kesulitan</label>
+                        <select id="edit_q_kesulitan" name="tingkat_kesulitan" class="form-control">
+                            <option value="mudah">Mudah</option>
+                            <option value="sedang">Sedang</option>
+                            <option value="sulit">Sulit</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_q_sumber">Sumber / Referensi</label>
+                        <input type="text" id="edit_q_sumber" name="sumber" class="form-control">
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('editCourseQuestionModal')">Batal</button>
+                <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Edit Catatan Berkas/Materi -->
+<div class="modal-overlay" id="editUploadNoteModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2>Catatan Materi / Berkas</h2>
+            <button class="modal-close" onclick="closeModal('editUploadNoteModal')">&times;</button>
+        </div>
+        <form method="POST" action="<?= BASE_URL ?>/proses">
+            <input type="hidden" name="action" value="save_upload_note">
+            <input type="hidden" name="id" id="edit_upload_note_id">
+            <input type="hidden" name="return" value="<?= htmlspecialchars('/kuliah/detail?id=' . $courseId . '&tab=materi') ?>">
+            
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="edit_upload_note_text">Catatan Pribadi</label>
+                    <textarea id="edit_upload_note_text" name="catatan" class="form-control" rows="5" placeholder="Tuliskan catatan penting, poin rangkuman, atau informasi dosen terkait berkas/materi ini..."></textarea>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('editUploadNoteModal')">Batal</button>
+                <button type="submit" class="btn btn-primary">Simpan Catatan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
+function toggleAnswer(id, btn) {
+    const box = document.getElementById('ans-box-' + id);
+    if (!box) return;
+    if (box.classList.contains('show')) {
+        box.classList.remove('show');
+        btn.classList.remove('active');
+        btn.querySelector('span').textContent = 'Lihat Kunci Jawaban';
+    } else {
+        box.classList.add('show');
+        btn.classList.add('active');
+        btn.querySelector('span').textContent = 'Sembunyikan Kunci Jawaban';
+    }
+}
+
+function openEditCourseQuestionModal(btn) {
+    try {
+        const q = JSON.parse(btn.getAttribute('data-question'));
+        document.getElementById('edit_q_id').value = q.id;
+        document.getElementById('edit_q_pertanyaan').value = q.pertanyaan || '';
+        document.getElementById('edit_q_jawaban').value = q.jawaban || '';
+        document.getElementById('edit_q_kesulitan').value = q.tingkat_kesulitan || 'sedang';
+        document.getElementById('edit_q_sumber').value = q.catatan || q.sumber || '';
+        openModal('editCourseQuestionModal');
+    } catch (e) {
+        console.error('Error opening question modal', e);
+    }
+}
+
+function openEditNoteModal(uploadId, currentNote) {
+    document.getElementById('edit_upload_note_id').value = uploadId;
+    document.getElementById('edit_upload_note_text').value = currentNote || '';
+    openModal('editUploadNoteModal');
+}
 // Fungsi Buka Modal Edit Tugas Kuliah (Aman dari kutip, newline, karakter khusus)
 function openEditCourseTaskModal(btn) {
     try {

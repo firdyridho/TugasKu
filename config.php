@@ -16,7 +16,7 @@ if (session_status() === PHP_SESSION_NONE) {
 date_default_timezone_set('Asia/Jakarta');
 
 // Versioning for static asset cache-busting
-if (!defined('APP_VERSION')) define('APP_VERSION', '2.7.0');
+if (!defined('APP_VERSION')) define('APP_VERSION', '2.8.0');
 
 // Load local/hosting configuration if present (e.g. on live web server)
 if (file_exists(__DIR__ . '/config_local.php')) {
@@ -86,6 +86,71 @@ try {
         is_completed TINYINT(1) DEFAULT 0,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_user_date (user_id, tanggal),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    // Catatan untuk Tugas Kuliah
+    $checkCtCatatan = @$conn->query("SHOW COLUMNS FROM course_tasks LIKE 'catatan'");
+    if ($checkCtCatatan && $checkCtCatatan->num_rows === 0) {
+        @$conn->query("ALTER TABLE course_tasks ADD COLUMN catatan LONGTEXT NULL AFTER deskripsi");
+    }
+
+    // Catatan untuk Tugas Organisasi
+    $checkOtCatatan = @$conn->query("SHOW COLUMNS FROM org_tasks LIKE 'catatan'");
+    if ($checkOtCatatan && $checkOtCatatan->num_rows === 0) {
+        @$conn->query("ALTER TABLE org_tasks ADD COLUMN catatan LONGTEXT NULL AFTER deskripsi");
+    }
+
+    // Catatan & relasi organisasi pada uploads (materi/file)
+    $checkUpCatatan = @$conn->query("SHOW COLUMNS FROM uploads LIKE 'catatan'");
+    if ($checkUpCatatan && $checkUpCatatan->num_rows === 0) {
+        @$conn->query("ALTER TABLE uploads ADD COLUMN catatan LONGTEXT NULL AFTER link_url");
+    }
+    $checkUpOrgId = @$conn->query("SHOW COLUMNS FROM uploads LIKE 'org_id'");
+    if ($checkUpOrgId && $checkUpOrgId->num_rows === 0) {
+        @$conn->query("ALTER TABLE uploads ADD COLUMN org_id INT NULL AFTER course_id");
+    }
+    $checkUpOrgTaskId = @$conn->query("SHOW COLUMNS FROM uploads LIKE 'org_task_id'");
+    if ($checkUpOrgTaskId && $checkUpOrgTaskId->num_rows === 0) {
+        @$conn->query("ALTER TABLE uploads ADD COLUMN org_task_id INT NULL AFTER org_id");
+    }
+
+    // Tabel Bank Soal & Jawaban (Q&A / Latihan Soal Terkait Tugas maupun Mandiri di Kelas)
+    @$conn->query("CREATE TABLE IF NOT EXISTS study_questions (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        course_id INT NULL,
+        org_id INT NULL,
+        task_type ENUM('course', 'org', 'none') DEFAULT 'none',
+        task_id INT NULL,
+        judul VARCHAR(255) NOT NULL,
+        pertanyaan LONGTEXT NOT NULL,
+        jawaban LONGTEXT NULL,
+        catatan LONGTEXT NULL,
+        tingkat_kesulitan ENUM('mudah', 'sedang', 'sulit') DEFAULT 'sedang',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_user (user_id),
+        INDEX idx_course (course_id),
+        INDEX idx_task (task_type, task_id),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    // Tabel Materi & Notulensi Organisasi
+    @$conn->query("CREATE TABLE IF NOT EXISTS org_materials (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        org_id INT NOT NULL,
+        user_id INT NOT NULL,
+        judul VARCHAR(255) NOT NULL,
+        tipe ENUM('notulensi', 'materi', 'dokumen', 'lainnya') DEFAULT 'notulensi',
+        tanggal DATE NULL,
+        konten LONGTEXT NULL,
+        link_url TEXT NULL,
+        nama_file VARCHAR(255) NULL,
+        path_file VARCHAR(255) NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_org (org_id),
+        INDEX idx_user (user_id),
+        FOREIGN KEY (org_id) REFERENCES organisations(id) ON DELETE CASCADE,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 

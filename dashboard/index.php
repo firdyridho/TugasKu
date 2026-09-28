@@ -455,21 +455,38 @@ require_once __DIR__ . '/../includes/header.php';
                         $urgencyText = $diffDays . ' hari lagi';
                     }
 
-                    $detailUrl = $isOrg ? (BASE_URL . '/organisasi/detail?id=' . $t['parent_id']) : (BASE_URL . '/kuliah/detail?id=' . $t['parent_id']);
+                    $taskDetailUrl = BASE_URL . '/tugas/detail?type=' . ($isOrg ? 'org' : 'course') . '&id=' . $t['id'];
+                    $parentDetailUrl = $isOrg ? (BASE_URL . '/organisasi/detail?id=' . $t['parent_id']) : (BASE_URL . '/kuliah/detail?id=' . $t['parent_id']);
                     ?>
                     <div class="task-item">
                         <div style="width: 4px; height: 38px; background: <?= $isOrg ? 'var(--accent)' : 'var(--info)' ?>; border-radius: 2px; flex-shrink: 0;"></div>
                         <div class="task-content">
-                            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.2rem;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.2rem; flex-wrap: wrap;">
                                 <span class="badge <?= $isOrg ? 'badge-purple' : 'badge-blue' ?>"><?= $isOrg ? 'Organisasi' : 'Kuliah' ?></span>
                                 <span class="urgency-badge <?= $urgencyClass ?>"><?= $urgencyText ?></span>
                             </div>
                             <h4><?= htmlspecialchars($t['judul']) ?></h4>
-                            <p><?= htmlspecialchars($t['source_name']) ?> <?= $t['tempat_pengumpulan'] ? ' &bull; Pengumpulan: ' . htmlspecialchars($t['tempat_pengumpulan']) : '' ?></p>
+                            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.25rem;">
+                                <span style="font-size: 0.82rem; color: var(--text-secondary);"><?= htmlspecialchars($t['source_name']) ?></span>
+                                <?php if (!empty($t['tempat_pengumpulan'])): 
+                                    $tp = $t['tempat_pengumpulan'];
+                                    $isUrl = preg_match('~^https?://~i', $tp);
+                                ?>
+                                    <span class="task-place-badge <?= $isUrl ? 'is-link' : '' ?>" title="Tempat Pengumpulan: <?= htmlspecialchars($tp) ?>" style="max-width: 160px; font-size: 0.72rem; padding: 2px 7px;">
+                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                                        <span class="task-place-text"><?= htmlspecialchars($tp) ?></span>
+                                    </span>
+                                <?php endif; ?>
+                            </div>
                         </div>
-                        <a href="<?= $detailUrl ?>" class="btn btn-ghost btn-sm" title="Lihat Detail Tugas">
-                            Periksa
-                        </a>
+                        <div style="display: flex; gap: 0.35rem; align-items: center;">
+                            <a href="<?= $taskDetailUrl ?>" class="btn btn-primary-ghost btn-sm" title="Lihat Halaman Detail Tugas">
+                                Detail
+                            </a>
+                            <a href="<?= $parentDetailUrl ?>" class="btn btn-ghost btn-sm" title="Buka <?= $isOrg ? 'Organisasi' : 'Mata Kuliah' ?>">
+                                Periksa
+                            </a>
+                        </div>
                     </div>
                 <?php endforeach; ?>
             </div>

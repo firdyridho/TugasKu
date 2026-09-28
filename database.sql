@@ -97,3 +97,61 @@ CREATE TABLE schedule_todos (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+CREATE TABLE uploads (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    course_task_id INT NULL,
+    course_id INT NULL,
+    org_id INT NULL,
+    org_task_id INT NULL,
+    user_id INT NOT NULL,
+    tipe ENUM('soal', 'materi', 'jawaban', 'lainnya') DEFAULT 'materi',
+    judul VARCHAR(255) NOT NULL,
+    nama_file VARCHAR(255) NULL,
+    path_file VARCHAR(255) NULL,
+    link_url TEXT NULL,
+    catatan LONGTEXT NULL,
+    ukuran_file INT NULL DEFAULT 0,
+    mime_type VARCHAR(100) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_course (course_id),
+    INDEX idx_user (user_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE study_questions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    course_id INT NULL,
+    org_id INT NULL,
+    task_type ENUM('course', 'org', 'none') DEFAULT 'none',
+    task_id INT NULL,
+    judul VARCHAR(255) NOT NULL,
+    pertanyaan LONGTEXT NOT NULL,
+    jawaban LONGTEXT NULL,
+    catatan LONGTEXT NULL,
+    tingkat_kesulitan ENUM('mudah', 'sedang', 'sulit') DEFAULT 'sedang',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_user (user_id),
+    INDEX idx_course (course_id),
+    INDEX idx_task (task_type, task_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE org_materials (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    org_id INT NOT NULL,
+    user_id INT NOT NULL,
+    judul VARCHAR(255) NOT NULL,
+    tipe ENUM('notulensi', 'materi', 'dokumen', 'lainnya') DEFAULT 'notulensi',
+    tanggal DATE NULL,
+    konten LONGTEXT NULL,
+    link_url TEXT NULL,
+    nama_file VARCHAR(255) NULL,
+    path_file VARCHAR(255) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_org (org_id),
+    INDEX idx_user (user_id),
+    FOREIGN KEY (org_id) REFERENCES organisations(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+

@@ -69,7 +69,12 @@ switch ($action) {
         } else {
             flash('error', 'Gagal memperbarui tugas.');
         }
-        redirect('/organisasi/detail?id=' . $orgId);
+        $returnUrl = sanitize($_POST['return'] ?? '');
+        if (!empty($returnUrl) && str_starts_with($returnUrl, '/')) {
+            redirect($returnUrl);
+        } else {
+            redirect('/organisasi/detail?id=' . $orgId);
+        }
         break;
 
     case 'add_course':
@@ -114,20 +119,29 @@ switch ($action) {
     case 'delete_upload':
         $uploadId = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
         $courseId = (int)($_GET['course_id'] ?? ($_POST['course_id'] ?? 0));
+        $orgId = (int)($_GET['org_id'] ?? ($_POST['org_id'] ?? 0));
+        $returnUrl = sanitize($_GET['return'] ?? ($_POST['return'] ?? ''));
         $tab = sanitize($_GET['tab'] ?? 'materi');
 
         $upload = $conn->query("SELECT * FROM uploads WHERE id = $uploadId AND user_id = $userId")->fetch_assoc();
         if ($upload) {
             $filePath = __DIR__ . '/uploads/' . $upload['path_file'];
-            if (file_exists($filePath)) {
+            if (!empty($upload['path_file']) && file_exists($filePath)) {
                 @unlink($filePath);
             }
             $conn->query("DELETE FROM uploads WHERE id = $uploadId AND user_id = $userId");
-            flash('success', 'File berhasil dihapus.');
+            flash('success', 'File / tautan berhasil dihapus.');
         } else {
             flash('error', 'File tidak ditemukan atau akses ditolak.');
         }
-        redirect('/kuliah/detail?id=' . $courseId . '&tab=' . $tab);
+
+        if (!empty($returnUrl) && str_starts_with($returnUrl, '/')) {
+            redirect($returnUrl);
+        } elseif ($orgId) {
+            redirect('/organisasi/detail?id=' . $orgId . '&tab=materi');
+        } else {
+            redirect('/kuliah/detail?id=' . $courseId . '&tab=' . $tab);
+        }
         break;
 
     case 'add_course_task':
@@ -164,7 +178,12 @@ switch ($action) {
         } else {
             flash('error', 'Gagal memperbarui tugas kuliah.');
         }
-        redirect('/kuliah/detail?id=' . $courseId . '&tab=tugas');
+        $returnUrl = sanitize($_POST['return'] ?? '');
+        if (!empty($returnUrl) && str_starts_with($returnUrl, '/')) {
+            redirect($returnUrl);
+        } else {
+            redirect('/kuliah/detail?id=' . $courseId . '&tab=tugas');
+        }
         break;
 
     case 'add_schedule':
@@ -404,6 +423,272 @@ switch ($action) {
             flash('error', 'Gagal mengubah password.');
         }
         redirect('/setting/');
+        break;
+
+    case 'delete_course_task':
+        $taskId = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
+        $courseId = (int)($_GET['course_id'] ?? ($_POST['course_id'] ?? 0));
+        $returnUrl = sanitize($_GET['return'] ?? ($_POST['return'] ?? ''));
+
+        $stmt = $conn->prepare("DELETE FROM course_tasks WHERE id = ? AND user_id = ?");
+        $stmt->bind_param('ii', $taskId, $userId);
+        if ($stmt->execute()) {
+            $conn->query("DELETE FROM study_questions WHERE course_task_id = $taskId AND user_id = $userId");
+            flash('success', 'Tugas kuliah berhasil dihapus.');
+        } else {
+            flash('error', 'Gagal menghapus tugas kuliah.');
+        }
+
+        if (!empty($returnUrl) && str_starts_with($returnUrl, '/')) {
+            redirect($returnUrl);
+        } else {
+            redirect('/kuliah/detail?id=' . $courseId . '&tab=tugas');
+        }
+        break;
+
+    case 'delete_org_task':
+        $taskId = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
+        $orgId = (int)($_GET['org_id'] ?? ($_POST['org_id'] ?? 0));
+        $returnUrl = sanitize($_GET['return'] ?? ($_POST['return'] ?? ''));
+
+        $stmt = $conn->prepare("DELETE FROM org_tasks WHERE id = ? AND user_id = ?");
+        $stmt->bind_param('ii', $taskId, $userId);
+        if ($stmt->execute()) {
+            flash('success', 'Tugas organisasi berhasil dihapus.');
+        } else {
+            flash('error', 'Gagal menghapus tugas organisasi.');
+        }
+
+        if (!empty($returnUrl) && str_starts_with($returnUrl, '/')) {
+            redirect($returnUrl);
+        } else {
+            redirect('/organisasi/detail?id=' . $orgId);
+        }
+        break;
+
+    case 'save_task_note':
+        $type = sanitize($_POST['type'] ?? 'course');
+        $taskId = (int)($_POST['id'] ?? 0);
+        $catatan = sanitize($_POST['catatan'] ?? '');
+        $returnUrl = sanitize($_POST['return'] ?? '');
+
+        if ($type === 'org') {
+            $stmt = $conn->prepare("UPDATE org_tasks SET catatan = ? WHERE id = ? AND user_id = ?");
+            $stmt->bind_param('sii', $catatan, $taskId, $userId);
+            $stmt->execute();
+            flash('success', 'Catatan tugas organisasi berhasil disimpan.');
+        } else {
+            $stmt = $conn->prepare("UPDATE course_tasks SET catatan = ? WHERE id = ? AND user_id = ?");
+            $stmt->bind_param('sii', $catatan, $taskId, $userId);
+            $stmt->execute();
+            flash('success', 'Catatan tugas kuliah berhasil disimpan.');
+        }
+
+        if (empty($returnUrl) || !str_starts_with($returnUrl, '/')) {
+            $returnUrl = '/tugas/detail?type=' . $type . '&id=' . $taskId;
+        }
+        redirect($returnUrl);
+        break;
+
+    case 'save_upload_note':
+        $id = (int)($_POST['id'] ?? 0);
+        $catatan = sanitize($_POST['catatan'] ?? '');
+        $returnUrl = sanitize($_POST['return'] ?? '/dashboard/');
+
+        $stmt = $conn->prepare("UPDATE uploads SET catatan = ? WHERE id = ? AND user_id = ?");
+        $stmt->bind_param('sii', $catatan, $id, $userId);
+        if ($stmt->execute()) {
+            flash('success', 'Catatan berkas / materi berhasil disimpan.');
+        } else {
+            flash('error', 'Gagal memperbarui catatan berkas.');
+        }
+
+        if (!str_starts_with($returnUrl, '/')) {
+            $returnUrl = '/dashboard/';
+        }
+        redirect($returnUrl);
+        break;
+
+    case 'add_question':
+        $taskType = in_array($_POST['task_type'] ?? '', ['course', 'org', 'none']) ? $_POST['task_type'] : 'none';
+        $taskId = !empty($_POST['task_id']) ? (int)$_POST['task_id'] : null;
+        $courseId = !empty($_POST['course_id']) ? (int)$_POST['course_id'] : null;
+        $orgId = !empty($_POST['org_id']) ? (int)$_POST['org_id'] : null;
+
+        if (!empty($_POST['course_task_id'])) {
+            $taskType = 'course';
+            $taskId = (int)$_POST['course_task_id'];
+        }
+
+        $pertanyaan = sanitize($_POST['pertanyaan'] ?? '');
+        $jawaban = sanitize($_POST['jawaban'] ?? '');
+        $catatan = sanitize($_POST['catatan'] ?? ($_POST['sumber'] ?? ''));
+        $tingkat = in_array($_POST['tingkat_kesulitan'] ?? '', ['mudah', 'sedang', 'sulit']) ? $_POST['tingkat_kesulitan'] : 'sedang';
+        $judul = sanitize($_POST['judul'] ?? '');
+        if (empty($judul)) {
+            $judul = mb_strimwidth(strip_tags($pertanyaan), 0, 50, '...');
+        }
+        $returnUrl = sanitize($_POST['return'] ?? '');
+
+        if (empty($pertanyaan)) {
+            flash('error', 'Pertanyaan tidak boleh kosong.');
+            redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
+            break;
+        }
+
+        $stmt = $conn->prepare("INSERT INTO study_questions (user_id, course_id, org_id, task_type, task_id, judul, pertanyaan, jawaban, catatan, tingkat_kesulitan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param('iiisssssss', $userId, $courseId, $orgId, $taskType, $taskId, $judul, $pertanyaan, $jawaban, $catatan, $tingkat);
+        if ($stmt->execute()) {
+            flash('success', 'Soal & jawaban berhasil ditambahkan.');
+        } else {
+            flash('error', 'Gagal menambahkan soal: ' . $conn->error);
+        }
+
+        if (empty($returnUrl) || !str_starts_with($returnUrl, '/')) {
+            if ($taskType === 'course' && $taskId) {
+                $returnUrl = '/tugas/detail?type=course&id=' . $taskId;
+            } elseif ($courseId) {
+                $returnUrl = '/kuliah/detail?id=' . $courseId . '&tab=files';
+            } else {
+                $returnUrl = '/dashboard/';
+            }
+        }
+        redirect($returnUrl);
+        break;
+
+    case 'edit_question':
+        $id = (int)($_POST['id'] ?? 0);
+        $pertanyaan = sanitize($_POST['pertanyaan'] ?? '');
+        $jawaban = sanitize($_POST['jawaban'] ?? '');
+        $catatan = sanitize($_POST['catatan'] ?? ($_POST['sumber'] ?? ''));
+        $tingkat = in_array($_POST['tingkat_kesulitan'] ?? '', ['mudah', 'sedang', 'sulit']) ? $_POST['tingkat_kesulitan'] : 'sedang';
+        $judul = sanitize($_POST['judul'] ?? '');
+        if (empty($judul)) {
+            $judul = mb_strimwidth(strip_tags($pertanyaan), 0, 50, '...');
+        }
+        $returnUrl = sanitize($_POST['return'] ?? '');
+
+        if (empty($pertanyaan) || $id <= 0) {
+            flash('error', 'Pertanyaan tidak boleh kosong.');
+            redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
+            break;
+        }
+
+        $stmt = $conn->prepare("UPDATE study_questions SET judul = ?, pertanyaan = ?, jawaban = ?, catatan = ?, tingkat_kesulitan = ? WHERE id = ? AND user_id = ?");
+        $stmt->bind_param('sssssii', $judul, $pertanyaan, $jawaban, $catatan, $tingkat, $id, $userId);
+        if ($stmt->execute()) {
+            flash('success', 'Soal & jawaban berhasil diperbarui.');
+        } else {
+            flash('error', 'Gagal memperbarui soal.');
+        }
+
+        redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
+        break;
+
+    case 'delete_question':
+        $id = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
+        $returnUrl = sanitize($_GET['return'] ?? ($_POST['return'] ?? ''));
+
+        if ($id > 0) {
+            $stmt = $conn->prepare("DELETE FROM study_questions WHERE id = ? AND user_id = ?");
+            $stmt->bind_param('ii', $id, $userId);
+            if ($stmt->execute()) {
+                flash('success', 'Soal & jawaban berhasil dihapus.');
+            } else {
+                flash('error', 'Gagal menghapus soal.');
+            }
+        }
+
+        redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
+        break;
+
+    case 'add_org_material':
+        $orgId = (int)($_POST['org_id'] ?? 0);
+        $judul = sanitize($_POST['judul'] ?? '');
+        $tipe = in_array($_POST['tipe'] ?? '', ['notulensi', 'materi', 'panduan', 'dokumen', 'lainnya']) ? $_POST['tipe'] : 'notulensi';
+        $konten = sanitize($_POST['konten'] ?? '');
+        $linkUrl = trim($_POST['link_url'] ?? ($_POST['file_url'] ?? ''));
+        $tanggal = !empty($_POST['tanggal']) ? sanitize($_POST['tanggal']) : date('Y-m-d');
+        $returnUrl = sanitize($_POST['return'] ?? '');
+
+        $orgCheck = $conn->query("SELECT id FROM organisations WHERE id = $orgId AND user_id = $userId")->fetch_assoc();
+        if (!$orgCheck || empty($judul)) {
+            flash('error', 'Judul materi / notulensi wajib diisi.');
+            redirect('/organisasi/detail?id=' . $orgId . '&tab=materi');
+            break;
+        }
+
+        if (!empty($linkUrl) && !preg_match('~^(?:f|ht)tps?://~i', $linkUrl)) {
+            $linkUrl = 'https://' . $linkUrl;
+        }
+
+        $stmt = $conn->prepare("INSERT INTO org_materials (org_id, user_id, judul, tipe, konten, link_url, tanggal) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param('iisssss', $orgId, $userId, $judul, $tipe, $konten, $linkUrl, $tanggal);
+        if ($stmt->execute()) {
+            flash('success', ucfirst($tipe) . ' organisasi berhasil disimpan.');
+        } else {
+            flash('error', 'Gagal menyimpan notulensi / materi.');
+        }
+
+        if (empty($returnUrl) || !str_starts_with($returnUrl, '/')) {
+            $returnUrl = '/organisasi/detail?id=' . $orgId . '&tab=materi';
+        }
+        redirect($returnUrl);
+        break;
+
+    case 'edit_org_material':
+        $id = (int)($_POST['id'] ?? 0);
+        $orgId = (int)($_POST['org_id'] ?? 0);
+        $judul = sanitize($_POST['judul'] ?? '');
+        $tipe = in_array($_POST['tipe'] ?? '', ['notulensi', 'materi', 'panduan', 'dokumen', 'lainnya']) ? $_POST['tipe'] : 'notulensi';
+        $konten = sanitize($_POST['konten'] ?? '');
+        $linkUrl = trim($_POST['link_url'] ?? ($_POST['file_url'] ?? ''));
+        $tanggal = !empty($_POST['tanggal']) ? sanitize($_POST['tanggal']) : date('Y-m-d');
+        $returnUrl = sanitize($_POST['return'] ?? '');
+
+        if ($id <= 0 || empty($judul)) {
+            flash('error', 'Data materi / notulensi tidak valid.');
+            redirect('/organisasi/detail?id=' . $orgId . '&tab=materi');
+            break;
+        }
+
+        if (!empty($linkUrl) && !preg_match('~^(?:f|ht)tps?://~i', $linkUrl)) {
+            $linkUrl = 'https://' . $linkUrl;
+        }
+
+        $stmt = $conn->prepare("UPDATE org_materials SET judul = ?, tipe = ?, konten = ?, link_url = ?, tanggal = ? WHERE id = ? AND user_id = ?");
+        $stmt->bind_param('sssssii', $judul, $tipe, $konten, $linkUrl, $tanggal, $id, $userId);
+        if ($stmt->execute()) {
+            flash('success', ucfirst($tipe) . ' berhasil diperbarui.');
+        } else {
+            flash('error', 'Gagal memperbarui notulensi / materi.');
+        }
+
+        if (empty($returnUrl) || !str_starts_with($returnUrl, '/')) {
+            $returnUrl = '/organisasi/detail?id=' . $orgId . '&tab=materi';
+        }
+        redirect($returnUrl);
+        break;
+
+    case 'delete_org_material':
+        $id = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
+        $orgId = (int)($_GET['org_id'] ?? ($_POST['org_id'] ?? 0));
+        $returnUrl = sanitize($_GET['return'] ?? ($_POST['return'] ?? ''));
+
+        if ($id > 0) {
+            $stmt = $conn->prepare("DELETE FROM org_materials WHERE id = ? AND user_id = ?");
+            $stmt->bind_param('ii', $id, $userId);
+            if ($stmt->execute()) {
+                flash('success', 'Materi / notulensi berhasil dihapus.');
+            } else {
+                flash('error', 'Gagal menghapus data.');
+            }
+        }
+
+        if (empty($returnUrl) || !str_starts_with($returnUrl, '/')) {
+            $returnUrl = '/organisasi/detail?id=' . $orgId . '&tab=materi';
+        }
+        redirect($returnUrl);
         break;
 
     default:
