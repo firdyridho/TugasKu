@@ -74,6 +74,21 @@ try {
         INDEX idx_token (token_hash)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
+    // Auto-create schedule_todos table for daily To-Do lists
+    @$conn->query("CREATE TABLE IF NOT EXISTS schedule_todos (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        tanggal DATE NOT NULL,
+        judul VARCHAR(255) NOT NULL,
+        keterangan TEXT NULL,
+        jam TIME NULL,
+        prioritas ENUM('rendah','sedang','tinggi') DEFAULT 'sedang',
+        is_completed TINYINT(1) DEFAULT 0,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_user_date (user_id, tanggal),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
     // Auto-login from Remember Me cookie if session is not active
     if (!isset($_SESSION['user_id']) && !empty($_COOKIE['tugasku_remember'])) {
         $rememberParts = explode(':', $_COOKIE['tugasku_remember'], 2);

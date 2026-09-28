@@ -148,6 +148,26 @@ if ($userId > 0) {
     }
 }
 
+// F. User Daily To-Do Lists
+$todosList = [];
+if ($userId > 0) {
+    $stmtT = $conn->prepare("
+        SELECT id, tanggal, judul, keterangan, jam, prioritas, is_completed
+        FROM schedule_todos
+        WHERE user_id = ? AND tanggal >= DATE_SUB(CURDATE(), INTERVAL 1 DAY)
+        ORDER BY tanggal ASC, is_completed ASC, jam ASC
+        LIMIT 20
+    ");
+    if ($stmtT) {
+        $stmtT->bind_param('i', $userId);
+        $stmtT->execute();
+        $resT = $stmtT->get_result();
+        while ($row = $resT->fetch_assoc()) {
+            $todosList[] = $row;
+        }
+    }
+}
+
 // ==========================================================================
 // 2. CONSTRUCT STRUCTURED CONTEXT FOR THE AI MODEL
 // ==========================================================================
@@ -221,6 +241,16 @@ if (!empty($schedules)) {
     $dbSummary .= "=== JADWAL KEGIATAN MANDIRI ===\n";
     foreach ($schedules as $s) {
         $dbSummary .= "- " . $s['judul'] . " | " . ucfirst($s['hari']) . " " . substr($s['jam_mulai'], 0, 5) . " - " . substr($s['jam_selesai'], 0, 5) . " | Tempat: " . ($s['tempat'] ?: '-') . "\n";
+    }
+    $dbSummary .= "\n";
+}
+
+if (!empty($todosList)) {
+    $dbSummary .= "=== TO-DO LIST HARIAN ===\n";
+    foreach ($todosList as $td) {
+        $statusStr = $td['is_completed'] ? '[SELESAI]' : '[BELUM]';
+        $jamStr = $td['jam'] ? ' (' . substr($td['jam'], 0, 5) . ' WIB)' : '';
+        $dbSummary .= "- {$td['tanggal']}: {$statusStr} {$td['judul']}{$jamStr} [Prioritas: {$td['prioritas']}]\n";
     }
     $dbSummary .= "\n";
 }

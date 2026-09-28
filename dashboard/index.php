@@ -83,6 +83,10 @@ $todaySchedules = $conn->query("
     SELECT * FROM schedules WHERE user_id = $userId AND hari = '$todayIndo' ORDER BY jam_mulai ASC
 ")->fetch_all(MYSQLI_ASSOC);
 
+$todayTodos = $conn->query("
+    SELECT * FROM schedule_todos WHERE user_id = $userId AND tanggal = CURDATE() ORDER BY is_completed ASC, CASE WHEN jam IS NULL THEN 1 ELSE 0 END, jam ASC, id DESC
+")->fetch_all(MYSQLI_ASSOC);
+
 // Penentuan Sapaan Waktu
 $hour = (int)date('H');
 if ($hour >= 4 && $hour < 11) {
@@ -333,20 +337,45 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
             <a href="<?= BASE_URL ?>/kalender/" class="btn btn-ghost btn-sm">Lihat Kalender</a>
         </div>
-        <?php if (empty($todayCourses) && empty($todaySchedules)): ?>
+        <?php if (empty($todayCourses) && empty($todaySchedules) && empty($todayTodos)): ?>
             <div class="empty-state" style="padding: 2.5rem 1rem;">
                 <div class="empty-icon" style="width: 48px; height: 48px; margin-bottom: 0.75rem;">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                 </div>
                 <h3>Tidak Ada Jadwal Hari Ini</h3>
-                <p>Tidak ada perkuliahan maupun jadwal mandiri terdaftar untuk hari <?= ucfirst($todayIndo) ?>.</p>
-                <div style="display: flex; gap: 0.5rem; justify-content: center;">
+                <p>Tidak ada perkuliahan, to-do list, maupun jadwal mandiri terdaftar untuk hari <?= ucfirst($todayIndo) ?>.</p>
+                <div style="display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap;">
+                    <a href="<?= BASE_URL ?>/jadwal/?tab=todo" class="btn btn-primary btn-sm">Buat To-Do Hari Ini</a>
                     <a href="<?= BASE_URL ?>/kuliah/" class="btn btn-secondary btn-sm">Atur Kuliah</a>
-                    <a href="<?= BASE_URL ?>/jadwal/" class="btn btn-secondary btn-sm">Tambah Jadwal</a>
+                    <a href="<?= BASE_URL ?>/jadwal/?tab=rutin" class="btn btn-secondary btn-sm">Tambah Jadwal</a>
                 </div>
             </div>
         <?php else: ?>
             <div class="task-list">
+                <?php foreach ($todayTodos as $td): ?>
+                    <?php $tdDone = (bool)$td['is_completed']; ?>
+                    <div class="task-item">
+                        <div style="width: 4px; height: 38px; background: #a855f7; border-radius: 2px; flex-shrink: 0;"></div>
+                        <div class="task-content <?= $tdDone ? 'task-item-done' : '' ?>">
+                            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.2rem;">
+                                <span class="badge" style="background: rgba(168, 85, 247, 0.12); color: #9333ea; border: 1px solid rgba(168, 85, 247, 0.25);">To-Do</span>
+                                <?php if ($td['jam']): ?>
+                                    <span style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary);"><?= substr($td['jam'], 0, 5) ?> WIB</span>
+                                <?php endif; ?>
+                                <?php if ($tdDone): ?>
+                                    <span class="badge badge-green" style="font-size: 0.68rem;">Selesai</span>
+                                <?php endif; ?>
+                            </div>
+                            <h4><?= htmlspecialchars($td['judul']) ?></h4>
+                            <?php if ($td['keterangan']): ?>
+                                <p><?= htmlspecialchars($td['keterangan']) ?></p>
+                            <?php endif; ?>
+                        </div>
+                        <a href="<?= BASE_URL ?>/jadwal/?tab=todo&date=<?= date('Y-m-d') ?>" class="btn btn-ghost btn-sm" title="Buka di Jadwal Mandiri">
+                            Buka
+                        </a>
+                    </div>
+                <?php endforeach; ?>
                 <?php foreach ($todayCourses as $c): ?>
                     <div class="task-item">
                         <div style="width: 4px; height: 38px; background: var(--info); border-radius: 2px; flex-shrink: 0;"></div>
@@ -376,6 +405,9 @@ require_once __DIR__ . '/../includes/header.php';
                                 <p>Lokasi: <?= htmlspecialchars($s['tempat']) ?></p>
                             <?php endif; ?>
                         </div>
+                        <a href="<?= BASE_URL ?>/jadwal/?tab=rutin" class="btn btn-ghost btn-sm" title="Lihat Jadwal Mandiri">
+                            Buka
+                        </a>
                     </div>
                 <?php endforeach; ?>
             </div>

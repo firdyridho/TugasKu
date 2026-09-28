@@ -184,7 +184,7 @@ switch ($action) {
         } else {
             flash('error', 'Gagal menambahkan jadwal.');
         }
-        redirect('/jadwal/');
+        redirect('/jadwal/?tab=rutin');
         break;
 
     case 'edit_schedule':
@@ -205,7 +205,118 @@ switch ($action) {
         } else {
             flash('error', 'Gagal memperbarui jadwal.');
         }
-        redirect('/jadwal/');
+        redirect('/jadwal/?tab=rutin');
+        break;
+
+    case 'add_todo':
+        $tanggal = sanitize($_POST['tanggal'] ?? date('Y-m-d'));
+        $judul = sanitize($_POST['judul'] ?? '');
+        $keterangan = sanitize($_POST['keterangan'] ?? '');
+        $jam = !empty($_POST['jam']) ? sanitize($_POST['jam']) : null;
+        $prioritas = in_array($_POST['prioritas'] ?? '', ['rendah', 'sedang', 'tinggi']) ? $_POST['prioritas'] : 'sedang';
+
+        if (!empty($judul)) {
+            $stmt = $conn->prepare('INSERT INTO schedule_todos (user_id, tanggal, judul, keterangan, jam, prioritas) VALUES (?, ?, ?, ?, ?, ?)');
+            $stmt->bind_param('isssss', $userId, $tanggal, $judul, $keterangan, $jam, $prioritas);
+            if ($stmt->execute()) {
+                flash('success', 'To-Do berhasil ditambahkan.');
+            } else {
+                flash('error', 'Gagal menambahkan To-Do.');
+            }
+        } else {
+            flash('error', 'Judul To-Do tidak boleh kosong.');
+        }
+
+        if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => true]);
+            exit;
+        }
+
+        redirect('/jadwal/?tab=todo&date=' . $tanggal);
+        break;
+
+    case 'edit_todo':
+        $id = (int)($_POST['id'] ?? 0);
+        $tanggal = sanitize($_POST['tanggal'] ?? date('Y-m-d'));
+        $judul = sanitize($_POST['judul'] ?? '');
+        $keterangan = sanitize($_POST['keterangan'] ?? '');
+        $jam = !empty($_POST['jam']) ? sanitize($_POST['jam']) : null;
+        $prioritas = in_array($_POST['prioritas'] ?? '', ['rendah', 'sedang', 'tinggi']) ? $_POST['prioritas'] : 'sedang';
+
+        if (!empty($judul) && $id > 0) {
+            $stmt = $conn->prepare('UPDATE schedule_todos SET tanggal = ?, judul = ?, keterangan = ?, jam = ?, prioritas = ? WHERE id = ? AND user_id = ?');
+            $stmt->bind_param('sssssii', $tanggal, $judul, $keterangan, $jam, $prioritas, $id, $userId);
+            if ($stmt->execute()) {
+                flash('success', 'To-Do berhasil diperbarui.');
+            } else {
+                flash('error', 'Gagal memperbarui To-Do.');
+            }
+        } else {
+            flash('error', 'Judul To-Do tidak boleh kosong.');
+        }
+
+        redirect('/jadwal/?tab=todo&date=' . $tanggal);
+        break;
+
+    case 'delete_todo':
+        $id = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
+        $tanggal = sanitize($_GET['date'] ?? ($_POST['date'] ?? date('Y-m-d')));
+
+        if ($id > 0) {
+            $stmt = $conn->prepare('DELETE FROM schedule_todos WHERE id = ? AND user_id = ?');
+            $stmt->bind_param('ii', $id, $userId);
+            if ($stmt->execute()) {
+                flash('success', 'To-Do berhasil dihapus.');
+            } else {
+                flash('error', 'Gagal menghapus To-Do.');
+            }
+        }
+
+        redirect('/jadwal/?tab=todo&date=' . $tanggal);
+        break;
+
+    case 'toggle_todo':
+        $id = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
+        $tanggal = sanitize($_GET['date'] ?? ($_POST['date'] ?? date('Y-m-d')));
+        $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') || isset($_GET['ajax']);
+
+        $newStatus = 0;
+        $check = $conn->query("SELECT is_completed FROM schedule_todos WHERE id = $id AND user_id = $userId")->fetch_assoc();
+        if ($check) {
+            $newStatus = $check['is_completed'] ? 0 : 1;
+            $conn->query("UPDATE schedule_todos SET is_completed = $newStatus WHERE id = $id AND user_id = $userId");
+        }
+
+        if ($isAjax) {
+            header('Content-Type: application/json');
+            echo json_encode(['success' => true, 'is_completed' => $newStatus]);
+            exit;
+        }
+
+        redirect('/jadwal/?tab=todo&date=' . $tanggal);
+        break;
+
+    case 'copy_routine_to_todo':
+        $scheduleId = (int)($_POST['schedule_id'] ?? 0);
+        $tanggal = sanitize($_POST['tanggal'] ?? date('Y-m-d'));
+
+        if ($scheduleId > 0) {
+            $sched = $conn->query("SELECT * FROM schedules WHERE id = $scheduleId AND user_id = $userId")->fetch_assoc();
+            if ($sched) {
+                $judul = $sched['judul'];
+                $ket = ($sched['deskripsi'] ? $sched['deskripsi'] . ' ' : '') . ($sched['tempat'] ? '(Lokasi: ' . $sched['tempat'] . ')' : '');
+                $jam = $sched['jam_mulai'];
+                $prio = 'sedang';
+                $stmt = $conn->prepare('INSERT INTO schedule_todos (user_id, tanggal, judul, keterangan, jam, prioritas) VALUES (?, ?, ?, ?, ?, ?)');
+                $stmt->bind_param('isssss', $userId, $tanggal, $judul, $ket, $jam, $prio);
+                if ($stmt->execute()) {
+                    flash('success', 'Kegiatan rutin berhasil disalin ke To-Do List.');
+                }
+            }
+        }
+
+        redirect('/jadwal/?tab=todo&date=' . $tanggal);
         break;
 
     case 'update_status':

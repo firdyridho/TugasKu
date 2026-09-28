@@ -99,6 +99,22 @@ foreach ($schedules as $s) {
     }
 }
 
+$todos = $conn->query("
+    SELECT * FROM schedule_todos 
+    WHERE user_id = $userId AND MONTH(tanggal) = $month AND YEAR(tanggal) = $year
+")->fetch_all(MYSQLI_ASSOC);
+foreach ($todos as $t) {
+    $dayNum = (int)date('j', strtotime($t['tanggal']));
+    $events[$dayNum][] = [
+        'judul'    => $t['judul'],
+        'deadline' => $t['tanggal'],
+        'source'   => $t['is_completed'] ? 'To-Do Selesai' : 'To-Do Mandiri',
+        'type'     => 'todo',
+        'time'     => $t['jam'] ? substr($t['jam'], 0, 5) : 'To-Do',
+        'status'   => $t['is_completed'] ? 'selesai' : 'belum',
+    ];
+}
+
 // For week mode: calculate week based on offset from today
 $todayTs   = mktime(0, 0, 0, $currentMonthReal, $currentDayReal, $currentYearReal);
 $dayOfWeek = (int)date('w', $todayTs); // 0=Sun
@@ -177,6 +193,18 @@ foreach ($weekDays as $wd) {
             ];
         }
     }
+
+    // To-Do list on this date
+    $resTodo = $conn->query("SELECT * FROM schedule_todos WHERE user_id = $userId AND tanggal = '{$wdKey}'");
+    if ($resTodo) foreach ($resTodo->fetch_all(MYSQLI_ASSOC) as $t) {
+        $weekEvents[$wdKey][] = [
+            'judul'  => $t['judul'],
+            'source' => $t['is_completed'] ? 'To-Do Selesai' : 'To-Do Mandiri',
+            'type'   => 'todo',
+            'time'   => $t['jam'] ? substr($t['jam'], 0, 5) : 'To-Do',
+            'status' => $t['is_completed'] ? 'selesai' : 'belum',
+        ];
+    }
 }
 
 // Week navigation params
@@ -214,6 +242,7 @@ require_once __DIR__ . '/../includes/header.php';
         <button type="button" class="tab cal-filter-btn" data-filter="tugas">Tugas Kuliah</button>
         <button type="button" class="tab cal-filter-btn" data-filter="org">Organisasi</button>
         <button type="button" class="tab cal-filter-btn" data-filter="jadwal">Jadwal Mandiri</button>
+        <button type="button" class="tab cal-filter-btn" data-filter="todo">To-Do List</button>
     </div>
 </div>
 
@@ -297,6 +326,7 @@ require_once __DIR__ . '/../includes/header.php';
         ['color' => 'var(--info)', 'label' => 'Jadwal Kuliah'],
         ['color' => 'var(--warning)', 'label' => 'Tugas Mata Kuliah'],
         ['color' => 'var(--success)', 'label' => 'Jadwal Mandiri'],
+        ['color' => '#a855f7', 'label' => 'To-Do List'],
     ] as $l): ?>
         <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; font-weight: 500; color: var(--text-secondary);">
             <div style="width: 10px; height: 10px; border-radius: 2px; background: <?= $l['color'] ?>; flex-shrink: 0;"></div>
@@ -388,7 +418,7 @@ if (empty($agendaDays)):
     <div class="cal-agenda-wrapper">
         <?php foreach ($agendaDays as $day => $info):
             $isToday = ($day == $currentDayReal && $month == $currentMonthReal && $year == $currentYearReal);
-            $typeColors = ['org' => '#6366f1', 'kuliah' => '#0284c7', 'tugas' => '#d97706', 'jadwal' => '#10b981'];
+            $typeColors = ['org' => '#6366f1', 'kuliah' => '#0284c7', 'tugas' => '#d97706', 'jadwal' => '#10b981', 'todo' => '#a855f7'];
         ?>
             <div class="cal-agenda-day">
                 <div class="cal-agenda-day-header">
@@ -480,9 +510,9 @@ function showDayDetails(dateLabel, eventsJson) {
     if (!events || events.length === 0) {
         list.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--text-muted);font-size:0.92rem;">Tidak ada agenda pada hari ini.</div>';
     } else {
-        const typeLabels = { org: 'Tugas Organisasi', kuliah: 'Jadwal Kuliah', tugas: 'Tugas Kuliah', jadwal: 'Jadwal Mandiri' };
-        const typeColors = { org: '#6366f1', kuliah: '#0284c7', tugas: '#d97706', jadwal: '#10b981' };
-        const typeBgClass = { org: 'badge-purple', kuliah: 'badge-blue', tugas: 'badge-yellow', jadwal: 'badge-green' };
+        const typeLabels = { org: 'Tugas Organisasi', kuliah: 'Jadwal Kuliah', tugas: 'Tugas Kuliah', jadwal: 'Jadwal Mandiri', todo: 'To-Do List' };
+        const typeColors = { org: '#6366f1', kuliah: '#0284c7', tugas: '#d97706', jadwal: '#10b981', todo: '#a855f7' };
+        const typeBgClass = { org: 'badge-purple', kuliah: 'badge-blue', tugas: 'badge-yellow', jadwal: 'badge-green', todo: 'badge-purple' };
         
         list.innerHTML = events.map(ev => `
             <div style="display:flex;align-items:flex-start;gap:0.85rem;padding:0.85rem 0;border-bottom:1px solid var(--border);">
