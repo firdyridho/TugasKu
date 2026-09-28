@@ -75,6 +75,15 @@ $endOfWeek = $weekDays[6]['date'];
 $prevWeekDate = date('Y-m-d', strtotime($selectedDate . ' -7 days'));
 $nextWeekDate = date('Y-m-d', strtotime($selectedDate . ' +7 days'));
 
+$startDayNum = date('j', strtotime($startOfWeek));
+$startMonthIndo = substr($bulanIndo[(int)date('n', strtotime($startOfWeek))], 0, 3);
+$endDayNum = date('j', strtotime($endOfWeek));
+$endMonthIndo = substr($bulanIndo[(int)date('n', strtotime($endOfWeek))], 0, 3);
+$endYearNum = date('Y', strtotime($endOfWeek));
+$formattedWeekRange = ($startMonthIndo === $endMonthIndo)
+    ? "$startDayNum – $endDayNum $endMonthIndo $endYearNum"
+    : "$startDayNum $startMonthIndo – $endDayNum $endMonthIndo $endYearNum";
+
 // Query Jumlah To-Do dalam 1 Minggu Ini untuk Penanda Kalender Strip
 $weekCountsRes = $conn->query("
     SELECT tanggal, COUNT(*) as total, SUM(is_completed) as completed
@@ -171,7 +180,7 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <?php if ($activeTab === 'todo'): ?>
-    <!-- UNIFIED HERO CARD (APPLE/NOTION STYLE DATE WIDGET, WEEK STRIP & PROGRESS) -->
+    <!-- UNIFIED HERO CARD (APPLE/NOTION STYLE DATE WIDGET, WEEK GRID & PROGRESS) -->
     <div class="todo-hero-card">
         <!-- Top Section: Date Info & Quick Navigation -->
         <div class="todo-hero-top">
@@ -219,12 +228,26 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
         </div>
 
-        <!-- Middle Section: 7-Day Week Strip -->
-        <div class="todo-hero-week">
-            <a href="?tab=todo&date=<?= $prevWeekDate ?>" class="todo-week-arrow" title="1 Minggu Sebelumnya" aria-label="1 Minggu Sebelumnya">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
-            </a>
-            <div class="todo-week-pills" id="todoWeekPills">
+        <!-- Middle Section: 7-Day Week Grid with Header Nav -->
+        <div class="todo-week-section">
+            <div class="todo-week-header">
+                <div class="todo-week-title">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    <span>Minggu: <?= $formattedWeekRange ?></span>
+                </div>
+                <div class="todo-week-nav">
+                    <a href="?tab=todo&date=<?= $prevWeekDate ?>" class="btn-week-arrow" title="1 Minggu Sebelumnya">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+                        <span class="week-arrow-text">Minggu Lalu</span>
+                    </a>
+                    <a href="?tab=todo&date=<?= $nextWeekDate ?>" class="btn-week-arrow" title="1 Minggu Berikutnya">
+                        <span class="week-arrow-text">Minggu Depan</span>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                    </a>
+                </div>
+            </div>
+
+            <div class="todo-week-grid" id="todoWeekGrid">
                 <?php foreach ($weekDays as $w): ?>
                     <?php
                     $wDate = $w['date'];
@@ -241,14 +264,11 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php elseif ($cTotal > 0): ?>
                             <div class="<?= $isAllDone ? 'todo-pill-dot-done' : 'todo-pill-dot' ?>" title="<?= $cDone ?>/<?= $cTotal ?> selesai"></div>
                         <?php else: ?>
-                            <div style="height: 6px; margin-top: 2px;"></div>
+                            <div style="height: 5px; margin-top: 2px;"></div>
                         <?php endif; ?>
                     </a>
                 <?php endforeach; ?>
             </div>
-            <a href="?tab=todo&date=<?= $nextWeekDate ?>" class="todo-week-arrow" title="1 Minggu Berikutnya" aria-label="1 Minggu Berikutnya">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-            </a>
         </div>
 
         <!-- Bottom Section: Slim Progress Bar -->
@@ -263,36 +283,41 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     </div>
 
-    <!-- Quick Add Form (Cepat & Responsif) -->
+    <!-- Quick Add Form (Task Composer Cepat & Responsif) -->
     <div class="todo-quick-card">
-        <form method="POST" action="<?= BASE_URL ?>/proses" class="todo-quick-form">
+        <form method="POST" action="<?= BASE_URL ?>/proses" class="todo-quick-form" id="quickTodoForm">
             <input type="hidden" name="action" value="add_todo">
             <input type="hidden" name="tanggal" value="<?= $selectedDate ?>">
             
-            <div class="todo-quick-input-group">
-                <input type="text" name="judul" class="form-control" placeholder="Tulis to-do baru untuk hari ini (tekan Enter untuk simpan)..." required autocomplete="off">
-            </div>
-            
-            <div class="todo-quick-options">
-                <div class="todo-quick-time">
-                    <input type="time" name="jam" class="form-control" placeholder="Waktu" title="Jam / Waktu Kegiatan (Opsional)">
-                </div>
-
-                <div class="todo-quick-priority">
-                    <select name="prioritas" class="form-control" title="Prioritas">
-                        <option value="sedang">Sedang</option>
-                        <option value="tinggi">Tinggi</option>
-                        <option value="rendah">Rendah</option>
-                    </select>
-                </div>
-
-                <button type="submit" class="btn btn-primary todo-quick-submit">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <div class="todo-quick-top-row">
+                <span class="todo-quick-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                </span>
+                <input type="text" name="judul" class="todo-quick-input" placeholder="Tulis to-do baru hari ini... (tekan Enter untuk simpan)" required autocomplete="off">
+                <button type="submit" class="btn btn-primary todo-quick-submit-btn" title="Simpan To-Do">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                     <span>Tambah</span>
                 </button>
-                <button type="button" class="btn btn-ghost todo-quick-detail-btn" onclick="openModal('addTodoModal')" title="Tambah to-do dengan catatan lengkap">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                    <span>Rincian...</span>
+            </div>
+
+            <div class="todo-quick-bottom-row">
+                <div class="todo-quick-chips">
+                    <div class="todo-chip-item">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                        <input type="time" name="jam" class="todo-chip-input" title="Jam kegiatan (opsional)">
+                    </div>
+                    <div class="todo-chip-item">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                        <select name="prioritas" class="todo-chip-select" title="Prioritas">
+                            <option value="sedang">Sedang</option>
+                            <option value="tinggi">Tinggi</option>
+                            <option value="rendah">Rendah</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="button" class="btn-quick-detail" onclick="openModal('addTodoModal')" title="Tambah dengan rincian lengkap">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                    <span>Catatan Lengkap</span>
                 </button>
             </div>
         </form>
@@ -343,13 +368,12 @@ require_once __DIR__ . '/../includes/header.php';
                 <?php
                 $isDone = (bool)$todo['is_completed'];
                 $prio = $todo['prioritas'] ?: 'sedang';
-                $prioClass = 'todo-priority-' . $prio;
                 $jamFormatted = $todo['jam'] ? substr($todo['jam'], 0, 5) . ' WIB' : '';
                 ?>
-                <div class="todo-item <?= $isDone ? 'todo-done' : '' ?>" data-id="<?= $todo['id'] ?>" data-status="<?= $isDone ? 'completed' : 'pending' ?>">
+                <div class="todo-item <?= $isDone ? 'todo-done' : '' ?> prio-<?= $prio ?>" data-id="<?= $todo['id'] ?>" data-status="<?= $isDone ? 'completed' : 'pending' ?>">
                     <!-- Checkbox Bulat Interaktif -->
                     <button type="button" class="todo-check-btn" onclick="toggleTodoStatus(<?= $todo['id'] ?>, this)" title="<?= $isDone ? 'Tandai belum selesai' : 'Tandai selesai' ?>" aria-checked="<?= $isDone ? 'true' : 'false' ?>">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                     </button>
 
                     <!-- Konten To-Do -->
@@ -360,11 +384,11 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php endif; ?>
                         
                         <div class="todo-item-meta">
-                            <span class="todo-priority-badge <?= $prioClass ?>">
+                            <span class="todo-priority-badge todo-priority-<?= $prio ?>">
                                 <?= ucfirst($prio) ?>
                             </span>
                             <?php if ($jamFormatted): ?>
-                                <span class="badge badge-gray" style="font-size: 0.72rem; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                <span class="todo-time-badge">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                                     <?= $jamFormatted ?>
                                 </span>
@@ -374,13 +398,11 @@ require_once __DIR__ . '/../includes/header.php';
 
                     <!-- Tombol Aksi -->
                     <div class="todo-item-actions">
-                        <button type="button" class="btn btn-ghost btn-sm todo-action-btn" data-todo="<?= htmlspecialchars(json_encode($todo), ENT_QUOTES, 'UTF-8') ?>" onclick="openEditTodoModal(this)" title="Edit To-Do" aria-label="Edit">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                            <span class="todo-action-text">Edit</span>
+                        <button type="button" class="todo-action-icon-btn" data-todo="<?= htmlspecialchars(json_encode($todo), ENT_QUOTES, 'UTF-8') ?>" onclick="openEditTodoModal(this)" title="Edit To-Do" aria-label="Edit">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                         </button>
-                        <a href="<?= BASE_URL ?>/proses?action=delete_todo&id=<?= $todo['id'] ?>&date=<?= $selectedDate ?>" class="btn btn-danger-ghost btn-sm todo-action-btn" onclick="return confirm('Hapus to-do ini?')" title="Hapus To-Do" aria-label="Hapus">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                            <span class="todo-action-text">Hapus</span>
+                        <a href="<?= BASE_URL ?>/proses?action=delete_todo&id=<?= $todo['id'] ?>&date=<?= $selectedDate ?>" class="todo-action-icon-btn delete-btn" onclick="return confirm('Hapus to-do ini?')" title="Hapus To-Do" aria-label="Hapus">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                         </a>
                     </div>
                 </div>
