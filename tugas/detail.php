@@ -348,8 +348,26 @@ function formatDetailFileSize($bytes) {
 
                             <!-- Pertanyaan / Soal -->
                             <div class="question-q-text">
-                                <?= htmlspecialchars($q['pertanyaan']) ?>
+                                <?= nl2br(htmlspecialchars($q['pertanyaan'] ?: '(Lihat berkas atau tautan soal di bawah)')) ?>
                             </div>
+
+                            <!-- Lampiran Berkas / Tautan Soal jika ada -->
+                            <?php if (!empty($q['file_soal']) || !empty($q['link_soal'])): ?>
+                                <div style="margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.35rem;">
+                                    <?php if (!empty($q['file_soal'])): ?>
+                                        <a href="<?= BASE_URL ?>/download?sq_id=<?= $q['id'] ?>&type=soal" class="btn btn-secondary btn-sm" style="font-size: 0.75rem; padding: 4px 8px; justify-content: flex-start; text-decoration: none;" title="Unduh Berkas Soal">
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+                                            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Berkas Soal: <?= htmlspecialchars($q['nama_file_soal'] ?: 'Unduh File') ?></span>
+                                        </a>
+                                    <?php endif; ?>
+                                    <?php if (!empty($q['link_soal'])): ?>
+                                        <a href="<?= htmlspecialchars($q['link_soal']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="font-size: 0.75rem; padding: 4px 8px; justify-content: flex-start; color: var(--accent); text-decoration: none;" title="Buka Tautan Soal Online">
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                                            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Tautan Soal: <?= htmlspecialchars($q['link_soal']) ?></span>
+                                        </a>
+                                    <?php endif; ?>
+                                </div>
+                            <?php endif; ?>
 
                             <!-- Jawaban & Pembahasan (Toggle Accordion) -->
                             <div class="question-ans-wrapper">
@@ -364,8 +382,25 @@ function formatDetailFileSize($bytes) {
                                         Kunci Jawaban
                                     </div>
                                     <div class="question-ans-content">
-                                        <?= !empty($q['jawaban']) ? htmlspecialchars($q['jawaban']) : '<em style="color: var(--text-muted);">Belum ada jawaban yang ditulis.</em>' ?>
+                                        <?= !empty($q['jawaban']) ? nl2br(htmlspecialchars($q['jawaban'])) : '<em style="color: var(--text-muted);">Belum ada jawaban tertulis.</em>' ?>
                                     </div>
+
+                                    <?php if (!empty($q['file_jawaban']) || !empty($q['link_jawaban'])): ?>
+                                        <div style="margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 0.35rem;">
+                                            <?php if (!empty($q['file_jawaban'])): ?>
+                                                <a href="<?= BASE_URL ?>/download?sq_id=<?= $q['id'] ?>&type=jawaban" class="btn btn-secondary btn-sm" style="font-size: 0.75rem; padding: 4px 8px; justify-content: flex-start; text-decoration: none;" title="Unduh Berkas Jawaban">
+                                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+                                                    <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Berkas Jawaban: <?= htmlspecialchars($q['nama_file_jawaban'] ?: 'Unduh File') ?></span>
+                                                </a>
+                                            <?php endif; ?>
+                                            <?php if (!empty($q['link_jawaban'])): ?>
+                                                <a href="<?= htmlspecialchars($q['link_jawaban']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="font-size: 0.75rem; padding: 4px 8px; justify-content: flex-start; color: #10b981; text-decoration: none;" title="Buka Tautan Jawaban / Video">
+                                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+                                                    <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Tautan Jawaban / Video: <?= htmlspecialchars($q['link_jawaban']) ?></span>
+                                                </a>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endif; ?>
 
                                     <?php if (!empty($q['catatan'])): ?>
                                         <div class="question-note-content">
@@ -604,10 +639,10 @@ function formatDetailFileSize($bytes) {
 <div class="modal-overlay" id="addQuestionModal">
     <div class="modal">
         <div class="modal-header">
-            <h2>Tambah Soal & Kunci Jawaban</h2>
+            <h2>Tambah Soal &amp; Kunci Jawaban</h2>
             <button class="modal-close" onclick="closeModal('addQuestionModal')">&times;</button>
         </div>
-        <form method="POST" action="<?= BASE_URL ?>/proses">
+        <form method="POST" action="<?= BASE_URL ?>/proses" enctype="multipart/form-data">
             <div class="modal-body">
                 <input type="hidden" name="action" value="add_question">
                 <input type="hidden" name="task_type" value="<?= $type ?>">
@@ -633,12 +668,50 @@ function formatDetailFileSize($bytes) {
                 </div>
                 <div class="form-group">
                     <label for="q_pertanyaan">Pertanyaan / Soal</label>
-                    <textarea id="q_pertanyaan" name="pertanyaan" class="form-control" rows="4" placeholder="Tuliskan isi pertanyaan atau soal di sini..." required></textarea>
+                    <textarea id="q_pertanyaan" name="pertanyaan" class="form-control" rows="3" placeholder="Tuliskan isi pertanyaan atau soal di sini..."></textarea>
                 </div>
+
+                <!-- Lampiran Berkas / Link Soal -->
+                <div style="background: var(--bg-hover); padding: 0.85rem; border-radius: 8px; border: 1px dashed var(--border); margin-bottom: 1rem;">
+                    <label style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.4rem;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                        Lampiran Berkas / Tautan Soal (Opsional)
+                    </label>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div>
+                            <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Upload File Soal</label>
+                            <input type="file" name="file_soal" class="form-control" style="font-size: 0.8rem; padding: 0.35rem 0.5rem;" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.zip,.txt">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Link Soal Online</label>
+                            <input type="url" name="link_soal" class="form-control" placeholder="https://..." style="font-size: 0.8rem; padding: 0.35rem 0.5rem;">
+                        </div>
+                    </div>
+                </div>
+
                 <div class="form-group">
                     <label for="q_jawaban">Kunci Jawaban</label>
-                    <textarea id="q_jawaban" name="jawaban" class="form-control" rows="4" placeholder="Tuliskan kunci jawaban yang benar..."></textarea>
+                    <textarea id="q_jawaban" name="jawaban" class="form-control" rows="3" placeholder="Tuliskan kunci jawaban yang benar..."></textarea>
                 </div>
+
+                <!-- Lampiran Berkas / Link Jawaban -->
+                <div style="background: rgba(16, 185, 129, 0.05); padding: 0.85rem; border-radius: 8px; border: 1px dashed rgba(16, 185, 129, 0.3); margin-bottom: 1rem;">
+                    <label style="font-size: 0.85rem; font-weight: 600; color: #10b981; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.4rem;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                        Lampiran Berkas / Video Jawaban (Opsional)
+                    </label>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div>
+                            <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Upload File Jawaban</label>
+                            <input type="file" name="file_jawaban" class="form-control" style="font-size: 0.8rem; padding: 0.35rem 0.5rem;" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.zip,.txt,.mp4">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Link Video / Jawaban</label>
+                            <input type="url" name="link_jawaban" class="form-control" placeholder="https://youtube.com/..." style="font-size: 0.8rem; padding: 0.35rem 0.5rem;">
+                        </div>
+                    </div>
+                </div>
+
                 <div class="form-group">
                     <label for="q_catatan">Catatan / Pembahasan Tambahan (Opsional)</label>
                     <textarea id="q_catatan" name="catatan" class="form-control" rows="2" placeholder="Langkah penyelesaian, rumus yang digunakan, dsb..."></textarea>
@@ -656,10 +729,10 @@ function formatDetailFileSize($bytes) {
 <div class="modal-overlay" id="editQuestionModal">
     <div class="modal">
         <div class="modal-header">
-            <h2>Edit Soal & Jawaban</h2>
+            <h2>Edit Soal &amp; Jawaban</h2>
             <button class="modal-close" onclick="closeModal('editQuestionModal')">&times;</button>
         </div>
-        <form method="POST" action="<?= BASE_URL ?>/proses">
+        <form method="POST" action="<?= BASE_URL ?>/proses" enctype="multipart/form-data">
             <div class="modal-body">
                 <input type="hidden" name="action" value="edit_question">
                 <input type="hidden" name="id" id="edit_q_id">
@@ -679,12 +752,52 @@ function formatDetailFileSize($bytes) {
                 </div>
                 <div class="form-group">
                     <label for="edit_q_pertanyaan">Pertanyaan / Soal</label>
-                    <textarea id="edit_q_pertanyaan" name="pertanyaan" class="form-control" rows="4" required></textarea>
+                    <textarea id="edit_q_pertanyaan" name="pertanyaan" class="form-control" rows="3"></textarea>
                 </div>
+
+                <!-- Lampiran Berkas / Link Soal -->
+                <div style="background: var(--bg-hover); padding: 0.85rem; border-radius: 8px; border: 1px dashed var(--border); margin-bottom: 1rem;">
+                    <label style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.4rem;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                        Lampiran Berkas / Tautan Soal
+                    </label>
+                    <div id="edit_q_file_soal_info"></div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div>
+                            <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Ganti File Soal</label>
+                            <input type="file" name="file_soal" class="form-control" style="font-size: 0.8rem; padding: 0.35rem 0.5rem;" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.zip,.txt">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Link Soal Online</label>
+                            <input type="url" id="edit_q_link_soal" name="link_soal" class="form-control" placeholder="https://..." style="font-size: 0.8rem; padding: 0.35rem 0.5rem;">
+                        </div>
+                    </div>
+                </div>
+
                 <div class="form-group">
                     <label for="edit_q_jawaban">Kunci Jawaban</label>
-                    <textarea id="edit_q_jawaban" name="jawaban" class="form-control" rows="4"></textarea>
+                    <textarea id="edit_q_jawaban" name="jawaban" class="form-control" rows="3"></textarea>
                 </div>
+
+                <!-- Lampiran Berkas / Link Jawaban -->
+                <div style="background: rgba(16, 185, 129, 0.05); padding: 0.85rem; border-radius: 8px; border: 1px dashed rgba(16, 185, 129, 0.3); margin-bottom: 1rem;">
+                    <label style="font-size: 0.85rem; font-weight: 600; color: #10b981; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.4rem;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                        Lampiran Berkas / Video Jawaban
+                    </label>
+                    <div id="edit_q_file_jawaban_info"></div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div>
+                            <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Ganti File Jawaban</label>
+                            <input type="file" name="file_jawaban" class="form-control" style="font-size: 0.8rem; padding: 0.35rem 0.5rem;" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.zip,.txt,.mp4">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Link Video / Jawaban</label>
+                            <input type="url" id="edit_q_link_jawaban" name="link_jawaban" class="form-control" placeholder="https://youtube.com/..." style="font-size: 0.8rem; padding: 0.35rem 0.5rem;">
+                        </div>
+                    </div>
+                </div>
+
                 <div class="form-group">
                     <label for="edit_q_catatan">Catatan / Pembahasan Tambahan (Opsional)</label>
                     <textarea id="edit_q_catatan" name="catatan" class="form-control" rows="2"></textarea>
@@ -866,6 +979,31 @@ function openEditQuestionModal(q) {
     document.getElementById('edit_q_pertanyaan').value = q.pertanyaan || '';
     document.getElementById('edit_q_jawaban').value = q.jawaban || '';
     document.getElementById('edit_q_catatan').value = q.catatan || '';
+    if (document.getElementById('edit_q_link_soal')) {
+        document.getElementById('edit_q_link_soal').value = q.link_soal || '';
+    }
+    if (document.getElementById('edit_q_link_jawaban')) {
+        document.getElementById('edit_q_link_jawaban').value = q.link_jawaban || '';
+    }
+
+    const fSoalInfo = document.getElementById('edit_q_file_soal_info');
+    if (fSoalInfo) {
+        if (q.file_soal) {
+            fSoalInfo.innerHTML = '<div style="font-size:0.75rem; color:var(--accent); margin-bottom:0.4rem; background:rgba(2,132,199,0.08); padding:4px 8px; border-radius:6px;">📄 File Soal: <strong>' + (q.nama_file_soal || 'File') + '</strong> <label style="margin-left:0.6rem; color:var(--danger); cursor:pointer;"><input type="checkbox" name="hapus_file_soal" value="1"> Hapus file ini</label></div>';
+        } else {
+            fSoalInfo.innerHTML = '';
+        }
+    }
+
+    const fJawabanInfo = document.getElementById('edit_q_file_jawaban_info');
+    if (fZawabanInfo) {
+        if (q.file_jawaban) {
+            fZawabanInfo.innerHTML = '<div style="font-size:0.75rem; color:#10b981; margin-bottom:0.4rem; background:rgba(16,185,129,0.08); padding:4px 8px; border-radius:6px;">📄 File Jawaban: <strong>' + (q.nama_file_jawaban || 'File') + '</strong> <label style="margin-left:0.6rem; color:var(--danger); cursor:pointer;"><input type="checkbox" name="hapus_file_jawaban" value="1"> Hapus file ini</label></div>';
+        } else {
+            fZawabanInfo.innerHTML = '';
+        }
+    }
+
     openModal('editQuestionModal');
 }
 

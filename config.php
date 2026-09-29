@@ -135,6 +135,13 @@ try {
         INDEX idx_task (task_type, task_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     @$conn->query("ALTER TABLE study_questions ADD COLUMN sumber VARCHAR(255) NULL");
+    @$conn->query("ALTER TABLE study_questions MODIFY COLUMN pertanyaan LONGTEXT NULL");
+    @$conn->query("ALTER TABLE study_questions ADD COLUMN file_soal VARCHAR(255) NULL");
+    @$conn->query("ALTER TABLE study_questions ADD COLUMN nama_file_soal VARCHAR(255) NULL");
+    @$conn->query("ALTER TABLE study_questions ADD COLUMN link_soal TEXT NULL");
+    @$conn->query("ALTER TABLE study_questions ADD COLUMN file_jawaban VARCHAR(255) NULL");
+    @$conn->query("ALTER TABLE study_questions ADD COLUMN nama_file_jawaban VARCHAR(255) NULL");
+    @$conn->query("ALTER TABLE study_questions ADD COLUMN link_jawaban TEXT NULL");
 
     // Tabel Materi & Notulensi Organisasi
     @$conn->query("CREATE TABLE IF NOT EXISTS org_materials (

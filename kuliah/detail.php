@@ -234,7 +234,7 @@ function fileIcon($mime, $linkUrl = '') {
     </a>
     <a href="?id=<?= $courseId ?>&tab=files" class="detail-tab <?= $activeTab === 'files' ? 'active' : '' ?>">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-        Soal &amp; Jawaban <span class="detail-tab-count"><?= count($soal) + count($jawaban) + count($studyQuestions) ?></span>
+        Soal &amp; Jawaban <span class="detail-tab-count"><?= count($studyQuestions) ?></span>
     </a>
     <a href="?id=<?= $courseId ?>&tab=riwayat" class="detail-tab <?= $activeTab === 'riwayat' ? 'active' : '' ?>">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -612,14 +612,31 @@ function fileIcon($mime, $linkUrl = '') {
 
                     <div class="question-q-text">
                         <strong style="color: var(--accent); margin-right: 4px;">Q:</strong>
-                        <?= nl2br(htmlspecialchars($q['pertanyaan'])) ?>
+                        <?= nl2br(htmlspecialchars($q['pertanyaan'] ?: '(Lihat lampiran berkas atau tautan soal di bawah)')) ?>
                     </div>
+
+                    <?php if (!empty($q['file_soal']) || !empty($q['link_soal'])): ?>
+                        <div style="margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.35rem;">
+                            <?php if (!empty($q['file_soal'])): ?>
+                                <a href="<?= BASE_URL ?>/download?sq_id=<?= $q['id'] ?>&type=soal" class="btn btn-secondary btn-sm" style="font-size: 0.75rem; padding: 4px 8px; justify-content: flex-start; text-decoration: none;" title="Unduh Berkas Soal">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+                                    <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Berkas Soal: <?= htmlspecialchars($q['nama_file_soal'] ?: 'Unduh File') ?></span>
+                                </a>
+                            <?php endif; ?>
+                            <?php if (!empty($q['link_soal'])): ?>
+                                <a href="<?= htmlspecialchars($q['link_soal']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="font-size: 0.75rem; padding: 4px 8px; justify-content: flex-start; color: var(--accent); text-decoration: none;" title="Buka Tautan Soal Online">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                                    <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Tautan Soal: <?= htmlspecialchars($q['link_soal']) ?></span>
+                                </a>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
 
                     <?php 
                     $catatanQ = !empty($q['catatan']) ? $q['catatan'] : ($q['sumber'] ?? '');
                     if (!empty($catatanQ)): 
                     ?>
-                        <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.65rem;">
+                        <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.5rem; margin-bottom: 0.5rem;">
                             Catatan / Sumber: <?= htmlspecialchars($catatanQ) ?>
                         </div>
                     <?php endif; ?>
@@ -632,140 +649,29 @@ function fileIcon($mime, $linkUrl = '') {
                         <div class="question-ans-box" id="ans-box-<?= $q['id'] ?>">
                             <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--accent); margin-bottom: 0.3rem;">Kunci Jawaban / Solusi:</div>
                             <div><?= nl2br(htmlspecialchars($q['jawaban'] ?: 'Belum ada penjelasan atau jawaban tertulis.')) ?></div>
+
+                            <?php if (!empty($q['file_jawaban']) || !empty($q['link_jawaban'])): ?>
+                                <div style="margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 0.35rem;">
+                                    <?php if (!empty($q['file_jawaban'])): ?>
+                                        <a href="<?= BASE_URL ?>/download?sq_id=<?= $q['id'] ?>&type=jawaban" class="btn btn-secondary btn-sm" style="font-size: 0.75rem; padding: 4px 8px; justify-content: flex-start; text-decoration: none;" title="Unduh Berkas Jawaban">
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+                                            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Berkas Jawaban: <?= htmlspecialchars($q['nama_file_jawaban'] ?: 'Unduh File') ?></span>
+                                        </a>
+                                    <?php endif; ?>
+                                    <?php if (!empty($q['link_jawaban'])): ?>
+                                        <a href="<?= htmlspecialchars($q['link_jawaban']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="font-size: 0.75rem; padding: 4px 8px; justify-content: flex-start; color: #10b981; text-decoration: none;" title="Buka Tautan Jawaban / Video">
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+                                            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Tautan Jawaban / Video: <?= htmlspecialchars($q['link_jawaban']) ?></span>
+                                        </a>
+                                    <?php endif; ?>
+                                </div>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
-</div>
-
-<h4 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-    Berkas &amp; Tautan Dokumen Tugas
-</h4>
-
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
-
-    <!-- Soal Column -->
-    <div>
-        <div class="upload-tab-header" style="margin-bottom: 1rem;">
-            <div>
-                <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary);">Soal Tugas / Kuis</h3>
-                <p style="font-size: 0.84rem; color: var(--text-secondary);">Berkas soal atau tautan video/instruksi</p>
-            </div>
-            <button class="btn btn-secondary btn-sm" onclick="openUploadModal('soal')">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                Upload Soal / Link
-            </button>
-        </div>
-        <?php if (empty($soal)): ?>
-            <div class="upload-empty-mini">Belum ada soal diupload. Klik "Upload Soal / Link" untuk menambahkan.</div>
-        <?php else: ?>
-            <div class="upload-list">
-                <?php foreach ($soal as $f): 
-                    $isUrl = !empty($f['link_url']) || ($f['mime_type'] === 'url');
-                    $targetLink = $isUrl ? ($f['link_url'] ?: $f['path_file']) : (BASE_URL . '/download?id=' . $f['id']);
-                ?>
-                    <div class="upload-list-item">
-                        <div class="upload-list-icon type-soal"><?= fileIcon($f['mime_type'], $f['link_url'] ?? '') ?></div>
-                        <div class="upload-list-info" style="min-width: 0;">
-                            <div class="upload-list-title"><?= htmlspecialchars($f['judul']) ?></div>
-                            <div class="upload-list-meta">
-                                <?php if ($isUrl): ?>
-                                    <span class="badge badge-purple" style="font-size: 0.68rem; padding: 1px 6px;"><?= htmlspecialchars($f['nama_file'] ?: 'Tautan') ?></span>
-                                <?php else: ?>
-                                    <?= formatFileSize($f['ukuran_file']) ?>
-                                <?php endif; ?>
-                                &bull; <?= date('d M Y', strtotime($f['created_at'])) ?>
-                            </div>
-                            <?php if ($isUrl): ?>
-                                <div style="font-size: 0.74rem; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;">
-                                    <a href="<?= htmlspecialchars($targetLink) ?>" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: underline;">
-                                        <?= htmlspecialchars($targetLink) ?>
-                                    </a>
-                                </div>
-                            <?php endif; ?>
-                        </div>
-                        <div style="display: flex; gap: 0.25rem; flex-shrink: 0; align-items: center;">
-                            <?php if ($isUrl): ?>
-                                <a href="<?= htmlspecialchars($targetLink) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" title="Buka Tautan">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                                </a>
-                            <?php else: ?>
-                                <a href="<?= BASE_URL ?>/download?id=<?= $f['id'] ?>" class="btn btn-ghost btn-sm" title="Unduh File">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                                </a>
-                            <?php endif; ?>
-                            <a href="<?= BASE_URL ?>/proses?action=delete_upload&id=<?= $f['id'] ?>&course_id=<?= $courseId ?>&tab=files" class="btn btn-danger-ghost btn-sm" onclick="return confirm('Hapus?')">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
-                            </a>
-                        </div>
-                    </div>
-                <?php endforeach; ?>
-            </div>
-        <?php endif; ?>
-    </div>
-
-    <!-- Jawaban Column -->
-    <div>
-        <div class="upload-tab-header" style="margin-bottom: 1rem;">
-            <div>
-                <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary);">Hasil Pengerjaan / Jawaban</h3>
-                <p style="font-size: 0.84rem; color: var(--text-secondary);">File atau tautan video/jawaban yang kamu kumpulkan</p>
-            </div>
-            <button class="btn btn-primary btn-sm" onclick="openUploadModal('jawaban')">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                Upload Jawaban / Video Link
-            </button>
-        </div>
-        <?php if (empty($jawaban)): ?>
-            <div class="upload-empty-mini">Belum ada jawaban diupload. Klik "Upload Jawaban / Video Link" untuk menyimpan hasil kerja atau link video kamu.</div>
-        <?php else: ?>
-            <div class="upload-list">
-                <?php foreach ($jawaban as $f): 
-                    $isUrl = !empty($f['link_url']) || ($f['mime_type'] === 'url');
-                    $targetLink = $isUrl ? ($f['link_url'] ?: $f['path_file']) : (BASE_URL . '/download?id=' . $f['id']);
-                ?>
-                    <div class="upload-list-item">
-                        <div class="upload-list-icon type-jawaban"><?= fileIcon($f['mime_type'], $f['link_url'] ?? '') ?></div>
-                        <div class="upload-list-info" style="min-width: 0;">
-                            <div class="upload-list-title"><?= htmlspecialchars($f['judul']) ?></div>
-                            <div class="upload-list-meta">
-                                <?php if ($isUrl): ?>
-                                    <span class="badge badge-green" style="font-size: 0.68rem; padding: 1px 6px;"><?= htmlspecialchars($f['nama_file'] ?: 'Tautan Video') ?></span>
-                                <?php else: ?>
-                                    <?= formatFileSize($f['ukuran_file']) ?>
-                                <?php endif; ?>
-                                &bull; <?= date('d M Y H:i', strtotime($f['created_at'])) ?>
-                            </div>
-                            <?php if ($isUrl): ?>
-                                <div style="font-size: 0.74rem; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;">
-                                    <a href="<?= htmlspecialchars($targetLink) ?>" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: underline;">
-                                        <?= htmlspecialchars($targetLink) ?>
-                                    </a>
-                                </div>
-                            <?php endif; ?>
-                        </div>
-                        <div style="display: flex; gap: 0.25rem; flex-shrink: 0; align-items: center;">
-                            <?php if ($isUrl): ?>
-                                <a href="<?= htmlspecialchars($targetLink) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" title="Buka Tautan Video / Jawaban">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                                </a>
-                            <?php else: ?>
-                                <a href="<?= BASE_URL ?>/download?id=<?= $f['id'] ?>" class="btn btn-ghost btn-sm" title="Unduh File">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                                </a>
-                            <?php endif; ?>
-                            <a href="<?= BASE_URL ?>/proses?action=delete_upload&id=<?= $f['id'] ?>&course_id=<?= $courseId ?>&tab=files" class="btn btn-danger-ghost btn-sm" onclick="return confirm('Hapus?')">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
-                            </a>
-                        </div>
-                    </div>
-                <?php endforeach; ?>
-            </div>
-        <?php endif; ?>
-    </div>
 </div>
 
 <!-- ===== TAB: RIWAYAT ===== -->
@@ -1095,7 +1001,7 @@ function fileIcon($mime, $linkUrl = '') {
             <h2>Buat Soal &amp; Jawaban Baru</h2>
             <button class="modal-close" onclick="closeModal('addCourseQuestionModal')">&times;</button>
         </div>
-        <form method="POST" action="<?= BASE_URL ?>/proses">
+        <form method="POST" action="<?= BASE_URL ?>/proses" enctype="multipart/form-data">
             <input type="hidden" name="action" value="add_question">
             <input type="hidden" name="course_id" value="<?= $courseId ?>">
             <input type="hidden" name="return" value="<?= htmlspecialchars('/kuliah/detail?id=' . $courseId . '&tab=files') ?>">
@@ -1104,24 +1010,60 @@ function fileIcon($mime, $linkUrl = '') {
                 <div class="form-group">
                     <label for="q_task_link">Kategori / Tautkan ke Tugas Kuliah</label>
                     <select id="q_task_link" name="course_task_id" class="form-control">
-                        <option value="">-- Latihan Mandiri / Kelas (Bukan Tugas) --</option>
+                        <option value="" selected>-- Latihan Mandiri / Kelas (Bukan Tugas) --</option>
                         <?php foreach ($allCourseTasks as $ct): ?>
                             <option value="<?= $ct['id'] ?>">Tugas: <?= htmlspecialchars($ct['judul']) ?> <?= !empty($ct['deadline']) ? '(DL: ' . date('d M Y, H:i', strtotime($ct['deadline'])) . ')' : '' ?></option>
                         <?php endforeach; ?>
                     </select>
                     <small style="color: var(--text-muted); font-size: 0.75rem; margin-top: 4px; display: block;">
-                        Pilih "Latihan Mandiri / Kelas" jika soal ini adalah kuis atau latihan mendadak saat sesi perkuliahan.
+                        Pilih "Latihan Mandiri / Kelas" jika ini latihan umum atau kuis mendadak di kelas. Atau pilih Tugas Kuliah untuk menjadikannya soal resmi tugas tersebut.
                     </small>
                 </div>
 
                 <div class="form-group">
-                    <label for="q_pertanyaan">Pertanyaan / Soal <span style="color:red">*</span></label>
-                    <textarea id="q_pertanyaan" name="pertanyaan" class="form-control" rows="3" placeholder="Tuliskan butir soal atau studi kasus yang diberikan dosen..." required></textarea>
+                    <label for="q_pertanyaan">Pertanyaan / Soal <span style="font-weight: normal; color: var(--text-muted); font-size: 0.8rem;">(Teks butir soal atau keterangan)</span></label>
+                    <textarea id="q_pertanyaan" name="pertanyaan" class="form-control" rows="3" placeholder="Tuliskan butir soal atau studi kasus yang diberikan dosen..."></textarea>
+                </div>
+
+                <!-- Berkas & Link Lampiran Soal -->
+                <div style="background: var(--bg-hover); padding: 0.85rem; border-radius: 8px; border: 1px dashed var(--border); margin-bottom: 1rem;">
+                    <label style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.4rem;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                        Lampiran Berkas / Tautan Soal (Opsional)
+                    </label>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div>
+                            <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Upload File Soal (PDF / Word / Gambar)</label>
+                            <input type="file" name="file_soal" class="form-control" style="font-size: 0.8rem; padding: 0.35rem 0.5rem;" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.zip,.txt">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Atau Tautan / Link Soal Online</label>
+                            <input type="url" name="link_soal" class="form-control" placeholder="https://..." style="font-size: 0.8rem; padding: 0.35rem 0.5rem;">
+                        </div>
+                    </div>
                 </div>
 
                 <div class="form-group">
                     <label for="q_jawaban">Kunci Jawaban / Solusi &amp; Penjelasan</label>
-                    <textarea id="q_jawaban" name="jawaban" class="form-control" rows="4" placeholder="Tuliskan kunci jawaban, rumus, atau pembahasan soal di sini..."></textarea>
+                    <textarea id="q_jawaban" name="jawaban" class="form-control" rows="3" placeholder="Tuliskan kunci jawaban, rumus, atau pembahasan soal di sini..."></textarea>
+                </div>
+
+                <!-- Berkas & Link Lampiran Jawaban -->
+                <div style="background: rgba(16, 185, 129, 0.05); padding: 0.85rem; border-radius: 8px; border: 1px dashed rgba(16, 185, 129, 0.3); margin-bottom: 1rem;">
+                    <label style="font-size: 0.85rem; font-weight: 600; color: #10b981; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.4rem;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                        Lampiran Berkas / Video Jawaban (Opsional)
+                    </label>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div>
+                            <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Upload File Jawaban (PDF / Doc / ZIP / MP4)</label>
+                            <input type="file" name="file_jawaban" class="form-control" style="font-size: 0.8rem; padding: 0.35rem 0.5rem;" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.zip,.txt,.mp4">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Atau Link Video / Jawaban (YouTube / Drive)</label>
+                            <input type="url" name="link_jawaban" class="form-control" placeholder="https://youtube.com/... atau Drive" style="font-size: 0.8rem; padding: 0.35rem 0.5rem;">
+                        </div>
+                    </div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
@@ -1134,7 +1076,7 @@ function fileIcon($mime, $linkUrl = '') {
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="q_sumber">Sumber / Dosen</label>
+                        <label for="q_sumber">Sumber / Referensi</label>
                         <input type="text" id="q_sumber" name="sumber" class="form-control" placeholder="Contoh: Slide Pertemuan 3 / Buku Hal 45">
                     </div>
                 </div>
@@ -1155,7 +1097,7 @@ function fileIcon($mime, $linkUrl = '') {
             <h2>Edit Soal &amp; Jawaban</h2>
             <button class="modal-close" onclick="closeModal('editCourseQuestionModal')">&times;</button>
         </div>
-        <form method="POST" action="<?= BASE_URL ?>/proses">
+        <form method="POST" action="<?= BASE_URL ?>/proses" enctype="multipart/form-data">
             <input type="hidden" name="action" value="edit_question">
             <input type="hidden" name="id" id="edit_q_id">
             <input type="hidden" name="return" value="<?= htmlspecialchars('/kuliah/detail?id=' . $courseId . '&tab=files') ?>">
@@ -1172,13 +1114,51 @@ function fileIcon($mime, $linkUrl = '') {
                 </div>
 
                 <div class="form-group">
-                    <label for="edit_q_pertanyaan">Pertanyaan / Soal <span style="color:red">*</span></label>
-                    <textarea id="edit_q_pertanyaan" name="pertanyaan" class="form-control" rows="3" required></textarea>
+                    <label for="edit_q_pertanyaan">Pertanyaan / Soal</label>
+                    <textarea id="edit_q_pertanyaan" name="pertanyaan" class="form-control" rows="3"></textarea>
+                </div>
+
+                <!-- Berkas & Link Lampiran Soal -->
+                <div style="background: var(--bg-hover); padding: 0.85rem; border-radius: 8px; border: 1px dashed var(--border); margin-bottom: 1rem;">
+                    <label style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.4rem;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                        Lampiran Berkas / Tautan Soal
+                    </label>
+                    <div id="edit_q_file_soal_info"></div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div>
+                            <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Ganti File Soal</label>
+                            <input type="file" name="file_soal" class="form-control" style="font-size: 0.8rem; padding: 0.35rem 0.5rem;" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.zip,.txt">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Tautan / Link Soal</label>
+                            <input type="url" id="edit_q_link_soal" name="link_soal" class="form-control" placeholder="https://..." style="font-size: 0.8rem; padding: 0.35rem 0.5rem;">
+                        </div>
+                    </div>
                 </div>
 
                 <div class="form-group">
                     <label for="edit_q_jawaban">Kunci Jawaban / Solusi &amp; Penjelasan</label>
-                    <textarea id="edit_q_jawaban" name="jawaban" class="form-control" rows="4"></textarea>
+                    <textarea id="edit_q_jawaban" name="jawaban" class="form-control" rows="3"></textarea>
+                </div>
+
+                <!-- Berkas & Link Lampiran Jawaban -->
+                <div style="background: rgba(16, 185, 129, 0.05); padding: 0.85rem; border-radius: 8px; border: 1px dashed rgba(16, 185, 129, 0.3); margin-bottom: 1rem;">
+                    <label style="font-size: 0.85rem; font-weight: 600; color: #10b981; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.4rem;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                        Lampiran Berkas / Video Jawaban
+                    </label>
+                    <div id="edit_q_file_jawaban_info"></div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div>
+                            <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Ganti File Jawaban</label>
+                            <input type="file" name="file_jawaban" class="form-control" style="font-size: 0.8rem; padding: 0.35rem 0.5rem;" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.zip,.txt,.mp4">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Link Video / Jawaban</label>
+                            <input type="url" id="edit_q_link_jawaban" name="link_jawaban" class="form-control" placeholder="https://youtube.com/..." style="font-size: 0.8rem; padding: 0.35rem 0.5rem;">
+                        </div>
+                    </div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
@@ -1368,11 +1348,37 @@ function openEditCourseQuestionModal(btn) {
         document.getElementById('edit_q_jawaban').value = q.jawaban || '';
         document.getElementById('edit_q_kesulitan').value = q.tingkat_kesulitan || 'sedang';
         document.getElementById('edit_q_sumber').value = q.catatan || q.sumber || '';
+        if (document.getElementById('edit_q_link_soal')) {
+            document.getElementById('edit_q_link_soal').value = q.link_soal || '';
+        }
+        if (document.getElementById('edit_q_link_jawaban')) {
+            document.getElementById('edit_q_link_jawaban').value = q.link_jawaban || '';
+        }
+
         const taskSelect = document.getElementById('edit_q_course_task_id');
         if (taskSelect) {
             const tId = q.task_id || q.course_task_id || '';
             taskSelect.value = (q.task_type === 'course' || !q.task_type) ? tId : '';
         }
+
+        const fSoalInfo = document.getElementById('edit_q_file_soal_info');
+        if (fSoalInfo) {
+            if (q.file_soal) {
+                fSoalInfo.innerHTML = '<div style="font-size:0.75rem; color:var(--accent); margin-bottom:0.4rem; background:rgba(2,132,199,0.08); padding:4px 8px; border-radius:6px;">📄 File Soal: <strong>' + (q.nama_file_soal || 'File') + '</strong> <label style="margin-left:0.6rem; color:var(--danger); cursor:pointer;"><input type="checkbox" name="hapus_file_soal" value="1"> Hapus file ini</label></div>';
+            } else {
+                fSoalInfo.innerHTML = '';
+            }
+        }
+
+        const fJawabanInfo = document.getElementById('edit_q_file_jawaban_info');
+        if (fZawabanInfo) {
+            if (q.file_jawaban) {
+                fZawabanInfo.innerHTML = '<div style="font-size:0.75rem; color:#10b981; margin-bottom:0.4rem; background:rgba(16,185,129,0.08); padding:4px 8px; border-radius:6px;">📄 File Jawaban: <strong>' + (q.nama_file_jawaban || 'File') + '</strong> <label style="margin-left:0.6rem; color:var(--danger); cursor:pointer;"><input type="checkbox" name="hapus_file_jawaban" value="1"> Hapus file ini</label></div>';
+            } else {
+                fZawabanInfo.innerHTML = '';
+            }
+        }
+
         openModal('editCourseQuestionModal');
     } catch (e) {
         console.error('Error opening question modal', e);

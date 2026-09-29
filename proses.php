@@ -525,23 +525,68 @@ switch ($action) {
         $catatan = sanitize($_POST['catatan'] ?? ($_POST['sumber'] ?? ''));
         $tingkat = in_array($_POST['tingkat_kesulitan'] ?? '', ['mudah', 'sedang', 'sulit']) ? $_POST['tingkat_kesulitan'] : 'sedang';
         $judul = sanitize($_POST['judul'] ?? '');
-        if (empty($judul)) {
-            $judul = mb_strimwidth(strip_tags($pertanyaan), 0, 50, '...');
-        }
+        $linkSoal = trim($_POST['link_soal'] ?? '');
+        $linkJawaban = trim($_POST['link_jawaban'] ?? '');
         $returnUrl = sanitize($_POST['return'] ?? '');
 
-        if (empty($pertanyaan)) {
-            flash('error', 'Pertanyaan tidak boleh kosong.');
+        // Upload Direktori
+        $uploadDir = __DIR__ . '/uploads/';
+        if (!is_dir($uploadDir)) {
+            @mkdir($uploadDir, 0755, true);
+        }
+
+        // Upload Berkas Soal
+        $fileSoalName = null;
+        $origFileSoal = null;
+        if (isset($_FILES['file_soal']) && $_FILES['file_soal']['error'] === UPLOAD_ERR_OK) {
+            $origFileSoal = sanitize($_FILES['file_soal']['name']);
+            $ext = strtolower(pathinfo($origFileSoal, PATHINFO_EXTENSION));
+            $safeBase = preg_replace('/[^a-z0-9_\-]/i', '_', pathinfo($origFileSoal, PATHINFO_FILENAME));
+            $fileSoalName = 'soal_' . date('Ymd_His') . '_' . $userId . '_' . substr($safeBase, 0, 30) . '.' . $ext;
+            @move_uploaded_file($_FILES['file_soal']['tmp_name'], $uploadDir . $fileSoalName);
+        }
+
+        // Upload Berkas Jawaban
+        $fileJawabanName = null;
+        $origFileJawaban = null;
+        if (isset($_FILES['file_jawaban']) && $_FILES['file_jawaban']['error'] === UPLOAD_ERR_OK) {
+            $origFileJawaban = sanitize($_FILES['file_jawaban']['name']);
+            $ext = strtolower(pathinfo($origFileJawaban, PATHINFO_EXTENSION));
+            $safeBase = preg_replace('/[^a-z0-9_\-]/i', '_', pathinfo($origFileJawaban, PATHINFO_FILENAME));
+            $fileJawabanName = 'jawab_' . date('Ymd_His') . '_' . $userId . '_' . substr($safeBase, 0, 30) . '.' . $ext;
+            @move_uploaded_file($_FILES['file_jawaban']['tmp_name'], $uploadDir . $fileJawabanName);
+        }
+
+        if (empty($judul)) {
+            if (!empty($pertanyaan)) {
+                $judul = mb_strimwidth(strip_tags($pertanyaan), 0, 50, '...');
+            } elseif ($origFileSoal) {
+                $judul = 'Soal: ' . $origFileSoal;
+            } elseif ($origFileJawaban) {
+                $judul = 'Jawaban: ' . $origFileJawaban;
+            } else {
+                $judul = 'Soal Latihan ' . date('d M Y');
+            }
+        }
+
+        if (empty($pertanyaan) && empty($fileSoalName) && empty($linkSoal) && empty($fileJawabanName) && empty($linkJawaban)) {
+            flash('error', 'Harap isi teks pertanyaan atau unggah file/tautan dokumen.');
             redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
             break;
         }
 
-        $stmt = $conn->prepare("INSERT INTO study_questions (user_id, course_id, org_id, task_type, task_id, judul, pertanyaan, jawaban, catatan, tingkat_kesulitan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-        $stmt->bind_param('iiisssssss', $userId, $courseId, $orgId, $taskType, $taskId, $judul, $pertanyaan, $jawaban, $catatan, $tingkat);
+        $stmt = $conn->prepare("INSERT INTO study_questions 
+            (user_id, course_id, org_id, task_type, task_id, judul, pertanyaan, file_soal, nama_file_soal, link_soal, jawaban, file_jawaban, nama_file_jawaban, link_jawaban, catatan, tingkat_kesulitan) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param('iiisssssssssssss', 
+            $userId, $courseId, $orgId, $taskType, $taskId, $judul, $pertanyaan, 
+            $fileSoalName, $origFileSoal, $linkSoal, 
+            $jawaban, $fileJawabanName, $origFileJawaban, $linkJawaban, 
+            $catatan, $tingkat);
         if ($stmt->execute()) {
-            flash('success', 'Soal & jawaban berhasil ditambahkan.');
+            flash('success', 'Soal & jawaban berhasil disimpan.');
         } else {
-            flash('error', 'Gagal menambahkan soal: ' . $conn->error);
+            flash('error', 'Gagal menyimpan soal: ' . $conn->error);
         }
 
         if (empty($returnUrl) || !str_starts_with($returnUrl, '/')) {
@@ -563,9 +608,8 @@ switch ($action) {
         $catatan = sanitize($_POST['catatan'] ?? ($_POST['sumber'] ?? ''));
         $tingkat = in_array($_POST['tingkat_kesulitan'] ?? '', ['mudah', 'sedang', 'sulit']) ? $_POST['tingkat_kesulitan'] : 'sedang';
         $judul = sanitize($_POST['judul'] ?? '');
-        if (empty($judul)) {
-            $judul = mb_strimwidth(strip_tags($pertanyaan), 0, 50, '...');
-        }
+        $linkSoal = trim($_POST['link_soal'] ?? '');
+        $linkJawaban = trim($_POST['link_jawaban'] ?? '');
         $returnUrl = sanitize($_POST['return'] ?? '');
 
         // Support updating task link
@@ -573,23 +617,87 @@ switch ($action) {
         $taskId = !empty($_POST['course_task_id']) ? (int)$_POST['course_task_id'] : (!empty($_POST['task_id']) ? (int)$_POST['task_id'] : null);
         $taskType = !empty($taskId) ? sanitize($_POST['task_type'] ?? 'course') : 'none';
 
-        if (empty($pertanyaan) || $id <= 0) {
-            flash('error', 'Pertanyaan tidak boleh kosong.');
+        if ($id <= 0) {
+            flash('error', 'ID Soal tidak valid.');
             redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
             break;
         }
 
-        if ($hasTaskInput) {
-            $stmt = $conn->prepare("UPDATE study_questions SET judul = ?, pertanyaan = ?, jawaban = ?, catatan = ?, tingkat_kesulitan = ?, task_type = ?, task_id = ? WHERE id = ? AND user_id = ?");
-            $stmt->bind_param('ssssssiii', $judul, $pertanyaan, $jawaban, $catatan, $tingkat, $taskType, $taskId, $id, $userId);
-        } else {
-            $stmt = $conn->prepare("UPDATE study_questions SET judul = ?, pertanyaan = ?, jawaban = ?, catatan = ?, tingkat_kesulitan = ? WHERE id = ? AND user_id = ?");
-            $stmt->bind_param('sssssii', $judul, $pertanyaan, $jawaban, $catatan, $tingkat, $id, $userId);
+        // Ambil data existing
+        $existingQ = $conn->query("SELECT * FROM study_questions WHERE id = $id AND user_id = $userId")->fetch_assoc();
+        if (!$existingQ) {
+            flash('error', 'Data soal tidak ditemukan.');
+            redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
+            break;
         }
+
+        $uploadDir = __DIR__ . '/uploads/';
+        if (!is_dir($uploadDir)) {
+            @mkdir($uploadDir, 0755, true);
+        }
+
+        // Handle File Soal
+        $fileSoalName = $existingQ['file_soal'];
+        $origFileSoal = $existingQ['nama_file_soal'];
+        if (!empty($_POST['hapus_file_soal'])) {
+            $fileSoalName = null;
+            $origFileSoal = null;
+        }
+        if (isset($_FILES['file_soal']) && $_FILES['file_soal']['error'] === UPLOAD_ERR_OK) {
+            $origFileSoal = sanitize($_FILES['file_soal']['name']);
+            $ext = strtolower(pathinfo($origFileSoal, PATHINFO_EXTENSION));
+            $safeBase = preg_replace('/[^a-z0-9_\-]/i', '_', pathinfo($origFileSoal, PATHINFO_FILENAME));
+            $fileSoalName = 'soal_' . date('Ymd_His') . '_' . $userId . '_' . substr($safeBase, 0, 30) . '.' . $ext;
+            @move_uploaded_file($_FILES['file_soal']['tmp_name'], $uploadDir . $fileSoalName);
+        }
+
+        // Handle File Jawaban
+        $fileJawabanName = $existingQ['file_jawaban'];
+        $origFileJawaban = $existingQ['nama_file_jawaban'];
+        if (!empty($_POST['hapus_file_jawaban'])) {
+            $fileJawabanName = null;
+            $origFileJawaban = null;
+        }
+        if (isset($_FILES['file_jawaban']) && $_FILES['file_jawaban']['error'] === UPLOAD_ERR_OK) {
+            $origFileJawaban = sanitize($_FILES['file_jawaban']['name']);
+            $ext = strtolower(pathinfo($origFileJawaban, PATHINFO_EXTENSION));
+            $safeBase = preg_replace('/[^a-z0-9_\-]/i', '_', pathinfo($origFileJawaban, PATHINFO_FILENAME));
+            $fileJawabanName = 'jawab_' . date('Ymd_His') . '_' . $userId . '_' . substr($safeBase, 0, 30) . '.' . $ext;
+            @move_uploaded_file($_FILES['file_jawaban']['tmp_name'], $uploadDir . $fileJawabanName);
+        }
+
+        if (empty($judul)) {
+            $judul = !empty($pertanyaan) ? mb_strimwidth(strip_tags($pertanyaan), 0, 50, '...') : ($origFileSoal ?: 'Soal & Jawaban');
+        }
+
+        if ($hasTaskInput) {
+            $stmt = $conn->prepare("UPDATE study_questions SET 
+                judul = ?, pertanyaan = ?, file_soal = ?, nama_file_soal = ?, link_soal = ?, 
+                jawaban = ?, file_jawaban = ?, nama_file_jawaban = ?, link_jawaban = ?, 
+                catatan = ?, tingkat_kesulitan = ?, task_type = ?, task_id = ? 
+                WHERE id = ? AND user_id = ?");
+            $stmt->bind_param('ssssssssssssiii', 
+                $judul, $pertanyaan, $fileSoalName, $origFileSoal, $linkSoal, 
+                $jawaban, $fileJawabanName, $origFileJawaban, $linkJawaban, 
+                $catatan, $tingkat, $taskType, $taskId, 
+                $id, $userId);
+        } else {
+            $stmt = $conn->prepare("UPDATE study_questions SET 
+                judul = ?, pertanyaan = ?, file_soal = ?, nama_file_soal = ?, link_soal = ?, 
+                jawaban = ?, file_jawaban = ?, nama_file_jawaban = ?, link_jawaban = ?, 
+                catatan = ?, tingkat_kesulitan = ? 
+                WHERE id = ? AND user_id = ?");
+            $stmt->bind_param('sssssssssssii', 
+                $judul, $pertanyaan, $fileSoalName, $origFileSoal, $linkSoal, 
+                $jawaban, $fileJawabanName, $origFileJawaban, $linkJawaban, 
+                $catatan, $tingkat, 
+                $id, $userId);
+        }
+
         if ($stmt->execute()) {
             flash('success', 'Soal & jawaban berhasil diperbarui.');
         } else {
-            flash('error', 'Gagal memperbarui soal.');
+            flash('error', 'Gagal memperbarui soal: ' . $conn->error);
         }
 
         redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
