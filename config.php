@@ -181,28 +181,99 @@ try {
     }
 } catch (Throwable $e) {
     http_response_code(500);
-    ?>
+?>
     <!DOCTYPE html>
     <html lang="id">
+
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Koneksi Database Gagal - TugasKu</title>
         <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f8fafc; color: #1e293b; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 1.5rem; box-sizing: border-box; }
-            .err-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 2rem; max-width: 540px; width: 100%; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.05); }
-            h2 { color: #dc2626; margin-top: 0; font-size: 1.3rem; display: flex; align-items: center; gap: 0.5rem; }
-            p { font-size: 0.92rem; line-height: 1.6; color: #475569; }
-            .err-code { background: #fee2e2; color: #991b1b; padding: 0.75rem 1rem; border-radius: 8px; font-family: monospace; font-size: 0.85rem; word-break: break-all; margin: 1rem 0; }
-            .tips { background: #f1f5f9; padding: 1rem; border-radius: 8px; font-size: 0.85rem; line-height: 1.6; }
-            .tips ol { margin: 0.5rem 0 0; padding-left: 1.25rem; }
-            .btn { display: inline-block; margin-top: 1.25rem; background: #2563eb; color: #fff; padding: 0.65rem 1.25rem; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 0.9rem; }
+            body {
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+                background: #f8fafc;
+                color: #1e293b;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                min-height: 100vh;
+                margin: 0;
+                padding: 1.5rem;
+                box-sizing: border-box;
+            }
+
+            .err-card {
+                background: #fff;
+                border: 1px solid #e2e8f0;
+                border-radius: 16px;
+                padding: 2rem;
+                max-width: 540px;
+                width: 100%;
+                box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05);
+            }
+
+            h2 {
+                color: #dc2626;
+                margin-top: 0;
+                font-size: 1.3rem;
+                display: flex;
+                align-items: center;
+                gap: 0.5rem;
+            }
+
+            p {
+                font-size: 0.92rem;
+                line-height: 1.6;
+                color: #475569;
+            }
+
+            .err-code {
+                background: #fee2e2;
+                color: #991b1b;
+                padding: 0.75rem 1rem;
+                border-radius: 8px;
+                font-family: monospace;
+                font-size: 0.85rem;
+                word-break: break-all;
+                margin: 1rem 0;
+            }
+
+            .tips {
+                background: #f1f5f9;
+                padding: 1rem;
+                border-radius: 8px;
+                font-size: 0.85rem;
+                line-height: 1.6;
+            }
+
+            .tips ol {
+                margin: 0.5rem 0 0;
+                padding-left: 1.25rem;
+            }
+
+            .btn {
+                display: inline-block;
+                margin-top: 1.25rem;
+                background: #2563eb;
+                color: #fff;
+                padding: 0.65rem 1.25rem;
+                border-radius: 8px;
+                text-decoration: none;
+                font-weight: 600;
+                font-size: 0.9rem;
+            }
         </style>
     </head>
+
     <body>
         <div class="err-card">
             <h2>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
                 Koneksi Database Gagal
             </h2>
             <p>Aplikasi tidak dapat terhubung ke database MySQL. Jika Anda baru mendeploy ke hosting, periksa pengaturan database berikut:</p>
@@ -220,8 +291,9 @@ try {
             <a href="javascript:location.reload()" class="btn">Coba Muat Ulang</a>
         </div>
     </body>
+
     </html>
-    <?php
+<?php
     exit;
 }
 // ─────────────────────────────────────────────────────────────────────
@@ -271,5 +343,3 @@ function flash($key, $message = null)
         return $msg;
     }
 }
-
-

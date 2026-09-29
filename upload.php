@@ -9,7 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $courseId     = !empty($_POST['course_id']) ? (int)$_POST['course_id'] : null;
-$taskId       = !empty($_POST['course_task_id']) ? (int)$_POST['course_task_id'] : null;
+$taskId       = !empty($_POST['course_task_id']) ? (int)$_POST['course_task_id'] : (!empty($_POST['task_id']) ? (int)$_POST['task_id'] : null);
 $orgId        = !empty($_POST['org_id']) ? (int)$_POST['org_id'] : null;
 $orgTaskId    = !empty($_POST['org_task_id']) ? (int)$_POST['org_task_id'] : null;
 $tipe         = in_array($_POST['tipe'] ?? '', ['soal', 'materi', 'jawaban', 'notulensi', 'panduan', 'lainnya']) ? $_POST['tipe'] : 'materi';

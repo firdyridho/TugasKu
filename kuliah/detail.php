@@ -53,17 +53,53 @@ $countsRes = $conn->query("
 ");
 $counts = ($countsRes && ($cr = $countsRes->fetch_assoc())) ? $cr : ['total' => 0, 'belum' => 0, 'progres' => 0, 'selesai' => 0];
 
-// Fetch uploads by type
-$matRes = $conn->query("SELECT * FROM uploads WHERE course_id = $courseId AND user_id = $userId AND tipe = 'materi' ORDER BY created_at DESC");
+// Fetch uploads by type with joined task info
+$matRes = @$conn->query("
+    SELECT u.*, ct.judul AS task_judul, ct.deadline AS task_deadline, ct.status AS task_status
+    FROM uploads u
+    LEFT JOIN course_tasks ct ON (ct.id = u.course_task_id)
+    WHERE u.course_id = $courseId AND u.user_id = $userId AND u.tipe = 'materi'
+    ORDER BY u.created_at DESC
+");
+if (!$matRes) {
+    $matRes = @$conn->query("SELECT *, NULL AS task_judul, NULL AS task_deadline, NULL AS task_status FROM uploads WHERE course_id = $courseId AND user_id = $userId AND tipe = 'materi' ORDER BY created_at DESC");
+}
 $materi = $matRes ? $matRes->fetch_all(MYSQLI_ASSOC) : [];
 
-$soalRes = $conn->query("SELECT * FROM uploads WHERE course_id = $courseId AND user_id = $userId AND tipe = 'soal' ORDER BY created_at DESC");
+$soalRes = @$conn->query("
+    SELECT u.*, ct.judul AS task_judul, ct.deadline AS task_deadline, ct.status AS task_status
+    FROM uploads u
+    LEFT JOIN course_tasks ct ON (ct.id = u.course_task_id)
+    WHERE u.course_id = $courseId AND u.user_id = $userId AND u.tipe = 'soal'
+    ORDER BY u.created_at DESC
+");
+if (!$soalRes) {
+    $soalRes = @$conn->query("SELECT *, NULL AS task_judul, NULL AS task_deadline, NULL AS task_status FROM uploads WHERE course_id = $courseId AND user_id = $userId AND tipe = 'soal' ORDER BY created_at DESC");
+}
 $soal = $soalRes ? $soalRes->fetch_all(MYSQLI_ASSOC) : [];
 
-$jawabanRes = $conn->query("SELECT * FROM uploads WHERE course_id = $courseId AND user_id = $userId AND tipe = 'jawaban' ORDER BY created_at DESC");
+$jawabanRes = @$conn->query("
+    SELECT u.*, ct.judul AS task_judul, ct.deadline AS task_deadline, ct.status AS task_status
+    FROM uploads u
+    LEFT JOIN course_tasks ct ON (ct.id = u.course_task_id)
+    WHERE u.course_id = $courseId AND u.user_id = $userId AND u.tipe = 'jawaban'
+    ORDER BY u.created_at DESC
+");
+if (!$jawabanRes) {
+    $jawabanRes = @$conn->query("SELECT *, NULL AS task_judul, NULL AS task_deadline, NULL AS task_status FROM uploads WHERE course_id = $courseId AND user_id = $userId AND tipe = 'jawaban' ORDER BY created_at DESC");
+}
 $jawaban = $jawabanRes ? $jawabanRes->fetch_all(MYSQLI_ASSOC) : [];
 
-$allUploadsRes = $conn->query("SELECT * FROM uploads WHERE course_id = $courseId AND user_id = $userId ORDER BY created_at DESC");
+$allUploadsRes = @$conn->query("
+    SELECT u.*, ct.judul AS task_judul, ct.deadline AS task_deadline, ct.status AS task_status
+    FROM uploads u
+    LEFT JOIN course_tasks ct ON (ct.id = u.course_task_id)
+    WHERE u.course_id = $courseId AND u.user_id = $userId
+    ORDER BY u.created_at DESC
+");
+if (!$allUploadsRes) {
+    $allUploadsRes = @$conn->query("SELECT *, NULL AS task_judul, NULL AS task_deadline, NULL AS task_status FROM uploads WHERE course_id = $courseId AND user_id = $userId ORDER BY created_at DESC");
+}
 $allUploads = $allUploadsRes ? $allUploadsRes->fetch_all(MYSQLI_ASSOC) : [];
 
 // Pastikan tabel study_questions ada
@@ -87,7 +123,7 @@ $allUploads = $allUploadsRes ? $allUploadsRes->fetch_all(MYSQLI_ASSOC) : [];
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
 $sqRes = @$conn->query("
-    SELECT sq.*, ct.judul AS task_judul 
+    SELECT sq.*, ct.judul AS task_judul, ct.deadline AS task_deadline, ct.status AS task_status 
     FROM study_questions sq
     LEFT JOIN course_tasks ct ON (ct.id = sq.task_id AND sq.task_type = 'course')
     WHERE sq.user_id = $userId AND (sq.course_id = $courseId OR (sq.task_type = 'course' AND ct.course_id = $courseId))
@@ -95,7 +131,7 @@ $sqRes = @$conn->query("
 ");
 if (!$sqRes) {
     $sqRes = @$conn->query("
-        SELECT sq.*, NULL AS task_judul 
+        SELECT sq.*, NULL AS task_judul, NULL AS task_deadline, NULL AS task_status 
         FROM study_questions sq
         WHERE sq.user_id = $userId AND sq.course_id = $courseId
         ORDER BY sq.created_at DESC
@@ -103,8 +139,32 @@ if (!$sqRes) {
 }
 $studyQuestions = $sqRes ? $sqRes->fetch_all(MYSQLI_ASSOC) : [];
 
-$allTasksRes = $conn->query("SELECT id, judul FROM course_tasks WHERE course_id = $courseId AND user_id = $userId ORDER BY deadline ASC, id DESC");
+$allTasksRes = $conn->query("SELECT id, judul, deadline, status FROM course_tasks WHERE course_id = $courseId AND user_id = $userId ORDER BY deadline ASC, id DESC");
 $allCourseTasks = $allTasksRes ? $allTasksRes->fetch_all(MYSQLI_ASSOC) : [];
+
+// Hitung keterhubungan tugas dengan soal & upload
+$taskQuestionCount = [];
+foreach ($studyQuestions as $sq) {
+    if (!empty($sq['task_id']) && ($sq['task_type'] ?? 'course') === 'course') {
+        $taskQuestionCount[$sq['task_id']] = ($taskQuestionCount[$sq['task_id']] ?? 0) + 1;
+    }
+}
+$taskUploadCount = [];
+foreach ($allUploads as $u) {
+    if (!empty($u['course_task_id'])) {
+        $taskUploadCount[$u['course_task_id']] = ($taskUploadCount[$u['course_task_id']] ?? 0) + 1;
+    }
+}
+
+$linkedQuestionsCount = 0;
+$standaloneQuestionsCount = 0;
+foreach ($studyQuestions as $sq) {
+    if (!empty($sq['task_id']) && ($sq['task_type'] ?? 'course') === 'course') {
+        $linkedQuestionsCount++;
+    } else {
+        $standaloneQuestionsCount++;
+    }
+}
 
 require_once __DIR__ . '/../includes/header.php';
 
@@ -184,6 +244,21 @@ function fileIcon($mime, $linkUrl = '') {
 
 <!-- ===== TAB: TUGAS ===== -->
 <?php if ($activeTab === 'tugas'): ?>
+<div style="background: linear-gradient(135deg, rgba(2, 132, 199, 0.08) 0%, rgba(99, 102, 241, 0.08) 100%); border: 1px solid rgba(2, 132, 199, 0.22); border-radius: 12px; padding: 0.9rem 1.25rem; margin-bottom: 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+    <div style="display: flex; align-items: center; gap: 0.85rem;">
+        <div style="display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--accent); color: #fff; flex-shrink: 0; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.3);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </div>
+        <div style="font-size: 0.88rem; color: var(--text-primary); line-height: 1.45;">
+            <strong>Alur Kerja:</strong> Buat tugas kuliah terlebih dahulu. Setelah dibuat, klik <strong>Buka Detail</strong> untuk mengisi butir soal &amp; kunci jawaban tugas serta mengunggah berkas penunjang.
+        </div>
+    </div>
+    <button class="btn btn-primary btn-sm" onclick="openModal('addCourseTaskModal')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        + Tambah Tugas
+    </button>
+</div>
+
 <div class="filter-bar">
     <div class="tabs">
         <a href="?id=<?= $courseId ?>&tab=tugas&filter=all" class="tab <?= $filter === 'all' ? 'active' : '' ?>">
@@ -237,6 +312,9 @@ function fileIcon($mime, $linkUrl = '') {
             $statusLabel = 'Belum Mulai'; $statusClass = 'status-belum'; $nextStatus = 'progres';
             if ($task['status'] === 'progres') { $statusLabel = 'Dikerjakan'; $statusClass = 'status-progres'; $nextStatus = 'selesai'; }
             elseif ($task['status'] === 'selesai') { $statusLabel = 'Selesai'; $statusClass = 'status-selesai'; $nextStatus = 'belum'; }
+            
+            $qCount = $taskQuestionCount[$task['id']] ?? 0;
+            $uCount = $taskUploadCount[$task['id']] ?? 0;
         ?>
             <div class="task-item">
                 <a href="<?= BASE_URL ?>/proses?action=update_status&type=course&id=<?= $task['id'] ?>&status=<?= $nextStatus ?>&return=<?= urlencode('/kuliah/detail?id=' . $courseId . '&tab=tugas') ?>"
@@ -252,7 +330,16 @@ function fileIcon($mime, $linkUrl = '') {
                 </a>
 
                 <div class="task-content <?= $isDone ? 'task-item-done' : '' ?>">
-                    <h4><?= htmlspecialchars($task['judul']) ?></h4>
+                    <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.25rem;">
+                        <h4 style="margin: 0;"><?= htmlspecialchars($task['judul']) ?></h4>
+                        <?php if ($qCount > 0 || $uCount > 0): ?>
+                            <span class="badge badge-purple" style="font-size: 0.7rem; padding: 1px 7px;" title="Ada soal & berkas terhubung ke tugas ini">
+                                <?= $qCount > 0 ? $qCount . ' Soal & Jawaban' : '' ?>
+                                <?= ($qCount > 0 && $uCount > 0) ? ' &bull; ' : '' ?>
+                                <?= $uCount > 0 ? $uCount . ' Berkas' : '' ?>
+                            </span>
+                        <?php endif; ?>
+                    </div>
                     <?php if ($task['deskripsi']): ?>
                         <p><?= htmlspecialchars($task['deskripsi']) ?></p>
                     <?php endif; ?>
@@ -282,9 +369,9 @@ function fileIcon($mime, $linkUrl = '') {
                         <?php endif; ?>
                     <?php endif; ?>
                     <div style="display: flex; gap: 0.35rem; align-items: center;">
-                        <a href="<?= BASE_URL ?>/tugas/detail?type=course&id=<?= $task['id'] ?>" class="btn btn-primary-ghost btn-sm" title="Lihat Halaman Detail Tugas">
+                        <a href="<?= BASE_URL ?>/tugas/detail?type=course&id=<?= $task['id'] ?>" class="btn btn-primary btn-sm" title="Buka Detail Tugas untuk kelola soal, jawaban & berkas">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                            Detail
+                            Buka Detail
                         </a>
                         <button type="button" class="btn btn-ghost btn-sm" 
                                 data-task="<?= htmlspecialchars(json_encode($task), ENT_QUOTES, 'UTF-8') ?>" 
@@ -300,11 +387,21 @@ function fileIcon($mime, $linkUrl = '') {
 <?php endif; ?>
 
 <!-- ===== TAB: MATERI ===== -->
-<?php elseif ($activeTab === 'materi'): ?>
+<?php elseif ($activeTab === 'materi'): 
+    $linkedMateriCount = 0;
+    $generalMateriCount = 0;
+    foreach ($materi as $m) {
+        if (!empty($m['course_task_id'])) {
+            $linkedMateriCount++;
+        } else {
+            $generalMateriCount++;
+        }
+    }
+?>
 <div class="upload-tab-header">
     <div>
-        <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.3rem;">Materi Kuliah</h3>
-        <p style="font-size: 0.88rem; color: var(--text-secondary);">Upload slide, bahan ajar, modul, atau referensi untuk mata kuliah ini.</p>
+        <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.3rem;">Materi Kuliah &amp; Dokumen Referensi</h3>
+        <p style="font-size: 0.88rem; color: var(--text-secondary);">Upload slide, modul materi umum kuliah, atau tautkan berkas materi ke tugas tertentu.</p>
     </div>
     <button class="btn btn-primary btn-sm" onclick="openModal('uploadMateriModal')">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
@@ -322,12 +419,26 @@ function fileIcon($mime, $linkUrl = '') {
         <button class="btn btn-primary" onclick="openModal('uploadMateriModal')">Upload Materi Pertama</button>
     </div>
 <?php else: ?>
+    <!-- Sub-Filter Materi -->
+    <div class="tabs materi-filter-tabs" style="margin-bottom: 1.25rem;">
+        <button type="button" class="tab active" onclick="filterMateri('all', this)">
+            Semua Materi (<?= count($materi) ?>)
+        </button>
+        <button type="button" class="tab" onclick="filterMateri('linked', this)">
+            Terkait Tugas Kuliah (<?= $linkedMateriCount ?>)
+        </button>
+        <button type="button" class="tab" onclick="filterMateri('general', this)">
+            Materi Umum Kuliah (<?= $generalMateriCount ?>)
+        </button>
+    </div>
+
     <div class="upload-file-grid">
         <?php foreach ($materi as $f): 
             $isUrl = !empty($f['link_url']) || ($f['mime_type'] === 'url');
             $targetLink = $isUrl ? ($f['link_url'] ?: $f['path_file']) : (BASE_URL . '/download?id=' . $f['id']);
+            $isLinked = !empty($f['course_task_id']);
         ?>
-            <div class="upload-file-card">
+            <div class="upload-file-card materi-card-item" data-materi-type="<?= $isLinked ? 'linked' : 'general' ?>">
                 <div class="upload-file-icon type-materi"><?= fileIcon($f['mime_type'], $f['link_url'] ?? '') ?></div>
                 <div class="upload-file-info">
                     <div class="upload-file-title"><?= htmlspecialchars($f['judul']) ?></div>
@@ -336,8 +447,28 @@ function fileIcon($mime, $linkUrl = '') {
                         <span><?= $isUrl ? 'Tautan / Link' : formatFileSize($f['ukuran_file']) ?></span>
                         <span><?= date('d M Y', strtotime($f['created_at'])) ?></span>
                     </div>
+
+                    <!-- Keterhubungan dengan Tugas -->
+                    <div style="margin-top: 0.45rem; display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                        <?php if ($isLinked): ?>
+                            <a href="<?= BASE_URL ?>/tugas/detail?type=course&id=<?= $f['course_task_id'] ?>" class="badge badge-blue" style="font-size: 0.72rem; text-decoration: none;" title="Buka Detail Tugas terkait">
+                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                                Tugas: <?= htmlspecialchars(mb_strimwidth($f['task_judul'] ?? 'Tugas Kuliah', 0, 24, '...')) ?>
+                            </a>
+                            <?php if (!empty($f['task_deadline'])): ?>
+                                <span class="urgency-badge urgency-safe" style="font-size: 0.68rem; padding: 1px 6px;">
+                                    DL: <?= date('d M H:i', strtotime($f['task_deadline'])) ?>
+                                </span>
+                            <?php endif; ?>
+                        <?php else: ?>
+                            <span class="badge badge-gray" style="font-size: 0.7rem; color: var(--text-muted);">
+                                Materi Umum Kuliah
+                            </span>
+                        <?php endif; ?>
+                    </div>
+
                     <?php if ($isUrl): ?>
-                        <div style="font-size: 0.78rem; color: var(--accent); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px;">
+                        <div style="font-size: 0.78rem; color: var(--accent); margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px;">
                             <a href="<?= htmlspecialchars($targetLink) ?>" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: underline;">
                                 <?= htmlspecialchars($targetLink) ?>
                             </a>
@@ -352,6 +483,10 @@ function fileIcon($mime, $linkUrl = '') {
                     <?php endif; ?>
                 </div>
                 <div class="upload-file-actions">
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="openLinkMateriModal(<?= $f['id'] ?>, <?= !empty($f['course_task_id']) ? (int)$f['course_task_id'] : 'null' ?>, '<?= htmlspecialchars(addslashes($f['judul']), ENT_QUOTES) ?>')" title="Tautkan berkas materi ke tugas tertentu">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                        <?= $isLinked ? 'Ubah Tautan' : 'Tautkan Tugas' ?>
+                    </button>
                     <button type="button" class="btn btn-ghost btn-sm" onclick="openEditNoteModal(<?= $f['id'] ?>, <?= htmlspecialchars(json_encode($f['catatan'] ?? ''), ENT_QUOTES, 'UTF-8') ?>)" title="Tambah/Ubah Catatan">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                         Catatan
@@ -363,7 +498,7 @@ function fileIcon($mime, $linkUrl = '') {
                         </a>
                     <?php else: ?>
                         <a href="<?= BASE_URL ?>/download?id=<?= $f['id'] ?>" class="btn btn-secondary btn-sm" title="Download">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                             Unduh
                         </a>
                     <?php endif; ?>
@@ -383,10 +518,10 @@ function fileIcon($mime, $linkUrl = '') {
         <div>
             <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.5rem;">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                Bank Soal &amp; Latihan Interaktif
+                Bank Soal, Latihan &amp; Kunci Jawaban
             </h3>
             <p style="font-size: 0.86rem; color: var(--text-secondary); margin: 0;">
-                Kelola soal latihan kelas (bukan tugas) maupun soal yang terhubung ke tugas kuliah tertentu, lengkap dengan kunci jawaban.
+                Kelola latihan mandiri di kelas maupun butir soal yang ditautkan langsung ke tugas resmi (lengkap dengan deadline &amp; kunci jawaban).
             </p>
         </div>
         <button class="btn btn-primary btn-sm" onclick="openModal('addCourseQuestionModal')">
@@ -402,36 +537,66 @@ function fileIcon($mime, $linkUrl = '') {
             </div>
             <h4 style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.35rem;">Belum Ada Bank Soal / Latihan</h4>
             <p style="font-size: 0.84rem; color: var(--text-muted); max-width: 480px; margin: 0 auto 1rem;">
-                Kamu bisa mencatat soal latihan yang diberikan dosen di kelas tanpa harus menjadikannya tugas, atau menautkannya ke tugas tertentu.
+                Kamu bisa mencatat soal latihan yang diberikan dosen di kelas tanpa harus menjadikannya tugas, atau langsung menautkannya ke tugas kuliah tertentu.
             </p>
             <button class="btn btn-primary btn-sm" onclick="openModal('addCourseQuestionModal')">Buat Soal Pertama</button>
         </div>
     <?php else: ?>
+        <!-- Sub-Filter Soal & Jawaban -->
+        <div class="tabs question-filter-tabs" style="margin-bottom: 1.25rem;">
+            <button type="button" class="tab active" onclick="filterQuestions('all', this)">
+                Semua Soal (<?= count($studyQuestions) ?>)
+            </button>
+            <button type="button" class="tab" onclick="filterQuestions('linked', this)">
+                Terkait Tugas Kuliah (<?= $linkedQuestionsCount ?>)
+            </button>
+            <button type="button" class="tab" onclick="filterQuestions('standalone', this)">
+                Latihan Mandiri / Kelas (<?= $standaloneQuestionsCount ?>)
+            </button>
+        </div>
+
         <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem;">
             <?php foreach ($studyQuestions as $q): 
                 $diffClass = 'diff-badge-' . ($q['tingkat_kesulitan'] ?? 'sedang');
                 $diffLabel = ucfirst($q['tingkat_kesulitan'] ?? 'sedang');
+                $linkedTaskId = !empty($q['task_id']) ? $q['task_id'] : (!empty($q['course_task_id']) ? $q['course_task_id'] : null);
+                $isTaskLinked = !empty($linkedTaskId) && ($q['task_type'] ?? 'course') === 'course';
             ?>
-                <div class="question-card">
+                <div class="question-card question-card-item" data-question-type="<?= $isTaskLinked ? 'linked' : 'standalone' ?>">
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap;">
                         <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
                             <span class="badge <?= $diffClass ?>" style="font-size: 0.7rem;"><?= $diffLabel ?></span>
-                            <?php 
-                            $linkedTaskId = !empty($q['task_id']) ? $q['task_id'] : (!empty($q['course_task_id']) ? $q['course_task_id'] : null);
-                            if (!empty($linkedTaskId)): 
-                            ?>
-                                <a href="<?= BASE_URL ?>/tugas/detail?type=course&id=<?= $linkedTaskId ?>" class="badge badge-blue" style="font-size: 0.7rem; text-decoration: none;" title="Terhubung ke Tugas">
+                            <?php if ($isTaskLinked): ?>
+                                <a href="<?= BASE_URL ?>/tugas/detail?type=course&id=<?= $linkedTaskId ?>" class="badge badge-blue" style="font-size: 0.72rem; text-decoration: none;" title="Buka Halaman Detail Tugas">
                                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                                     Tugas: <?= htmlspecialchars(mb_strimwidth($q['task_judul'] ?? 'Tugas Kuliah', 0, 20, '...')) ?>
                                 </a>
+                                <?php if (!empty($q['task_deadline'])): ?>
+                                    <span class="urgency-badge urgency-safe" style="font-size: 0.68rem; padding: 1px 6px;">
+                                        DL: <?= date('d M H:i', strtotime($q['task_deadline'])) ?>
+                                    </span>
+                                <?php endif; ?>
                             <?php else: ?>
-                                <span class="badge badge-purple" style="font-size: 0.7rem;" title="Soal Latihan di Kelas (Bukan Tugas)">
+                                <span class="badge badge-purple" style="font-size: 0.72rem;" title="Soal Latihan di Kelas (Bukan Tugas)">
                                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
-                                    Latihan Kelas
+                                    Latihan Mandiri / Kelas
                                 </span>
                             <?php endif; ?>
                         </div>
-                        <div style="display: flex; gap: 0.25rem;">
+                        <div style="display: flex; gap: 0.25rem; align-items: center;">
+                            <?php if ($isTaskLinked): ?>
+                                <a href="<?= BASE_URL ?>/tugas/detail?type=course&id=<?= $linkedTaskId ?>" class="btn btn-primary-ghost btn-sm" style="padding: 2px 7px; font-size: 0.75rem;" title="Lihat di Detail Tugas">
+                                    Detail
+                                </a>
+                                <button type="button" class="btn btn-ghost btn-sm" style="padding: 2px 7px; font-size: 0.75rem;" onclick="openLinkQuestionModal(<?= $q['id'] ?>, <?= $linkedTaskId ?>, '<?= htmlspecialchars(addslashes($q['judul'] ?: $q['pertanyaan']), ENT_QUOTES) ?>')" title="Ubah atau lepas tautan tugas">
+                                    Tautan
+                                </button>
+                            <?php else: ?>
+                                <button type="button" class="btn btn-sm" style="padding: 2px 7px; font-size: 0.75rem; background: var(--accent-light); color: var(--accent); border: 1px solid var(--accent); border-radius: 6px;" onclick="openLinkQuestionModal(<?= $q['id'] ?>, null, '<?= htmlspecialchars(addslashes($q['judul'] ?: $q['pertanyaan']), ENT_QUOTES) ?>')" title="Tautkan soal latihan ini ke tugas kuliah resmi">
+                                    🔗 Tautkan ke Tugas
+                                </button>
+                            <?php endif; ?>
+
                             <button type="button" class="btn btn-ghost btn-sm" 
                                     style="padding: 2px 7px; font-size: 0.75rem;" 
                                     data-question="<?= htmlspecialchars(json_encode($q), ENT_QUOTES, 'UTF-8') ?>"
@@ -792,6 +957,19 @@ function fileIcon($mime, $linkUrl = '') {
                     <input type="text" id="materi_judul" name="judul" class="form-control" placeholder="Contoh: Slide Pertemuan 3 - Array dan Pointer" required>
                 </div>
 
+                <div class="form-group">
+                    <label for="materi_course_task_id">Tautkan ke Tugas Kuliah (Opsional)</label>
+                    <select id="materi_course_task_id" name="course_task_id" class="form-control">
+                        <option value="">-- Materi Umum Kuliah (Tidak Terikat Tugas) --</option>
+                        <?php foreach ($allCourseTasks as $ct): ?>
+                            <option value="<?= $ct['id'] ?>">Tugas: <?= htmlspecialchars($ct['judul']) ?> <?= !empty($ct['deadline']) ? '(DL: ' . date('d M Y, H:i', strtotime($ct['deadline'])) . ')' : '' ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small style="color: var(--text-muted); font-size: 0.75rem; margin-top: 3px; display: block;">
+                        Jika materi ini adalah referensi tugas tertentu, pilih tugas di atas agar otomatis muncul di halaman detail tugas.
+                    </small>
+                </div>
+
                 <!-- Bagian 1: File -->
                 <div class="upload-section-file">
                     <div class="form-group">
@@ -862,6 +1040,16 @@ function fileIcon($mime, $linkUrl = '') {
                     <input type="text" id="file_judul" name="judul" class="form-control" placeholder="Contoh: Jawaban Video Praktikum / Soal UTS" required>
                 </div>
 
+                <div class="form-group">
+                    <label for="upload_course_task_id">Tautkan ke Tugas (Opsional)</label>
+                    <select id="upload_course_task_id" name="course_task_id" class="form-control">
+                        <option value="">-- Berkas Umum Kuliah --</option>
+                        <?php foreach ($allCourseTasks as $ct): ?>
+                            <option value="<?= $ct['id'] ?>">Tugas: <?= htmlspecialchars($ct['judul']) ?> <?= !empty($ct['deadline']) ? '(DL: ' . date('d M Y, H:i', strtotime($ct['deadline'])) . ')' : '' ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
                 <!-- Bagian 1: File Fisik -->
                 <div class="upload-section-file">
                     <div class="form-group">
@@ -914,15 +1102,15 @@ function fileIcon($mime, $linkUrl = '') {
             
             <div class="modal-body">
                 <div class="form-group">
-                    <label for="q_task_link">Kategori / Tautkan ke Tugas</label>
+                    <label for="q_task_link">Kategori / Tautkan ke Tugas Kuliah</label>
                     <select id="q_task_link" name="course_task_id" class="form-control">
-                        <option value="">-- Bukan Tugas (Latihan di Kelas / Mandiri) --</option>
+                        <option value="">-- Latihan Mandiri / Kelas (Bukan Tugas) --</option>
                         <?php foreach ($allCourseTasks as $ct): ?>
-                            <option value="<?= $ct['id'] ?>">Tugas: <?= htmlspecialchars($ct['judul']) ?></option>
+                            <option value="<?= $ct['id'] ?>">Tugas: <?= htmlspecialchars($ct['judul']) ?> <?= !empty($ct['deadline']) ? '(DL: ' . date('d M Y, H:i', strtotime($ct['deadline'])) . ')' : '' ?></option>
                         <?php endforeach; ?>
                     </select>
                     <small style="color: var(--text-muted); font-size: 0.75rem; margin-top: 4px; display: block;">
-                        Pilih "Bukan Tugas" jika soal ini adalah kuis atau latihan mendadak saat sesi kuliah di kelas.
+                        Pilih "Latihan Mandiri / Kelas" jika soal ini adalah kuis atau latihan mendadak saat sesi perkuliahan.
                     </small>
                 </div>
 
@@ -974,6 +1162,16 @@ function fileIcon($mime, $linkUrl = '') {
             
             <div class="modal-body">
                 <div class="form-group">
+                    <label for="edit_q_course_task_id">Tautkan ke Tugas Kuliah</label>
+                    <select id="edit_q_course_task_id" name="course_task_id" class="form-control">
+                        <option value="">-- Latihan Mandiri / Kelas (Bukan Tugas) --</option>
+                        <?php foreach ($allCourseTasks as $ct): ?>
+                            <option value="<?= $ct['id'] ?>">Tugas: <?= htmlspecialchars($ct['judul']) ?> <?= !empty($ct['deadline']) ? '(DL: ' . date('d M Y, H:i', strtotime($ct['deadline'])) . ')' : '' ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="form-group">
                     <label for="edit_q_pertanyaan">Pertanyaan / Soal <span style="color:red">*</span></label>
                     <textarea id="edit_q_pertanyaan" name="pertanyaan" class="form-control" rows="3" required></textarea>
                 </div>
@@ -1007,6 +1205,73 @@ function fileIcon($mime, $linkUrl = '') {
     </div>
 </div>
 
+<!-- Modal Quick Link / Tautkan Materi ke Tugas -->
+<div class="modal-overlay" id="linkMateriModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 id="linkMateriModalTitle">Tautkan Materi ke Tugas</h2>
+            <button class="modal-close" onclick="closeModal('linkMateriModal')">&times;</button>
+        </div>
+        <form method="POST" action="<?= BASE_URL ?>/proses">
+            <input type="hidden" name="action" value="link_upload_task">
+            <input type="hidden" name="id" id="link_materi_id">
+            <input type="hidden" name="return" value="<?= htmlspecialchars('/kuliah/detail?id=' . $courseId . '&tab=materi') ?>">
+            <div class="modal-body">
+                <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 1rem;">
+                    Pilih tugas kuliah yang akan dihubungkan dengan materi <strong id="link_materi_judul_display" style="color: var(--text-primary);"></strong>. Berkas ini nantinya juga akan muncul di halaman detail tugas.
+                </p>
+                <div class="form-group">
+                    <label for="link_materi_course_task_id">Pilih Tugas Kuliah</label>
+                    <select id="link_materi_course_task_id" name="course_task_id" class="form-control">
+                        <option value="">-- Lepas Tautan (Jadikan Materi Umum Kuliah) --</option>
+                        <?php foreach ($allCourseTasks as $ct): ?>
+                            <option value="<?= $ct['id'] ?>">Tugas: <?= htmlspecialchars($ct['judul']) ?> <?= !empty($ct['deadline']) ? '(DL: ' . date('d M Y, H:i', strtotime($ct['deadline'])) . ')' : '' ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('linkMateriModal')">Batal</button>
+                <button type="submit" class="btn btn-primary">Simpan Tautan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Quick Link / Tautkan Soal ke Tugas -->
+<div class="modal-overlay" id="linkQuestionModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2>Tautkan Soal ke Tugas Kuliah</h2>
+            <button class="modal-close" onclick="closeModal('linkQuestionModal')">&times;</button>
+        </div>
+        <form method="POST" action="<?= BASE_URL ?>/proses">
+            <input type="hidden" name="action" value="link_question_task">
+            <input type="hidden" name="id" id="link_q_id">
+            <input type="hidden" name="task_type" value="course">
+            <input type="hidden" name="return" value="<?= htmlspecialchars('/kuliah/detail?id=' . $courseId . '&tab=files') ?>">
+            <div class="modal-body">
+                <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 1rem;">
+                    Tautkan butir latihan <strong id="link_q_judul_display" style="color: var(--text-primary);"></strong> ke tugas resmi kuliah. Setelah ditautkan, soal akan menampilkan deadline tugas dan langsung terhubung di halaman detail tugas.
+                </p>
+                <div class="form-group">
+                    <label for="link_q_course_task_id">Pilih Tugas Kuliah</label>
+                    <select id="link_q_course_task_id" name="course_task_id" class="form-control">
+                        <option value="">-- Latihan Mandiri / Kelas (Bukan Tugas) --</option>
+                        <?php foreach ($allCourseTasks as $ct): ?>
+                            <option value="<?= $ct['id'] ?>">Tugas: <?= htmlspecialchars($ct['judul']) ?> <?= !empty($ct['deadline']) ? '(DL: ' . date('d M Y, H:i', strtotime($ct['deadline'])) . ')' : '' ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('linkQuestionModal')">Batal</button>
+                <button type="submit" class="btn btn-primary">Simpan Tautan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- Modal Edit Catatan Berkas/Materi -->
 <div class="modal-overlay" id="editUploadNoteModal">
     <div class="modal">
@@ -1035,6 +1300,52 @@ function fileIcon($mime, $linkUrl = '') {
 </div>
 
 <script>
+// Filter Tab Materi (Semua, Terkait Tugas, Materi Umum)
+function filterMateri(type, btn) {
+    document.querySelectorAll('.materi-filter-tabs .tab').forEach(t => t.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    document.querySelectorAll('.materi-card-item').forEach(card => {
+        if (type === 'all' || card.getAttribute('data-materi-type') === type) {
+            card.style.display = '';
+        } else {
+            card.style.display = 'none';
+        }
+    });
+}
+
+// Filter Tab Soal (Semua, Terkait Tugas, Latihan Mandiri)
+function filterQuestions(type, btn) {
+    document.querySelectorAll('.question-filter-tabs .tab').forEach(t => t.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    document.querySelectorAll('.question-card-item').forEach(card => {
+        if (type === 'all' || card.getAttribute('data-question-type') === type) {
+            card.style.display = '';
+        } else {
+            card.style.display = 'none';
+        }
+    });
+}
+
+function openLinkMateriModal(id, currentTaskId, title) {
+    document.getElementById('link_materi_id').value = id;
+    document.getElementById('link_materi_judul_display').textContent = '"' + title + '"';
+    const select = document.getElementById('link_materi_course_task_id');
+    if (select) {
+        select.value = currentTaskId ? currentTaskId : '';
+    }
+    openModal('linkMateriModal');
+}
+
+function openLinkQuestionModal(id, currentTaskId, title) {
+    document.getElementById('link_q_id').value = id;
+    document.getElementById('link_q_judul_display').textContent = '"' + title + '"';
+    const select = document.getElementById('link_q_course_task_id');
+    if (select) {
+        select.value = currentTaskId ? currentTaskId : '';
+    }
+    openModal('linkQuestionModal');
+}
+
 function toggleAnswer(id, btn) {
     const box = document.getElementById('ans-box-' + id);
     if (!box) return;
@@ -1057,6 +1368,11 @@ function openEditCourseQuestionModal(btn) {
         document.getElementById('edit_q_jawaban').value = q.jawaban || '';
         document.getElementById('edit_q_kesulitan').value = q.tingkat_kesulitan || 'sedang';
         document.getElementById('edit_q_sumber').value = q.catatan || q.sumber || '';
+        const taskSelect = document.getElementById('edit_q_course_task_id');
+        if (taskSelect) {
+            const tId = q.task_id || q.course_task_id || '';
+            taskSelect.value = (q.task_type === 'course' || !q.task_type) ? tId : '';
+        }
         openModal('editCourseQuestionModal');
     } catch (e) {
         console.error('Error opening question modal', e);

@@ -568,20 +568,80 @@ switch ($action) {
         }
         $returnUrl = sanitize($_POST['return'] ?? '');
 
+        // Support updating task link
+        $hasTaskInput = isset($_POST['task_id']) || isset($_POST['course_task_id']);
+        $taskId = !empty($_POST['course_task_id']) ? (int)$_POST['course_task_id'] : (!empty($_POST['task_id']) ? (int)$_POST['task_id'] : null);
+        $taskType = !empty($taskId) ? sanitize($_POST['task_type'] ?? 'course') : 'none';
+
         if (empty($pertanyaan) || $id <= 0) {
             flash('error', 'Pertanyaan tidak boleh kosong.');
             redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
             break;
         }
 
-        $stmt = $conn->prepare("UPDATE study_questions SET judul = ?, pertanyaan = ?, jawaban = ?, catatan = ?, tingkat_kesulitan = ? WHERE id = ? AND user_id = ?");
-        $stmt->bind_param('sssssii', $judul, $pertanyaan, $jawaban, $catatan, $tingkat, $id, $userId);
+        if ($hasTaskInput) {
+            $stmt = $conn->prepare("UPDATE study_questions SET judul = ?, pertanyaan = ?, jawaban = ?, catatan = ?, tingkat_kesulitan = ?, task_type = ?, task_id = ? WHERE id = ? AND user_id = ?");
+            $stmt->bind_param('ssssssiii', $judul, $pertanyaan, $jawaban, $catatan, $tingkat, $taskType, $taskId, $id, $userId);
+        } else {
+            $stmt = $conn->prepare("UPDATE study_questions SET judul = ?, pertanyaan = ?, jawaban = ?, catatan = ?, tingkat_kesulitan = ? WHERE id = ? AND user_id = ?");
+            $stmt->bind_param('sssssii', $judul, $pertanyaan, $jawaban, $catatan, $tingkat, $id, $userId);
+        }
         if ($stmt->execute()) {
             flash('success', 'Soal & jawaban berhasil diperbarui.');
         } else {
             flash('error', 'Gagal memperbarui soal.');
         }
 
+        redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
+        break;
+
+    case 'link_question_task':
+        $id = (int)($_POST['id'] ?? 0);
+        $taskId = !empty($_POST['task_id']) ? (int)$_POST['task_id'] : (!empty($_POST['course_task_id']) ? (int)$_POST['course_task_id'] : null);
+        $taskType = !empty($taskId) ? sanitize($_POST['task_type'] ?? 'course') : 'none';
+        $returnUrl = sanitize($_POST['return'] ?? '');
+
+        if ($id > 0) {
+            $stmt = $conn->prepare("UPDATE study_questions SET task_type = ?, task_id = ? WHERE id = ? AND user_id = ?");
+            $stmt->bind_param('siii', $taskType, $taskId, $id, $userId);
+            if ($stmt->execute()) {
+                if ($taskId) {
+                    flash('success', 'Soal berhasil ditautkan ke tugas.');
+                } else {
+                    flash('success', 'Tautan tugas dilepas. Soal kini berstatus latihan mandiri.');
+                }
+            } else {
+                flash('error', 'Gagal memperbarui tautan tugas.');
+            }
+        }
+        redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
+        break;
+
+    case 'link_upload_task':
+        $id = (int)($_POST['id'] ?? 0);
+        $courseTaskId = !empty($_POST['course_task_id']) ? (int)$_POST['course_task_id'] : null;
+        $orgTaskId = !empty($_POST['org_task_id']) ? (int)$_POST['org_task_id'] : null;
+        $catatan = isset($_POST['catatan']) ? sanitize($_POST['catatan']) : null;
+        $returnUrl = sanitize($_POST['return'] ?? '');
+
+        if ($id > 0) {
+            if ($catatan !== null) {
+                $stmt = $conn->prepare("UPDATE uploads SET course_task_id = ?, org_task_id = ?, catatan = ? WHERE id = ? AND user_id = ?");
+                $stmt->bind_param('iisii', $courseTaskId, $orgTaskId, $catatan, $id, $userId);
+            } else {
+                $stmt = $conn->prepare("UPDATE uploads SET course_task_id = ?, org_task_id = ? WHERE id = ? AND user_id = ?");
+                $stmt->bind_param('iiii', $courseTaskId, $orgTaskId, $id, $userId);
+            }
+            if ($stmt->execute()) {
+                if ($courseTaskId || $orgTaskId) {
+                    flash('success', 'Materi/berkas berhasil ditautkan ke tugas.');
+                } else {
+                    flash('success', 'Tautan tugas dilepas. Berkas kini menjadi materi umum.');
+                }
+            } else {
+                flash('error', 'Gagal memperbarui tautan berkas.');
+            }
+        }
         redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
         break;
 
