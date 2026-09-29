@@ -220,10 +220,28 @@ function formatDetailFileSize($bytes) {
                 <span>Status: <strong><?= $currentStatusLabel ?></strong> (Ganti &rarr;)</span>
             </a>
 
-            <button type="button" class="btn btn-secondary btn-sm" onclick="openEditTaskModal()">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="openEditTaskModal()">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                 Edit Tugas
             </button>
+
+            <?php if ($type === 'course'): ?>
+                <a href="<?= BASE_URL ?>/proses?action=delete_course_task&id=<?= $taskId ?>&course_id=<?= $task['course_id'] ?>" 
+                   class="btn btn-danger-ghost btn-sm" 
+                   onclick="return confirm('Hapus tugas &quot;<?= htmlspecialchars(addslashes($task['judul']), ENT_QUOTES) ?>&quot; secara permanen?')" 
+                   title="Hapus Tugas">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                    Hapus Tugas
+                </a>
+            <?php else: ?>
+                <a href="<?= BASE_URL ?>/proses?action=delete_org_task&id=<?= $taskId ?>&org_id=<?= $task['org_id'] ?>" 
+                   class="btn btn-danger-ghost btn-sm" 
+                   onclick="return confirm('Hapus tugas organisasi &quot;<?= htmlspecialchars(addslashes($task['judul']), ENT_QUOTES) ?>&quot; secara permanen?')" 
+                   title="Hapus Tugas">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                    Hapus Tugas
+                </a>
+            <?php endif; ?>
         </div>
     </div>
 </div>
@@ -636,9 +654,26 @@ function formatDetailFileSize($bytes) {
                     <small style="color: var(--text-muted); font-size: 0.78rem;">Masukkan link URL lengkap (misal https://...) jika dikumpulkan online.</small>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeModal('editTaskModal')">Batal</button>
-                <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+                        <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
+                <?php if ($type === 'course'): ?>
+                    <a href="<?= BASE_URL ?>/proses?action=delete_course_task&id=<?= $taskId ?>&course_id=<?= $task['course_id'] ?>" 
+                       class="btn btn-danger-ghost btn-sm" 
+                       onclick="return confirm('Hapus tugas ini secara permanen?')">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        Hapus Tugas
+                    </a>
+                <?php else: ?>
+                    <a href="<?= BASE_URL ?>/proses?action=delete_org_task&id=<?= $taskId ?>&org_id=<?= $task['org_id'] ?>" 
+                       class="btn btn-danger-ghost btn-sm" 
+                       onclick="return confirm('Hapus tugas ini secara permanen?')">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        Hapus Tugas
+                    </a>
+                <?php endif; ?>
+                <div style="display: flex; gap: 0.5rem;">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('editTaskModal')">Batal</button>
+                    <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+                </div>
             </div>
         </form>
     </div>

@@ -468,16 +468,22 @@ switch ($action) {
         $courseId = (int)($_GET['course_id'] ?? ($_POST['course_id'] ?? 0));
         $returnUrl = sanitize($_GET['return'] ?? ($_POST['return'] ?? ''));
 
+        if ($courseId <= 0 && $taskId > 0) {
+            $tRow = $conn->query("SELECT course_id FROM course_tasks WHERE id = $taskId AND user_id = $userId")->fetch_assoc();
+            if ($tRow) $courseId = (int)$tRow['course_id'];
+        }
+
         $stmt = $conn->prepare("DELETE FROM course_tasks WHERE id = ? AND user_id = ?");
         $stmt->bind_param('ii', $taskId, $userId);
         if ($stmt->execute()) {
-            $conn->query("DELETE FROM study_questions WHERE course_task_id = $taskId AND user_id = $userId");
+            $conn->query("UPDATE uploads SET course_task_id = NULL WHERE course_task_id = $taskId AND user_id = $userId");
+            $conn->query("DELETE FROM study_questions WHERE (course_task_id = $taskId OR (task_type = 'course' AND task_id = $taskId)) AND user_id = $userId");
             flash('success', 'Tugas kuliah berhasil dihapus.');
         } else {
             flash('error', 'Gagal menghapus tugas kuliah.');
         }
 
-        if (!empty($returnUrl) && str_starts_with($returnUrl, '/')) {
+        if (!empty($returnUrl) && str_starts_with($returnUrl, '/') && !str_contains($returnUrl, '/tugas/detail')) {
             redirect($returnUrl);
         } else {
             redirect('/kuliah/detail?id=' . $courseId . '&tab=tugas');
@@ -489,18 +495,25 @@ switch ($action) {
         $orgId = (int)($_GET['org_id'] ?? ($_POST['org_id'] ?? 0));
         $returnUrl = sanitize($_GET['return'] ?? ($_POST['return'] ?? ''));
 
+        if ($orgId <= 0 && $taskId > 0) {
+            $tRow = $conn->query("SELECT org_id FROM org_tasks WHERE id = $taskId AND user_id = $userId")->fetch_assoc();
+            if ($tRow) $orgId = (int)$tRow['org_id'];
+        }
+
         $stmt = $conn->prepare("DELETE FROM org_tasks WHERE id = ? AND user_id = ?");
         $stmt->bind_param('ii', $taskId, $userId);
         if ($stmt->execute()) {
+            $conn->query("UPDATE uploads SET org_task_id = NULL WHERE org_task_id = $taskId AND user_id = $userId");
+            $conn->query("DELETE FROM study_questions WHERE task_type = 'org' AND task_id = $taskId AND user_id = $userId");
             flash('success', 'Tugas organisasi berhasil dihapus.');
         } else {
             flash('error', 'Gagal menghapus tugas organisasi.');
         }
 
-        if (!empty($returnUrl) && str_starts_with($returnUrl, '/')) {
+        if (!empty($returnUrl) && str_starts_with($returnUrl, '/') && !str_contains($returnUrl, '/tugas/detail')) {
             redirect($returnUrl);
         } else {
-            redirect('/organisasi/detail?id=' . $orgId);
+            redirect('/organisasi/detail?id=' . $orgId . '&tab=tugas');
         }
         break;
 
@@ -767,6 +780,19 @@ switch ($action) {
         $id = (int)($_POST['id'] ?? 0);
         $courseTaskId = !empty($_POST['course_task_id']) ? (int)$_POST['course_task_id'] : null;
         $orgTaskId = !empty($_POST['org_task_id']) ? (int)$_POST['org_task_id'] : null;
+        if (isset($_POST['task_link'])) {
+            $tLink = trim($_POST['task_link']);
+            if (empty($tLink)) {
+                $courseTaskId = null;
+                $orgTaskId = null;
+            } elseif (str_starts_with($tLink, 'course_')) {
+                $courseTaskId = (int)substr($tLink, 7);
+                $orgTaskId = null;
+            } elseif (str_starts_with($tLink, 'org_')) {
+                $orgTaskId = (int)substr($tLink, 4);
+                $courseTaskId = null;
+            }
+        }
         $catatan = isset($_POST['catatan']) ? sanitize($_POST['catatan']) : null;
         $returnUrl = sanitize($_POST['return'] ?? '');
 
@@ -798,6 +824,19 @@ switch ($action) {
         $linkUrl = trim($_POST['link_url'] ?? '');
         $courseTaskId = !empty($_POST['course_task_id']) ? (int)$_POST['course_task_id'] : null;
         $orgTaskId = !empty($_POST['org_task_id']) ? (int)$_POST['org_task_id'] : null;
+        if (isset($_POST['task_link'])) {
+            $tLink = trim($_POST['task_link']);
+            if (empty($tLink)) {
+                $courseTaskId = null;
+                $orgTaskId = null;
+            } elseif (str_starts_with($tLink, 'course_')) {
+                $courseTaskId = (int)substr($tLink, 7);
+                $orgTaskId = null;
+            } elseif (str_starts_with($tLink, 'org_')) {
+                $orgTaskId = (int)substr($tLink, 4);
+                $courseTaskId = null;
+            }
+        }
         $returnUrl = sanitize($_POST['return'] ?? '');
 
         if ($id <= 0 || empty($judul)) {
@@ -863,6 +902,40 @@ switch ($action) {
             flash('error', 'Gagal memperbarui materi: ' . $conn->error);
         }
 
+        if (isset($_POST['extra_links_text'])) {
+            $rawLines = explode("\n", $_POST['extra_links_text']);
+            $parsedExtra = [];
+            foreach ($rawLines as $l) {
+                $l = trim($l);
+                if (empty($l)) continue;
+                $parts = explode('|', $l, 2);
+                if (count($parts) === 2) {
+                    $eTitle = trim($parts[0]);
+                    $eUrl = trim($parts[1]);
+                } else {
+                    $eUrl = $l;
+                    $eTitle = parse_url($eUrl, PHP_URL_HOST) ?: 'Tautan Eksternal';
+                }
+                if (!preg_match('~^(?:f|ht)tps?://~i', $eUrl)) {
+                    $eUrl = 'https://' . $eUrl;
+                }
+                $parsedExtra[] = [
+                    'id' => uniqid('lnk_'),
+                    'title' => $eTitle,
+                    'url' => $eUrl,
+                    'created_at' => date('Y-m-d H:i:s')
+                ];
+            }
+            $jsonParsed = !empty($parsedExtra) ? json_encode($parsedExtra) : null;
+            if ($jsonParsed !== null) {
+                $stmtExtra = $conn->prepare("UPDATE uploads SET extra_links = ? WHERE id = ? AND user_id = ?");
+                $stmtExtra->bind_param('sii', $jsonParsed, $id, $userId);
+                $stmtExtra->execute();
+            } else {
+                $conn->query("UPDATE uploads SET extra_links = NULL WHERE id = $id AND user_id = $userId");
+            }
+        }
+
         redirect(!empty($returnUrl) ? $returnUrl : '/materi/detail?id=' . $id);
         break;
 
@@ -880,6 +953,40 @@ switch ($action) {
                 flash('error', 'Gagal menyimpan catatan.');
             }
         }
+        if (isset($_POST['extra_links_text'])) {
+            $rawLines = explode("\n", $_POST['extra_links_text']);
+            $parsedExtra = [];
+            foreach ($rawLines as $l) {
+                $l = trim($l);
+                if (empty($l)) continue;
+                $parts = explode('|', $l, 2);
+                if (count($parts) === 2) {
+                    $eTitle = trim($parts[0]);
+                    $eUrl = trim($parts[1]);
+                } else {
+                    $eUrl = $l;
+                    $eTitle = parse_url($eUrl, PHP_URL_HOST) ?: 'Tautan Eksternal';
+                }
+                if (!preg_match('~^(?:f|ht)tps?://~i', $eUrl)) {
+                    $eUrl = 'https://' . $eUrl;
+                }
+                $parsedExtra[] = [
+                    'id' => uniqid('lnk_'),
+                    'title' => $eTitle,
+                    'url' => $eUrl,
+                    'created_at' => date('Y-m-d H:i:s')
+                ];
+            }
+            $jsonParsed = !empty($parsedExtra) ? json_encode($parsedExtra) : null;
+            if ($jsonParsed !== null) {
+                $stmtExtra = $conn->prepare("UPDATE uploads SET extra_links = ? WHERE id = ? AND user_id = ?");
+                $stmtExtra->bind_param('sii', $jsonParsed, $id, $userId);
+                $stmtExtra->execute();
+            } else {
+                $conn->query("UPDATE uploads SET extra_links = NULL WHERE id = $id AND user_id = $userId");
+            }
+        }
+
         redirect(!empty($returnUrl) ? $returnUrl : '/materi/detail?id=' . $id);
         break;
 
@@ -913,6 +1020,40 @@ switch ($action) {
                 flash('success', 'Tautan referensi berhasil ditambahkan.');
             }
         }
+        if (isset($_POST['extra_links_text'])) {
+            $rawLines = explode("\n", $_POST['extra_links_text']);
+            $parsedExtra = [];
+            foreach ($rawLines as $l) {
+                $l = trim($l);
+                if (empty($l)) continue;
+                $parts = explode('|', $l, 2);
+                if (count($parts) === 2) {
+                    $eTitle = trim($parts[0]);
+                    $eUrl = trim($parts[1]);
+                } else {
+                    $eUrl = $l;
+                    $eTitle = parse_url($eUrl, PHP_URL_HOST) ?: 'Tautan Eksternal';
+                }
+                if (!preg_match('~^(?:f|ht)tps?://~i', $eUrl)) {
+                    $eUrl = 'https://' . $eUrl;
+                }
+                $parsedExtra[] = [
+                    'id' => uniqid('lnk_'),
+                    'title' => $eTitle,
+                    'url' => $eUrl,
+                    'created_at' => date('Y-m-d H:i:s')
+                ];
+            }
+            $jsonParsed = !empty($parsedExtra) ? json_encode($parsedExtra) : null;
+            if ($jsonParsed !== null) {
+                $stmtExtra = $conn->prepare("UPDATE uploads SET extra_links = ? WHERE id = ? AND user_id = ?");
+                $stmtExtra->bind_param('sii', $jsonParsed, $id, $userId);
+                $stmtExtra->execute();
+            } else {
+                $conn->query("UPDATE uploads SET extra_links = NULL WHERE id = $id AND user_id = $userId");
+            }
+        }
+
         redirect(!empty($returnUrl) ? $returnUrl : '/materi/detail?id=' . $id);
         break;
 
@@ -935,6 +1076,40 @@ switch ($action) {
                 }
             }
         }
+        if (isset($_POST['extra_links_text'])) {
+            $rawLines = explode("\n", $_POST['extra_links_text']);
+            $parsedExtra = [];
+            foreach ($rawLines as $l) {
+                $l = trim($l);
+                if (empty($l)) continue;
+                $parts = explode('|', $l, 2);
+                if (count($parts) === 2) {
+                    $eTitle = trim($parts[0]);
+                    $eUrl = trim($parts[1]);
+                } else {
+                    $eUrl = $l;
+                    $eTitle = parse_url($eUrl, PHP_URL_HOST) ?: 'Tautan Eksternal';
+                }
+                if (!preg_match('~^(?:f|ht)tps?://~i', $eUrl)) {
+                    $eUrl = 'https://' . $eUrl;
+                }
+                $parsedExtra[] = [
+                    'id' => uniqid('lnk_'),
+                    'title' => $eTitle,
+                    'url' => $eUrl,
+                    'created_at' => date('Y-m-d H:i:s')
+                ];
+            }
+            $jsonParsed = !empty($parsedExtra) ? json_encode($parsedExtra) : null;
+            if ($jsonParsed !== null) {
+                $stmtExtra = $conn->prepare("UPDATE uploads SET extra_links = ? WHERE id = ? AND user_id = ?");
+                $stmtExtra->bind_param('sii', $jsonParsed, $id, $userId);
+                $stmtExtra->execute();
+            } else {
+                $conn->query("UPDATE uploads SET extra_links = NULL WHERE id = $id AND user_id = $userId");
+            }
+        }
+
         redirect(!empty($returnUrl) ? $returnUrl : '/materi/detail?id=' . $id);
         break;
 

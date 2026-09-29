@@ -1422,6 +1422,15 @@ textarea.form-control {
     font-size: 0.84rem;
     color: var(--text-secondary);
     margin-top: 0.2rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: normal;
+    word-break: break-word;
+    max-width: 100%;
+    line-height: 1.45;
 }
 
 .task-item-done h4 {
@@ -5168,8 +5177,18 @@ html, body {
 .data-card h3,
 .task-content h4,
 .task-content p {
-    overflow-wrap: break-word;
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+    margin-top: 0.2rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: normal;
     word-break: break-word;
+    max-width: 100%;
+    line-height: 1.45;
 }
 
 @media (max-width: 768px) {

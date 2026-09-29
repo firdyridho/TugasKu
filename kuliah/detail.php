@@ -341,7 +341,7 @@ function fileIcon($mime, $linkUrl = '') {
                         <?php endif; ?>
                     </div>
                     <?php if ($task['deskripsi']): ?>
-                        <p><?= htmlspecialchars($task['deskripsi']) ?></p>
+                        <p title="<?= htmlspecialchars($task['deskripsi']) ?>"><?= htmlspecialchars(preg_replace('/\\s+/', ' ', trim($task['deskripsi']))) ?></p>
                     <?php endif; ?>
                 </div>
 
@@ -483,8 +483,12 @@ function fileIcon($mime, $linkUrl = '') {
                     <?php endif; ?>
                 </div>
                 <div class="upload-file-actions">
-                    <a href="<?= BASE_URL ?>/materi/detail?id=<?= $f['id'] ?>" class="btn btn-primary-ghost btn-sm" title="Buka Detail Materi, Video &amp; Catatan">
+                                        <a href="<?= BASE_URL ?>/materi/detail?id=<?= $f['id'] ?>" class="btn btn-primary-ghost btn-sm" title="Buka Detail Materi, Video &amp; Catatan">
                         Detail
+                    </a>
+                    <a href="<?= BASE_URL ?>/materi/detail?id=<?= $f['id'] ?>&edit=1" class="btn btn-ghost btn-sm" title="Edit Materi, Video, Berkas &amp; Tautan">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                        Edit
                     </a>
                     <button type="button" class="btn btn-ghost btn-sm" onclick="openLinkMateriModal(<?= $f['id'] ?>, <?= !empty($f['course_task_id']) ? (int)$f['course_task_id'] : 'null' ?>, '<?= htmlspecialchars(addslashes($f['judul']), ENT_QUOTES) ?>')" title="Tautkan berkas materi ke tugas tertentu">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>

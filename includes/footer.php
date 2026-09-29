@@ -238,64 +238,77 @@
         }
     };
 
-    // ==========================================
+        // ==========================================
     // Intercept Native confirm(...) Globally
     // ==========================================
     document.addEventListener('click', function(e) {
-        const el = e.target.closest('a[onclick*="confirm("], button[onclick*="confirm("]');
-        if (el && !el.dataset.appConfirmed) {
-            const rawOnclick = el.getAttribute('onclick') || '';
-            const match = rawOnclick.match(/confirm\(\s*['"](.*?)['"]\s*\)/);
+        if (e.target.closest('#appConfirmModal')) return;
+
+        const btn = e.target.closest('a, button, input[type="submit"]');
+        if (!btn) return;
+        if (btn.dataset.appConfirmed === 'true') return;
+
+        let confirmMsg = btn.getAttribute('data-confirm');
+        let isFormSubmit = false;
+
+        // Check button inline onclick
+        if (!confirmMsg) {
+            const rawOnclick = btn.getAttribute('onclick') || '';
+            const match = rawOnclick.match(/confirm\(\s*(?:['"`](.*?)['"`]|([^)]+))\s*\)/i);
             if (match) {
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                const msg = match[1];
-                const isDanger = msg.toLowerCase().includes('hapus') || msg.toLowerCase().includes('delete') || msg.toLowerCase().includes('keluar');
-                
-                showConfirmModal({
-                    title: isDanger ? 'Konfirmasi Hapus' : 'Konfirmasi Tindakan',
-                    message: msg,
-                    type: isDanger ? 'danger' : 'primary',
-                    confirmText: isDanger ? 'Ya, Hapus' : 'Lanjutkan',
-                    cancelText: 'Batal',
-                    onConfirm: function() {
-                        el.dataset.appConfirmed = 'true';
-                        if (el.tagName === 'A' && el.href) {
-                            window.location.href = el.href;
-                        } else if (el.form) {
-                            el.form.submit();
-                        } else {
-                            el.click();
-                        }
-                    }
-                });
-                return false;
+                confirmMsg = match[1] || match[2];
             }
         }
 
-        // Intercept Forms with onsubmit*="confirm("
-        const form = e.target.closest('form[onsubmit*="confirm("]');
-        if (form && (e.target.type === 'submit' || e.target.tagName === 'BUTTON') && !form.dataset.appConfirmed) {
+        // Check enclosing form onsubmit
+        const form = btn.form || btn.closest('form');
+        if (!confirmMsg && form && (btn.type === 'submit' || btn.tagName === 'BUTTON' || btn.tagName === 'INPUT')) {
             const rawOnsubmit = form.getAttribute('onsubmit') || '';
-            const match = rawOnsubmit.match(/confirm\(\s*['"](.*?)['"]\s*\)/);
-            if (match) {
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                const msg = match[1];
-                const isDanger = msg.toLowerCase().includes('hapus') || msg.toLowerCase().includes('lepas');
-                showConfirmModal({
-                    title: isDanger ? 'Konfirmasi Tindakan' : 'Konfirmasi',
-                    message: msg,
-                    type: isDanger ? 'danger' : 'primary',
-                    confirmText: 'Ya, Lanjutkan',
-                    cancelText: 'Batal',
-                    onConfirm: function() {
-                        form.dataset.appConfirmed = 'true';
-                        form.submit();
-                    }
-                });
-                return false;
+            const match = rawOnsubmit.match(/confirm\(\s*(?:['"`](.*?)['"`]|([^)]+))\s*\)/i);
+            if (match && form.dataset.appConfirmed !== 'true') {
+                confirmMsg = match[1] || match[2];
+                isFormSubmit = true;
             }
+        }
+
+        if (confirmMsg) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+
+            const isDanger = /hapus|delete|keluar|lepas|batal/i.test(confirmMsg);
+            const isWarning = /yakin|warning/i.test(confirmMsg);
+
+            showConfirmModal({
+                title: isDanger ? 'Konfirmasi Hapus' : 'Konfirmasi Tindakan',
+                message: confirmMsg,
+                type: isDanger ? 'danger' : (isWarning ? 'warning' : 'primary'),
+                confirmText: isDanger ? 'Ya, Hapus' : 'Ya, Lanjutkan',
+                cancelText: 'Batal',
+                onConfirm: function() {
+                    btn.dataset.appConfirmed = 'true';
+                    if (btn.tagName === 'A' && btn.href && !btn.href.startsWith('javascript:')) {
+                        window.location.href = btn.href;
+                    } else if (form) {
+                        form.dataset.appConfirmed = 'true';
+                        if (btn.name && btn.value) {
+                            let hidden = form.querySelector('input[data-sub-btn="' + btn.name + '"]');
+                            if (!hidden) {
+                                hidden = document.createElement('input');
+                                hidden.type = 'hidden';
+                                hidden.name = btn.name;
+                                hidden.setAttribute('data-sub-btn', btn.name);
+                                form.appendChild(hidden);
+                            }
+                            hidden.value = btn.value;
+                        }
+                        form.onsubmit = null;
+                        HTMLFormElement.prototype.submit.call(form);
+                    } else {
+                        btn.click();
+                    }
+                }
+            });
+            return false;
         }
     }, true);
 

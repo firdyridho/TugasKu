@@ -264,7 +264,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="task-content <?= $isDone ? 'task-item-done' : '' ?>">
                     <h4><?= htmlspecialchars($task['judul']) ?></h4>
                     <?php if ($task['deskripsi']): ?>
-                        <p><?= htmlspecialchars($task['deskripsi']) ?></p>
+                        <p title="<?= htmlspecialchars($task['deskripsi']) ?>"><?= htmlspecialchars(preg_replace('/\\s+/', ' ', trim($task['deskripsi']))) ?></p>
                     <?php endif; ?>
                 </div>
 
