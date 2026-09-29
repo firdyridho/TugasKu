@@ -483,6 +483,9 @@ function fileIcon($mime, $linkUrl = '') {
                     <?php endif; ?>
                 </div>
                 <div class="upload-file-actions">
+                    <a href="<?= BASE_URL ?>/materi/detail?id=<?= $f['id'] ?>" class="btn btn-primary-ghost btn-sm" title="Buka Detail Materi, Video &amp; Catatan">
+                        Detail
+                    </a>
                     <button type="button" class="btn btn-ghost btn-sm" onclick="openLinkMateriModal(<?= $f['id'] ?>, <?= !empty($f['course_task_id']) ? (int)$f['course_task_id'] : 'null' ?>, '<?= htmlspecialchars(addslashes($f['judul']), ENT_QUOTES) ?>')" title="Tautkan berkas materi ke tugas tertentu">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                         <?= $isLinked ? 'Ubah Tautan' : 'Tautkan Tugas' ?>

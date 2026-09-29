@@ -93,8 +93,211 @@
     </div>
 </div>
 
+<!-- Universal Modern Confirmation Modal -->
+<div id="appConfirmModal" class="app-confirm-overlay" role="dialog" aria-modal="true" aria-labelledby="appConfirmTitle">
+    <div class="app-confirm-card">
+        <div class="app-confirm-icon-wrap">
+            <div class="app-confirm-icon type-danger" id="appConfirmIcon">
+                <svg id="appConfirmIconSvg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    <line x1="10" y1="11" x2="10" y2="17"></line>
+                    <line x1="14" y1="11" x2="14" y2="17"></line>
+                </svg>
+            </div>
+        </div>
+        <h3 id="appConfirmTitle" class="app-confirm-title">Konfirmasi Tindakan</h3>
+        <p id="appConfirmDesc" class="app-confirm-desc">Apakah Anda yakin ingin melanjutkan tindakan ini?</p>
+        <div class="app-confirm-actions">
+            <button type="button" class="btn btn-secondary" id="appConfirmBtnCancel" onclick="closeConfirmModal()">Batal</button>
+            <button type="button" class="btn btn-danger" id="appConfirmBtnOk">Ya, Lanjutkan</button>
+        </div>
+    </div>
+</div>
+
+<!-- Floating Toast Container -->
+<div id="appToastContainer" class="app-toast-container"></div>
+
 <script>
     window.BASE_URL = '<?= BASE_URL ?>';
+
+    // ==========================================
+    // Universal App Confirmation Modal
+    // ==========================================
+    let currentConfirmCallback = null;
+
+    window.showConfirmModal = function(options) {
+        options = options || {};
+        const modal = document.getElementById('appConfirmModal');
+        if (!modal) return;
+
+        const titleEl = document.getElementById('appConfirmTitle');
+        const descEl = document.getElementById('appConfirmDesc');
+        const btnOk = document.getElementById('appConfirmBtnOk');
+        const btnCancel = document.getElementById('appConfirmBtnCancel');
+        const iconContainer = document.getElementById('appConfirmIcon');
+        const iconSvg = document.getElementById('appConfirmIconSvg');
+
+        const title = options.title || 'Konfirmasi Tindakan';
+        const message = options.message || 'Apakah Anda yakin ingin melanjutkan?';
+        const type = options.type || 'danger'; // 'danger' | 'warning' | 'primary'
+        const confirmText = options.confirmText || (type === 'danger' ? 'Ya, Hapus' : 'Konfirmasi');
+        const cancelText = options.cancelText || 'Batal';
+
+        titleEl.textContent = title;
+        descEl.textContent = message;
+        btnOk.textContent = confirmText;
+        btnCancel.textContent = cancelText;
+
+        // Reset class icon & button
+        iconContainer.className = 'app-confirm-icon type-' + type;
+        btnOk.className = 'btn ' + (type === 'danger' ? 'btn-danger' : (type === 'warning' ? 'btn-primary' : 'btn-primary'));
+
+        if (type === 'danger') {
+            iconSvg.innerHTML = '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line>';
+        } else if (type === 'warning') {
+            iconSvg.innerHTML = '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line>';
+        } else {
+            iconSvg.innerHTML = '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line>';
+        }
+
+        currentConfirmCallback = options.onConfirm || null;
+
+        modal.classList.add('active');
+        document.body.style.overflow = 'hidden';
+    };
+
+    window.closeConfirmModal = function() {
+        const modal = document.getElementById('appConfirmModal');
+        if (modal) {
+            modal.classList.remove('active');
+            document.body.style.overflow = '';
+        }
+        currentConfirmCallback = null;
+    };
+
+    document.getElementById('appConfirmBtnOk').addEventListener('click', function() {
+        if (typeof currentConfirmCallback === 'function') {
+            currentConfirmCallback();
+        }
+        closeConfirmModal();
+    });
+
+    // ==========================================
+    // Universal Toast Notification
+    // ==========================================
+    window.showToast = function(message, type, duration) {
+        type = type || 'success';
+        duration = duration || 3500;
+        const container = document.getElementById('appToastContainer');
+        if (!container) return;
+
+        const toast = document.createElement('div');
+        toast.className = 'app-toast';
+
+        let iconSvg = '';
+        if (type === 'success') {
+            iconSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>';
+        } else if (type === 'error') {
+            iconSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+        } else if (type === 'warning') {
+            iconSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+        } else {
+            iconSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
+        }
+
+        toast.innerHTML = `
+            <div class="app-toast-icon ${type}">${iconSvg}</div>
+            <div class="app-toast-message">${message}</div>
+            <button type="button" class="app-toast-close" onclick="this.closest('.app-toast').remove()">&times;</button>
+        `;
+
+        container.appendChild(toast);
+
+        setTimeout(function() {
+            toast.classList.add('toast-hiding');
+            setTimeout(function() {
+                if (toast.parentNode) toast.remove();
+            }, 260);
+        }, duration);
+    };
+
+    window.copyToClipboard = function(text, successMsg) {
+        if (!text) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function() {
+                showToast(successMsg || 'Tautan berhasil disalin ke clipboard!', 'success');
+            }).catch(function() {
+                promptFallback(text);
+            });
+        } else {
+            promptFallback(text);
+        }
+        function promptFallback(val) {
+            prompt('Salin tautan berikut:', val);
+        }
+    };
+
+    // ==========================================
+    // Intercept Native confirm(...) Globally
+    // ==========================================
+    document.addEventListener('click', function(e) {
+        const el = e.target.closest('a[onclick*="confirm("], button[onclick*="confirm("]');
+        if (el && !el.dataset.appConfirmed) {
+            const rawOnclick = el.getAttribute('onclick') || '';
+            const match = rawOnclick.match(/confirm\(\s*['"](.*?)['"]\s*\)/);
+            if (match) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                const msg = match[1];
+                const isDanger = msg.toLowerCase().includes('hapus') || msg.toLowerCase().includes('delete') || msg.toLowerCase().includes('keluar');
+                
+                showConfirmModal({
+                    title: isDanger ? 'Konfirmasi Hapus' : 'Konfirmasi Tindakan',
+                    message: msg,
+                    type: isDanger ? 'danger' : 'primary',
+                    confirmText: isDanger ? 'Ya, Hapus' : 'Lanjutkan',
+                    cancelText: 'Batal',
+                    onConfirm: function() {
+                        el.dataset.appConfirmed = 'true';
+                        if (el.tagName === 'A' && el.href) {
+                            window.location.href = el.href;
+                        } else if (el.form) {
+                            el.form.submit();
+                        } else {
+                            el.click();
+                        }
+                    }
+                });
+                return false;
+            }
+        }
+
+        // Intercept Forms with onsubmit*="confirm("
+        const form = e.target.closest('form[onsubmit*="confirm("]');
+        if (form && (e.target.type === 'submit' || e.target.tagName === 'BUTTON') && !form.dataset.appConfirmed) {
+            const rawOnsubmit = form.getAttribute('onsubmit') || '';
+            const match = rawOnsubmit.match(/confirm\(\s*['"](.*?)['"]\s*\)/);
+            if (match) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                const msg = match[1];
+                const isDanger = msg.toLowerCase().includes('hapus') || msg.toLowerCase().includes('lepas');
+                showConfirmModal({
+                    title: isDanger ? 'Konfirmasi Tindakan' : 'Konfirmasi',
+                    message: msg,
+                    type: isDanger ? 'danger' : 'primary',
+                    confirmText: 'Ya, Lanjutkan',
+                    cancelText: 'Batal',
+                    onConfirm: function() {
+                        form.dataset.appConfirmed = 'true';
+                        form.submit();
+                    }
+                });
+                return false;
+            }
+        }
+    }, true);
 
     function openLogoutModal(event) {
         if (event) event.preventDefault();
@@ -116,31 +319,34 @@
     function triggerLogoutAnimation(event, link) {
         if (event) event.preventDefault();
         const targetUrl = link ? link.getAttribute('href') : (window.BASE_URL + '/auth/logout');
-        
-        // 1. Tutup modal konfirmasi
         closeLogoutModal();
 
-        // 2. Munculkan fullscreen overlay transisi
         const overlay = document.getElementById('logoutScreenOverlay');
         if (overlay) {
             overlay.classList.add('active');
             document.body.style.overflow = 'hidden';
         }
 
-        // 3. Redirect mulus setelah animasi bar progress selesai (850ms)
         setTimeout(function() {
             window.location.href = targetUrl;
         }, 850);
     }
 
     document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') closeLogoutModal();
+        if (e.key === 'Escape') {
+            closeLogoutModal();
+            closeConfirmModal();
+        }
     });
 
     document.addEventListener('click', function(e) {
         const modal = document.getElementById('logoutConfirmModal');
         if (modal && modal.classList.contains('active') && e.target === modal) {
             closeLogoutModal();
+        }
+        const confirmModal = document.getElementById('appConfirmModal');
+        if (confirmModal && confirmModal.classList.contains('active') && e.target === confirmModal) {
+            closeConfirmModal();
         }
     });
 </script>

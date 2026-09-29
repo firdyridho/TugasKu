@@ -534,13 +534,17 @@ function formatDetailFileSize($bytes) {
                                 </span>
                             </div>
 
-                            <div style="display: flex; gap: 0.25rem; flex-shrink: 0; align-items: center;">
+                            <div style="display: flex; gap: 0.25rem; flex-shrink: 0; align-items: center; flex-wrap: wrap;">
+                                <a href="<?= BASE_URL ?>/materi/detail?id=<?= $m['id'] ?>" class="btn btn-primary-ghost btn-sm" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" title="Buka Detail Materi, Video &amp; Catatan">
+                                    Detail
+                                </a>
+
                                 <?php if ($isUrl): ?>
-                                    <a href="<?= htmlspecialchars($m['link_url']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" title="Buka Tautan">
+                                    <a href="<?= htmlspecialchars($m['link_url']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" title="Buka Tautan Eksternal">
                                         Buka
                                     </a>
                                 <?php else: ?>
-                                    <a href="<?= BASE_URL ?>/download?id=<?= $m['id'] ?>" class="btn btn-secondary btn-sm" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" title="Unduh Berkas">
+                                    <a href="<?= BASE_URL ?>/download?id=<?= $m['id'] ?>" class="btn btn-secondary btn-sm" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" title="Unduh Berkas Fisik">
                                         Unduh
                                     </a>
                                 <?php endif; ?>
@@ -568,6 +572,11 @@ function formatDetailFileSize($bytes) {
                                         </button>
                                     </form>
                                 <?php endif; ?>
+
+                                <a href="<?= BASE_URL ?>/proses?action=delete_upload&id=<?= $m['id'] ?>&return=<?= urlencode('/tugas/detail?type=' . $type . '&id=' . $taskId) ?>" 
+                                   class="btn btn-danger-ghost btn-sm" style="padding: 0.25rem 0.4rem;" onclick="return confirm('Hapus berkas/materi ini secara permanen?')" title="Hapus Materi">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                </a>
                             </div>
                         </div>
                     <?php endforeach; ?>
@@ -1040,11 +1049,14 @@ function toggleAnswer(id, btn) {
 
 function copyPortalLink(url) {
     if (!url) return;
-    navigator.clipboard.writeText(url).then(function() {
-        alert('Tautan pengumpulan berhasil disalin!');
-    }).catch(function() {
-        prompt('Salin tautan berikut:', url);
-    });
+    if (window.copyToClipboard) {
+        window.copyToClipboard(url, 'Tautan pengumpulan berhasil disalin ke clipboard!');
+    } else {
+        navigator.clipboard.writeText(url).then(function() {
+            if (window.showToast) window.showToast('Tautan pengumpulan berhasil disalin!');
+            else alert('Tautan pengumpulan berhasil disalin!');
+        });
+    }
 }
 </script>
 

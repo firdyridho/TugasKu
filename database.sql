@@ -110,6 +110,7 @@ CREATE TABLE uploads (
     path_file VARCHAR(255) NULL,
     link_url TEXT NULL,
     catatan LONGTEXT NULL,
+    extra_links LONGTEXT NULL,
     ukuran_file INT NULL DEFAULT 0,
     mime_type VARCHAR(100) NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

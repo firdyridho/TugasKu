@@ -117,30 +117,68 @@ switch ($action) {
         break;
 
     case 'delete_upload':
+    case 'delete_materi':
         $uploadId = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
-        $courseId = (int)($_GET['course_id'] ?? ($_POST['course_id'] ?? 0));
-        $orgId = (int)($_GET['org_id'] ?? ($_POST['org_id'] ?? 0));
         $returnUrl = sanitize($_GET['return'] ?? ($_POST['return'] ?? ''));
         $tab = sanitize($_GET['tab'] ?? 'materi');
 
+        if ($uploadId <= 0) {
+            flash('error', 'ID Berkas / Materi tidak valid.');
+            redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
+            break;
+        }
+
         $upload = $conn->query("SELECT * FROM uploads WHERE id = $uploadId AND user_id = $userId")->fetch_assoc();
+        $deleted = false;
+        $courseId = 0;
+        $orgId = 0;
+
         if ($upload) {
+            $courseId = !empty($_GET['course_id']) ? (int)$_GET['course_id'] : (int)($upload['course_id'] ?? 0);
+            $orgId = !empty($_GET['org_id']) ? (int)$_GET['org_id'] : (int)($upload['org_id'] ?? 0);
             $filePath = __DIR__ . '/uploads/' . $upload['path_file'];
             if (!empty($upload['path_file']) && file_exists($filePath)) {
                 @unlink($filePath);
             }
             $conn->query("DELETE FROM uploads WHERE id = $uploadId AND user_id = $userId");
-            flash('success', 'File / tautan berhasil dihapus.');
+            $deleted = true;
         } else {
-            flash('error', 'File tidak ditemukan atau akses ditolak.');
+            // Cek juga di tabel org_materials jika ID berasal dari notulensi organisasi
+            $orgMat = $conn->query("SELECT * FROM org_materials WHERE id = $uploadId AND user_id = $userId")->fetch_assoc();
+            if ($orgMat) {
+                $orgId = (int)$orgMat['org_id'];
+                $conn->query("DELETE FROM org_materials WHERE id = $uploadId AND user_id = $userId");
+                $deleted = true;
+            }
+        }
+
+        if ($deleted) {
+            flash('success', 'Materi / berkas berhasil dihapus.');
+        } else {
+            flash('error', 'Materi / berkas tidak ditemukan atau sudah dihapus.');
+            $courseId = (int)($_GET['course_id'] ?? 0);
+            $orgId = (int)($_GET['org_id'] ?? 0);
         }
 
         if (!empty($returnUrl) && str_starts_with($returnUrl, '/')) {
-            redirect($returnUrl);
-        } elseif ($orgId) {
+            // Hindari redirect ke URL rusak jika ID tugas/materi kosong
+            if (preg_match('/[?&]id=(?:0|&|$)/', $returnUrl)) {
+                if ($courseId > 0) {
+                    redirect('/kuliah/detail?id=' . $courseId . '&tab=' . $tab);
+                } elseif ($orgId > 0) {
+                    redirect('/organisasi/detail?id=' . $orgId . '&tab=materi');
+                } else {
+                    redirect('/dashboard/');
+                }
+            } else {
+                redirect($returnUrl);
+            }
+        } elseif ($orgId > 0) {
             redirect('/organisasi/detail?id=' . $orgId . '&tab=materi');
-        } else {
+        } elseif ($courseId > 0) {
             redirect('/kuliah/detail?id=' . $courseId . '&tab=' . $tab);
+        } else {
+            redirect('/dashboard/');
         }
         break;
 
@@ -753,6 +791,153 @@ switch ($action) {
         redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
         break;
 
+    case 'edit_materi':
+        $id = (int)($_POST['id'] ?? 0);
+        $judul = sanitize($_POST['judul'] ?? '');
+        $catatan = sanitize($_POST['catatan'] ?? '');
+        $linkUrl = trim($_POST['link_url'] ?? '');
+        $courseTaskId = !empty($_POST['course_task_id']) ? (int)$_POST['course_task_id'] : null;
+        $orgTaskId = !empty($_POST['org_task_id']) ? (int)$_POST['org_task_id'] : null;
+        $returnUrl = sanitize($_POST['return'] ?? '');
+
+        if ($id <= 0 || empty($judul)) {
+            flash('error', 'Judul materi wajib diisi.');
+            redirect(!empty($returnUrl) ? $returnUrl : '/dashboard/');
+            break;
+        }
+
+        $existing = $conn->query("SELECT * FROM uploads WHERE id = $id AND user_id = $userId")->fetch_assoc();
+        if (!$existing) {
+            flash('error', 'Materi tidak ditemukan.');
+            redirect(!empty($returnUrl) ? $returnUrl : '/dashboard/');
+            break;
+        }
+
+        if (!empty($linkUrl) && !preg_match('~^(?:f|ht)tps?://~i', $linkUrl)) {
+            $linkUrl = 'https://' . $linkUrl;
+        }
+
+        $filePath = $existing['path_file'];
+        $fileName = $existing['nama_file'];
+        $fileSize = $existing['ukuran_file'];
+        $mimeType = $existing['mime_type'];
+
+        // Cek jika pengguna memilih hapus berkas fisik
+        if (!empty($_POST['hapus_file'])) {
+            if (!empty($filePath) && file_exists(__DIR__ . '/uploads/' . $filePath)) {
+                @unlink(__DIR__ . '/uploads/' . $filePath);
+            }
+            $filePath = null;
+            $fileName = null;
+            $fileSize = 0;
+            $mimeType = !empty($linkUrl) ? 'url' : null;
+        }
+
+        // Cek jika pengguna mengunggah berkas pengganti
+        if (isset($_FILES['file']) && $_FILES['file']['error'] === UPLOAD_ERR_OK) {
+            $uploadDir = __DIR__ . '/uploads/';
+            if (!is_dir($uploadDir)) {
+                @mkdir($uploadDir, 0755, true);
+            }
+            if (!empty($filePath) && file_exists($uploadDir . $filePath)) {
+                @unlink($uploadDir . $filePath);
+            }
+            $origName = sanitize($_FILES['file']['name']);
+            $fileSize = (int)$_FILES['file']['size'];
+            $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+            $safeBase = preg_replace('/[^a-z0-9_\-]/i', '_', pathinfo($origName, PATHINFO_FILENAME));
+            $savedName = 'materi_' . date('Ymd_His') . '_' . $userId . '_' . substr($safeBase, 0, 30) . '.' . $ext;
+            
+            if (@move_uploaded_file($_FILES['file']['tmp_name'], $uploadDir . $savedName)) {
+                $filePath = $savedName;
+                $fileName = $origName;
+                $mimeType = function_exists('mime_content_type') ? @mime_content_type($uploadDir . $savedName) : 'application/octet-stream';
+            }
+        }
+
+        $stmt = $conn->prepare("UPDATE uploads SET judul = ?, catatan = ?, link_url = ?, path_file = ?, nama_file = ?, ukuran_file = ?, mime_type = ?, course_task_id = ?, org_task_id = ? WHERE id = ? AND user_id = ?");
+        $stmt->bind_param('sssssisiiii', $judul, $catatan, $linkUrl, $filePath, $fileName, $fileSize, $mimeType, $courseTaskId, $orgTaskId, $id, $userId);
+        if ($stmt->execute()) {
+            flash('success', 'Materi berhasil diperbarui.');
+        } else {
+            flash('error', 'Gagal memperbarui materi: ' . $conn->error);
+        }
+
+        redirect(!empty($returnUrl) ? $returnUrl : '/materi/detail?id=' . $id);
+        break;
+
+    case 'save_materi_note':
+        $id = (int)($_POST['id'] ?? 0);
+        $catatan = sanitize($_POST['catatan'] ?? '');
+        $returnUrl = sanitize($_POST['return'] ?? '');
+
+        if ($id > 0) {
+            $stmt = $conn->prepare("UPDATE uploads SET catatan = ? WHERE id = ? AND user_id = ?");
+            $stmt->bind_param('sii', $catatan, $id, $userId);
+            if ($stmt->execute()) {
+                flash('success', 'Catatan materi berhasil disimpan.');
+            } else {
+                flash('error', 'Gagal menyimpan catatan.');
+            }
+        }
+        redirect(!empty($returnUrl) ? $returnUrl : '/materi/detail?id=' . $id);
+        break;
+
+    case 'add_materi_extra_link':
+        $id = (int)($_POST['id'] ?? 0);
+        $linkTitle = sanitize($_POST['link_title'] ?? '');
+        $linkUrl = trim($_POST['link_url'] ?? '');
+        $returnUrl = sanitize($_POST['return'] ?? '');
+
+        if ($id > 0 && !empty($linkUrl)) {
+            if (!preg_match('~^(?:f|ht)tps?://~i', $linkUrl)) {
+                $linkUrl = 'https://' . $linkUrl;
+            }
+            if (empty($linkTitle)) {
+                $linkTitle = parse_url($linkUrl, PHP_URL_HOST) ?: 'Tautan Eksternal';
+            }
+            $existing = $conn->query("SELECT extra_links FROM uploads WHERE id = $id AND user_id = $userId")->fetch_assoc();
+            if ($existing) {
+                $extraLinks = !empty($existing['extra_links']) ? json_decode($existing['extra_links'], true) : [];
+                if (!is_array($extraLinks)) $extraLinks = [];
+                $extraLinks[] = [
+                    'id' => uniqid('lnk_'),
+                    'title' => $linkTitle,
+                    'url' => $linkUrl,
+                    'created_at' => date('Y-m-d H:i:s')
+                ];
+                $jsonLinks = json_encode($extraLinks);
+                $stmt = $conn->prepare("UPDATE uploads SET extra_links = ? WHERE id = ? AND user_id = ?");
+                $stmt->bind_param('sii', $jsonLinks, $id, $userId);
+                $stmt->execute();
+                flash('success', 'Tautan referensi berhasil ditambahkan.');
+            }
+        }
+        redirect(!empty($returnUrl) ? $returnUrl : '/materi/detail?id=' . $id);
+        break;
+
+    case 'delete_materi_extra_link':
+        $id = (int)($_POST['id'] ?? ($_GET['id'] ?? 0));
+        $linkId = sanitize($_POST['link_id'] ?? ($_GET['link_id'] ?? ''));
+        $returnUrl = sanitize($_POST['return'] ?? ($_GET['return'] ?? ''));
+
+        if ($id > 0 && !empty($linkId)) {
+            $existing = $conn->query("SELECT extra_links FROM uploads WHERE id = $id AND user_id = $userId")->fetch_assoc();
+            if ($existing && !empty($existing['extra_links'])) {
+                $extraLinks = json_decode($existing['extra_links'], true);
+                if (is_array($extraLinks)) {
+                    $filtered = array_filter($extraLinks, fn($item) => ($item['id'] ?? '') !== $linkId);
+                    $jsonLinks = json_encode(array_values($filtered));
+                    $stmt = $conn->prepare("UPDATE uploads SET extra_links = ? WHERE id = ? AND user_id = ?");
+                    $stmt->bind_param('sii', $jsonLinks, $id, $userId);
+                    $stmt->execute();
+                    flash('success', 'Tautan referensi berhasil dihapus.');
+                }
+            }
+        }
+        redirect(!empty($returnUrl) ? $returnUrl : '/materi/detail?id=' . $id);
+        break;
+
     case 'delete_question':
         $id = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
         $returnUrl = sanitize($_GET['return'] ?? ($_POST['return'] ?? ''));
@@ -844,19 +1029,40 @@ switch ($action) {
         $returnUrl = sanitize($_GET['return'] ?? ($_POST['return'] ?? ''));
 
         if ($id > 0) {
-            $stmt = $conn->prepare("DELETE FROM org_materials WHERE id = ? AND user_id = ?");
-            $stmt->bind_param('ii', $id, $userId);
-            if ($stmt->execute()) {
+            $deleted = false;
+            $checkOm = $conn->query("SELECT id, org_id FROM org_materials WHERE id = $id AND user_id = $userId")->fetch_assoc();
+            if ($checkOm) {
+                if (!$orgId) $orgId = (int)$checkOm['org_id'];
+                $conn->query("DELETE FROM org_materials WHERE id = $id AND user_id = $userId");
+                $deleted = true;
+            }
+            if (!$deleted) {
+                $checkUp = $conn->query("SELECT id, org_id, path_file FROM uploads WHERE id = $id AND user_id = $userId")->fetch_assoc();
+                if ($checkUp) {
+                    if (!$orgId) $orgId = (int)$checkUp['org_id'];
+                    $filePath = __DIR__ . '/uploads/' . $checkUp['path_file'];
+                    if (!empty($checkUp['path_file']) && file_exists($filePath)) {
+                        @unlink($filePath);
+                    }
+                    $conn->query("DELETE FROM uploads WHERE id = $id AND user_id = $userId");
+                    $deleted = true;
+                }
+            }
+
+            if ($deleted) {
                 flash('success', 'Materi / notulensi berhasil dihapus.');
             } else {
-                flash('error', 'Gagal menghapus data.');
+                flash('error', 'Data tidak ditemukan atau sudah dihapus.');
             }
+        } else {
+            flash('error', 'ID materi tidak valid.');
         }
 
-        if (empty($returnUrl) || !str_starts_with($returnUrl, '/')) {
-            $returnUrl = '/organisasi/detail?id=' . $orgId . '&tab=materi';
+        if (!empty($returnUrl) && str_starts_with($returnUrl, '/')) {
+            redirect($returnUrl);
+        } else {
+            redirect('/organisasi/detail?id=' . $orgId . '&tab=materi');
         }
-        redirect($returnUrl);
         break;
 
     default:

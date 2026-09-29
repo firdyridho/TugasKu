@@ -114,6 +114,10 @@ try {
     if ($checkUpOrgTaskId && $checkUpOrgTaskId->num_rows === 0) {
         @$conn->query("ALTER TABLE uploads ADD COLUMN org_task_id INT NULL AFTER org_id");
     }
+    $checkUpExtraLinks = @$conn->query("SHOW COLUMNS FROM uploads LIKE 'extra_links'");
+    if ($checkUpExtraLinks && $checkUpExtraLinks->num_rows === 0) {
+        @$conn->query("ALTER TABLE uploads ADD COLUMN extra_links LONGTEXT NULL AFTER catatan");
+    }
 
     // Tabel Bank Soal & Jawaban (Q&A / Latihan Soal Terkait Tugas maupun Mandiri di Kelas)
     @$conn->query("CREATE TABLE IF NOT EXISTS study_questions (

@@ -25,6 +25,7 @@ RewriteRule ^auth/register/?$ auth/register.php [L,QSA]
 RewriteRule ^kuliah/detail/?$ kuliah/detail.php [L,QSA]
 RewriteRule ^organisasi/detail/?$ organisasi/detail.php [L,QSA]
 RewriteRule ^tugas/detail/?$ tugas/detail.php [L,QSA]
+RewriteRule ^materi/detail/?$ materi/detail.php [L,QSA]
 
 # 3. Generic clean URL: rewrite extensionless request to .php if it exists
 RewriteCond %{REQUEST_FILENAME}.php -f
