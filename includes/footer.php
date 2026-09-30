@@ -616,27 +616,42 @@
             if (btn) btn.dataset.appConfirmed = 'true';
             if (form) form.dataset.appConfirmed = 'true';
 
-            // If it's a link (<a>), navigate directly
+            // If it's a link (<a>), check if it's an action link targeting /proses
             if (btn && btn.tagName === 'A') {
                 const targetUrl = btn.href || btn.getAttribute('href');
                 if (targetUrl && !targetUrl.startsWith('javascript:')) {
+                    if (targetUrl.includes('/proses?action=') || targetUrl.includes('/proses.php?action=')) {
+                        const topLine = document.getElementById('appTopProgressLine');
+                        if (topLine) { topLine.style.width = '70%'; topLine.style.opacity = '1'; }
+
+                        fetch(targetUrl + (targetUrl.includes('?') ? '&' : '?') + 'ajax=1', {
+                            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                        }).then(r => r.json()).then(res => {
+                            if (topLine) { topLine.style.width = '100%'; setTimeout(() => { topLine.style.opacity = '0'; topLine.style.width = '0'; }, 300); }
+                            if (res.success) {
+                                showToast(res.message || 'Tindakan berhasil dilakukan.', 'success');
+                                setTimeout(() => {
+                                    if (res.redirect) window.location.href = res.redirect;
+                                    else window.location.reload();
+                                }, 350);
+                            } else {
+                                showToast(res.message || 'Gagal memproses tindakan.', 'error');
+                            }
+                        }).catch(() => {
+                            window.location.href = targetUrl;
+                        });
+                        return;
+                    }
                     window.location.href = targetUrl;
                     return;
                 }
             }
 
-            // If it's part of a form, submit cleanly
+            // If it's part of a form, submit cleanly via AJAX
             if (form) {
-                if (btn && btn.name && btn.value) {
-                    let hidden = form.querySelector('input[data-sub-btn="' + btn.name + '"]');
-                    if (!hidden) {
-                        hidden = document.createElement('input');
-                        hidden.type = 'hidden';
-                        hidden.name = btn.name;
-                        hidden.setAttribute('data-sub-btn', btn.name);
-                        form.appendChild(hidden);
-                    }
-                    hidden.value = btn.value;
+                if (typeof window.submitFormWithAjaxAndProgress === 'function') {
+                    window.submitFormWithAjaxAndProgress(form);
+                    return;
                 }
                 form.onsubmit = null;
                 HTMLFormElement.prototype.submit.call(form);
@@ -910,6 +925,21 @@
         }
     }
 
+    // Top Progress Line for non-upload AJAX actions
+    let topLine = document.getElementById('appTopProgressLine');
+    if (!topLine) {
+        topLine = document.createElement('div');
+        topLine.id = 'appTopProgressLine';
+        topLine.style.cssText = 'position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,#4f46e5,#06b6d4);z-index:100000000;transition:width 0.3s ease,opacity 0.3s ease;pointer-events:none;opacity:0;';
+        document.body.appendChild(topLine);
+    }
+
+    window.alert = function(msg) {
+        if (typeof window.showToast === 'function') {
+            window.showToast(msg, 'warning');
+        }
+    };
+
     window.submitFormWithAjaxAndProgress = function(form) {
         const actionUrl = form.getAttribute('action') || window.location.href;
         const method = (form.getAttribute('method') || 'POST').toUpperCase();
@@ -935,15 +965,28 @@
         });
 
         const hasUpload = fileCount > 0 && totalBytes > 0;
-        openUploadProgressModal({
-            title: hasUpload ? 'Mengunggah Berkas...' : 'Memproses Data...',
-            desc: hasUpload ? (fileCount === 1 ? sampleFileName : (fileCount + ' berkas dipilih')) : 'Mengirim data ke sistem TugasKu',
-            hasFiles: hasUpload,
-            totalBytes: totalBytes
-        });
+        if (hasUpload) {
+            openUploadProgressModal({
+                title: 'Mengunggah Berkas...',
+                desc: fileCount === 1 ? sampleFileName : (fileCount + ' berkas dipilih'),
+                hasFiles: true,
+                totalBytes: totalBytes
+            });
+        } else {
+            if (topLine) {
+                topLine.style.width = '70%';
+                topLine.style.opacity = '1';
+            }
+        }
 
         const submitBtns = form.querySelectorAll('button[type="submit"], input[type="submit"]');
-        submitBtns.forEach(btn => { btn.disabled = true; });
+        submitBtns.forEach(btn => {
+            btn.disabled = true;
+            if (!hasUpload && !btn.dataset.origHtml) {
+                btn.dataset.origHtml = btn.innerHTML;
+                btn.innerHTML = '<span style="display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:appUploadSpin 0.8s linear infinite;margin-right:6px;vertical-align:middle;"></span> Menyimpan...';
+            }
+        });
 
         const xhr = new XMLHttpRequest();
         xhr.open(method, actionUrl, true);
@@ -951,7 +994,7 @@
         xhr.setRequestHeader('Accept', 'application/json, text/javascript, */*; q=0.01');
 
         xhr.upload.onprogress = function(evt) {
-            if (evt.lengthComputable) {
+            if (hasUpload && evt.lengthComputable) {
                 const percent = Math.min(99, Math.round((evt.loaded / evt.total) * 100));
                 updateUploadProgress(percent, evt.loaded, evt.total);
                 if (percent >= 99) {
@@ -961,24 +1004,39 @@
         };
 
         xhr.onload = function() {
-            submitBtns.forEach(btn => { btn.disabled = false; });
+            submitBtns.forEach(btn => {
+                btn.disabled = false;
+                if (btn.dataset.origHtml) {
+                    btn.innerHTML = btn.dataset.origHtml;
+                    delete btn.dataset.origHtml;
+                }
+            });
+
+            if (topLine) {
+                topLine.style.width = '100%';
+                setTimeout(() => { topLine.style.opacity = '0'; topLine.style.width = '0'; }, 300);
+            }
 
             let res = null;
             try {
                 res = JSON.parse(xhr.responseText);
-            } catch (err) {
-                // If not JSON, check if redirect URL is indicated or response exists
-            }
+            } catch (err) {}
 
             if (xhr.status >= 200 && xhr.status < 400) {
                 if (res && res.success === false) {
-                    showUploadError(res.message || 'Gagal memproses data.');
+                    if (hasUpload) showUploadError(res.message || 'Gagal memproses data.');
                     showToast(res.message || 'Gagal memproses data.', 'error');
                     return;
                 }
 
-                const successMsg = (res && res.message) ? res.message : 'Berhasil diproses!';
-                showUploadSuccess(successMsg);
+                // Tutup modal aktif jika ada
+                document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'));
+                document.body.style.overflow = '';
+
+                const successMsg = (res && res.message) ? res.message : 'Berhasil disimpan!';
+                if (hasUpload) {
+                    showUploadSuccess(successMsg);
+                }
                 showToast(successMsg, 'success');
 
                 const targetRedirect = (res && res.redirect) ? res.redirect : null;
@@ -988,17 +1046,27 @@
                     } else {
                         window.location.reload();
                     }
-                }, 500);
+                }, hasUpload ? 500 : 350);
             } else {
                 const errMsg = (res && res.message) ? res.message : ('Terjadi kesalahan server (' + xhr.status + ')');
-                showUploadError(errMsg);
+                if (hasUpload) showUploadError(errMsg);
                 showToast(errMsg, 'error');
             }
         };
 
         xhr.onerror = function() {
-            submitBtns.forEach(btn => { btn.disabled = false; });
-            showUploadError('Gagal menghubungi server. Periksa koneksi internet Anda.');
+            submitBtns.forEach(btn => {
+                btn.disabled = false;
+                if (btn.dataset.origHtml) {
+                    btn.innerHTML = btn.dataset.origHtml;
+                    delete btn.dataset.origHtml;
+                }
+            });
+            if (topLine) {
+                topLine.style.opacity = '0';
+                topLine.style.width = '0';
+            }
+            if (hasUpload) showUploadError('Gagal menghubungi server. Periksa koneksi internet Anda.');
             showToast('Koneksi terputus atau gagal terhubung ke server.', 'error');
         };
 

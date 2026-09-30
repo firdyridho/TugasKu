@@ -39,39 +39,78 @@ switch ($action) {
         $orgId = (int)($_POST['org_id'] ?? 0);
         $judul = sanitize($_POST['judul'] ?? '');
         $deskripsi = sanitize($_POST['deskripsi'] ?? '');
-        $deadline = !empty($_POST['deadline']) ? $_POST['deadline'] : null;
         $tempat = sanitize($_POST['tempat'] ?? '');
         $status = in_array($_POST['status'] ?? '', ['belum', 'progres', 'selesai']) ? $_POST['status'] : 'belum';
-        
-        $stmt = $conn->prepare('INSERT INTO org_tasks (org_id, judul, deskripsi, deadline, tempat_pengumpulan, status, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)');
-        $stmt->bind_param('isssssi', $orgId, $judul, $deskripsi, $deadline, $tempat, $status, $userId);
-        if ($stmt->execute()) {
+
+        $deadline = null;
+        if (!empty($_POST['deadline'])) {
+            $dlRaw = trim(str_replace('T', ' ', $_POST['deadline']));
+            if (strlen($dlRaw) === 16) {
+                $dlRaw .= ':00';
+            }
+            if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2})?$/', $dlRaw)) {
+                $deadline = $dlRaw;
+            }
+        }
+
+        if ($deadline === null) {
+            $stmt = $conn->prepare('INSERT INTO org_tasks (org_id, judul, deskripsi, deadline, tempat_pengumpulan, status, user_id) VALUES (?, ?, ?, NULL, ?, ?, ?)');
+            $stmt->bind_param('issssi', $orgId, $judul, $deskripsi, $tempat, $status, $userId);
+        } else {
+            $stmt = $conn->prepare('INSERT INTO org_tasks (org_id, judul, deskripsi, deadline, tempat_pengumpulan, status, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)');
+            $stmt->bind_param('isssssi', $orgId, $judul, $deskripsi, $deadline, $tempat, $status, $userId);
+        }
+
+        if ($stmt && $stmt->execute()) {
             flash('success', 'Tugas organisasi berhasil ditambahkan.');
         } else {
-            flash('error', 'Gagal menambahkan tugas.');
-        }
-        redirect('/organisasi/detail?id=' . $orgId);
-        break;
-
-    case 'edit_org_task':
-        $taskId = (int)($_POST['id'] ?? 0);
-        $orgId = (int)($_POST['org_id'] ?? 0);
-        $judul = sanitize($_POST['judul'] ?? '');
-        $deskripsi = sanitize($_POST['deskripsi'] ?? '');
-        $deadline = !empty($_POST['deadline']) ? $_POST['deadline'] : null;
-        $tempat = sanitize($_POST['tempat'] ?? '');
-        $status = in_array($_POST['status'] ?? '', ['belum', 'progres', 'selesai']) ? $_POST['status'] : 'belum';
-
-        $stmt = $conn->prepare('UPDATE org_tasks SET judul = ?, deskripsi = ?, deadline = ?, tempat_pengumpulan = ?, status = ? WHERE id = ? AND user_id = ?');
-        $stmt->bind_param('sssssii', $judul, $deskripsi, $deadline, $tempat, $status, $taskId, $userId);
-        if ($stmt->execute()) {
-            flash('success', 'Tugas organisasi berhasil diperbarui.');
-        } else {
-            flash('error', 'Gagal memperbarui tugas.');
+            flash('error', 'Gagal menambahkan tugas: ' . ($conn->error ?: 'Database error'));
         }
         $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
         if (!empty($returnUrl) && str_starts_with($returnUrl, '/')) {
             redirect($returnUrl);
+        } else {
+            redirect('/organisasi/detail?id=' . $orgId);
+        }
+        break;
+
+    case 'edit_org_task':
+        $taskId = (int)($_POST['id'] ?? ($_POST['task_id'] ?? 0));
+        $orgId = (int)($_POST['org_id'] ?? 0);
+        $judul = sanitize($_POST['judul'] ?? '');
+        $deskripsi = sanitize($_POST['deskripsi'] ?? '');
+        $tempat = sanitize($_POST['tempat'] ?? '');
+        $status = in_array($_POST['status'] ?? '', ['belum', 'progres', 'selesai']) ? $_POST['status'] : 'belum';
+
+        $deadline = null;
+        if (!empty($_POST['deadline'])) {
+            $dlRaw = trim(str_replace('T', ' ', $_POST['deadline']));
+            if (strlen($dlRaw) === 16) {
+                $dlRaw .= ':00';
+            }
+            if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2})?$/', $dlRaw)) {
+                $deadline = $dlRaw;
+            }
+        }
+
+        if ($deadline === null) {
+            $stmt = $conn->prepare('UPDATE org_tasks SET judul = ?, deskripsi = ?, deadline = NULL, tempat_pengumpulan = ?, status = ? WHERE id = ? AND user_id = ?');
+            $stmt->bind_param('ssssii', $judul, $deskripsi, $tempat, $status, $taskId, $userId);
+        } else {
+            $stmt = $conn->prepare('UPDATE org_tasks SET judul = ?, deskripsi = ?, deadline = ?, tempat_pengumpulan = ?, status = ? WHERE id = ? AND user_id = ?');
+            $stmt->bind_param('sssssii', $judul, $deskripsi, $deadline, $tempat, $status, $taskId, $userId);
+        }
+
+        if ($stmt && $stmt->execute()) {
+            flash('success', 'Tugas organisasi berhasil diperbarui.');
+        } else {
+            flash('error', 'Gagal memperbarui tugas: ' . ($conn->error ?: 'Database error'));
+        }
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
+        if (!empty($returnUrl) && str_starts_with($returnUrl, '/')) {
+            redirect($returnUrl);
+        } elseif ($taskId > 0) {
+            redirect('/tugas/detail?type=org&id=' . $taskId);
         } else {
             redirect('/organisasi/detail?id=' . $orgId);
         }
@@ -186,39 +225,78 @@ switch ($action) {
         $courseId = (int)($_POST['course_id'] ?? 0);
         $judul = sanitize($_POST['judul'] ?? '');
         $deskripsi = sanitize($_POST['deskripsi'] ?? '');
-        $deadline = !empty($_POST['deadline']) ? $_POST['deadline'] : null;
         $tempat = sanitize($_POST['tempat'] ?? '');
         $status = in_array($_POST['status'] ?? '', ['belum', 'progres', 'selesai']) ? $_POST['status'] : 'belum';
 
-        $stmt = $conn->prepare('INSERT INTO course_tasks (course_id, judul, deskripsi, deadline, tempat_pengumpulan, status, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)');
-        $stmt->bind_param('isssssi', $courseId, $judul, $deskripsi, $deadline, $tempat, $status, $userId);
-        if ($stmt->execute()) {
+        $deadline = null;
+        if (!empty($_POST['deadline'])) {
+            $dlRaw = trim(str_replace('T', ' ', $_POST['deadline']));
+            if (strlen($dlRaw) === 16) {
+                $dlRaw .= ':00';
+            }
+            if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2})?$/', $dlRaw)) {
+                $deadline = $dlRaw;
+            }
+        }
+
+        if ($deadline === null) {
+            $stmt = $conn->prepare('INSERT INTO course_tasks (course_id, judul, deskripsi, deadline, tempat_pengumpulan, status, user_id) VALUES (?, ?, ?, NULL, ?, ?, ?)');
+            $stmt->bind_param('issssi', $courseId, $judul, $deskripsi, $tempat, $status, $userId);
+        } else {
+            $stmt = $conn->prepare('INSERT INTO course_tasks (course_id, judul, deskripsi, deadline, tempat_pengumpulan, status, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)');
+            $stmt->bind_param('isssssi', $courseId, $judul, $deskripsi, $deadline, $tempat, $status, $userId);
+        }
+
+        if ($stmt && $stmt->execute()) {
             flash('success', 'Tugas kuliah berhasil ditambahkan.');
         } else {
-            flash('error', 'Gagal menambahkan tugas kuliah.');
-        }
-        redirect('/kuliah/detail?id=' . $courseId);
-        break;
-
-    case 'edit_course_task':
-        $taskId = (int)($_POST['id'] ?? 0);
-        $courseId = (int)($_POST['course_id'] ?? 0);
-        $judul = sanitize($_POST['judul'] ?? '');
-        $deskripsi = sanitize($_POST['deskripsi'] ?? '');
-        $deadline = !empty($_POST['deadline']) ? $_POST['deadline'] : null;
-        $tempat = sanitize($_POST['tempat'] ?? '');
-        $status = in_array($_POST['status'] ?? '', ['belum', 'progres', 'selesai']) ? $_POST['status'] : 'belum';
-
-        $stmt = $conn->prepare('UPDATE course_tasks SET judul = ?, deskripsi = ?, deadline = ?, tempat_pengumpulan = ?, status = ? WHERE id = ? AND user_id = ?');
-        $stmt->bind_param('sssssii', $judul, $deskripsi, $deadline, $tempat, $status, $taskId, $userId);
-        if ($stmt->execute()) {
-            flash('success', 'Tugas kuliah berhasil diperbarui.');
-        } else {
-            flash('error', 'Gagal memperbarui tugas kuliah.');
+            flash('error', 'Gagal menambahkan tugas kuliah: ' . ($conn->error ?: 'Database error'));
         }
         $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
         if (!empty($returnUrl) && str_starts_with($returnUrl, '/')) {
             redirect($returnUrl);
+        } else {
+            redirect('/kuliah/detail?id=' . $courseId . '&tab=tugas');
+        }
+        break;
+
+    case 'edit_course_task':
+        $taskId = (int)($_POST['id'] ?? ($_POST['task_id'] ?? 0));
+        $courseId = (int)($_POST['course_id'] ?? 0);
+        $judul = sanitize($_POST['judul'] ?? '');
+        $deskripsi = sanitize($_POST['deskripsi'] ?? '');
+        $tempat = sanitize($_POST['tempat'] ?? '');
+        $status = in_array($_POST['status'] ?? '', ['belum', 'progres', 'selesai']) ? $_POST['status'] : 'belum';
+
+        $deadline = null;
+        if (!empty($_POST['deadline'])) {
+            $dlRaw = trim(str_replace('T', ' ', $_POST['deadline']));
+            if (strlen($dlRaw) === 16) {
+                $dlRaw .= ':00';
+            }
+            if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2})?$/', $dlRaw)) {
+                $deadline = $dlRaw;
+            }
+        }
+
+        if ($deadline === null) {
+            $stmt = $conn->prepare('UPDATE course_tasks SET judul = ?, deskripsi = ?, deadline = NULL, tempat_pengumpulan = ?, status = ? WHERE id = ? AND user_id = ?');
+            $stmt->bind_param('ssssii', $judul, $deskripsi, $tempat, $status, $taskId, $userId);
+        } else {
+            $stmt = $conn->prepare('UPDATE course_tasks SET judul = ?, deskripsi = ?, deadline = ?, tempat_pengumpulan = ?, status = ? WHERE id = ? AND user_id = ?');
+            $stmt->bind_param('sssssii', $judul, $deskripsi, $deadline, $tempat, $status, $taskId, $userId);
+        }
+
+        if ($stmt && $stmt->execute()) {
+            flash('success', 'Tugas kuliah berhasil diperbarui.');
+        } else {
+            flash('error', 'Gagal memperbarui tugas kuliah: ' . ($conn->error ?: 'Database error'));
+        }
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
+        if (!empty($returnUrl) && str_starts_with($returnUrl, '/')) {
+            redirect($returnUrl);
+        } elseif ($taskId > 0) {
+            redirect('/tugas/detail?type=course&id=' . $taskId);
         } else {
             redirect('/kuliah/detail?id=' . $courseId . '&tab=tugas');
         }

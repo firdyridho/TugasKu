@@ -584,10 +584,12 @@ function formatDetailFileSize($bytes) {
             <h2>Edit Tugas</h2>
             <button class="modal-close" onclick="closeModal('editTaskModal')">&times;</button>
         </div>
-        <form method="POST" action="<?= BASE_URL ?>/proses">
+        <form method="POST" action="<?= BASE_URL ?>/proses" id="formEditTask">
             <div class="modal-body">
                 <input type="hidden" name="action" value="<?= $type === 'course' ? 'edit_course_task' : 'edit_org_task' ?>">
                 <input type="hidden" name="id" value="<?= $taskId ?>">
+                <input type="hidden" name="task_id" value="<?= $taskId ?>">
+                <input type="hidden" name="type" value="<?= $type ?>">
                 <?php if ($type === 'course'): ?>
                     <input type="hidden" name="course_id" value="<?= $task['course_id'] ?>">
                 <?php else: ?>

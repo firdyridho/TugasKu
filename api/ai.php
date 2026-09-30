@@ -566,12 +566,35 @@ if (!$isBlockedOrOffline && $apiResult['code'] !== 200) {
 
 // Evaluate response
 if ($apiResult['code'] !== 200) {
-    $fallbackReply = generateAcademicFallbackWithDb($userMessage, $userName, $userJurusan, $courses, $courseTasks, $orgTasks, $orgs, $schedules, $todosList, $todayDay, $todayDate, $tomorrowDay, $tomorrowDate);
+    $lower = strtolower($userMessage);
+    $isDbQuery = str_contains($lower, 'hari ini') || str_contains($lower, 'sekarang') || str_contains($lower, 'besok')
+        || str_contains($lower, 'jadwal') || str_contains($lower, 'kuliah') || str_contains($lower, 'tugas')
+        || str_contains($lower, 'deadline') || str_contains($lower, 'prioritas') || str_contains($lower, 'organisasi')
+        || str_contains($lower, 'proker') || str_contains($lower, 'senin') || str_contains($lower, 'selasa')
+        || str_contains($lower, 'rabu') || str_contains($lower, 'kamis') || str_contains($lower, 'jumat')
+        || str_contains($lower, 'sabtu') || str_contains($lower, 'minggu') || str_contains($lower, 'todo')
+        || str_contains($lower, 'to-do') || str_contains($lower, 'matkul');
+
+    if ($isDbQuery) {
+        $fallbackReply = generateAcademicFallbackWithDb($userMessage, $userName, $userJurusan, $courses, $courseTasks, $orgTasks, $orgs, $schedules, $todosList, $todayDay, $todayDate, $tomorrowDay, $tomorrowDate);
+        echo json_encode([
+            'success' => true,
+            'reply' => $fallbackReply,
+            'model' => 'tugasku-db-assistant',
+            'is_db_connected' => true
+        ]);
+        exit;
+    }
+
+    // Untuk pertanyaan umum (coding, materi, esai, pertanyaan umum, obrolan bebas),
+    // aktifkan direct client AI yang bisa diakses langsung dari browser pengguna tanpa terhalang firewall hosting.
     echo json_encode([
         'success' => true,
-        'reply' => $fallbackReply,
-        'model' => 'tugasku-db-assistant',
-        'is_db_connected' => true
+        'need_client_ai' => true,
+        'user_message' => $userMessage,
+        'system_prompt' => $systemPrompt,
+        'user_name' => $userName,
+        'model' => 'pollinations-client-ai'
     ]);
     exit;
 }
@@ -584,7 +607,15 @@ $replyText = preg_replace('/<think>[\s\S]*?<\/think>/i', '', $replyText);
 $replyText = trim($replyText);
 
 if (empty($replyText)) {
-    $replyText = generateAcademicFallbackWithDb($userMessage, $userName, $userJurusan, $courses, $courseTasks, $orgTasks, $orgs, $schedules, $todosList, $todayDay, $todayDate, $tomorrowDay, $tomorrowDate);
+    echo json_encode([
+        'success' => true,
+        'need_client_ai' => true,
+        'user_message' => $userMessage,
+        'system_prompt' => $systemPrompt,
+        'user_name' => $userName,
+        'model' => 'pollinations-client-ai'
+    ]);
+    exit;
 }
 
 echo json_encode([

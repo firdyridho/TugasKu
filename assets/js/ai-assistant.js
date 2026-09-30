@@ -565,9 +565,43 @@
                 })
             });
 
-            removeTypingIndicator();
-
             const data = await response.json();
+
+            if (data.need_client_ai) {
+                try {
+                    const clientAiRes = await fetch('https://text.pollinations.ai/', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            messages: [
+                                { role: 'system', content: data.system_prompt || 'Kamu adalah TugasKu AI, asisten pintar serba bisa untuk mahasiswa. Jawablah setiap pertanyaan atau tugas (termasuk coding, konsep, draf, dan pertanyaan bebas) dengan ramah, rapi, dan cerdas.' },
+                                ...aiChatHistory.slice(-4),
+                                { role: 'user', content: messageText }
+                            ],
+                            model: 'openai'
+                        })
+                    });
+
+                    if (clientAiRes.ok) {
+                        let clientReply = await clientAiRes.text();
+                        clientReply = clientReply.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+                        if (clientReply) {
+                            appendMessage('ai', clientReply);
+                            aiChatHistory.push({ role: 'user', content: messageText });
+                            aiChatHistory.push({ role: 'assistant', content: clientReply });
+                            return;
+                        }
+                    }
+                } catch (clientErr) {
+                    console.warn('Pollinations client fetch error:', clientErr);
+                }
+
+                // Friendly fallback jika jaringan memblokir fetch
+                appendMessage('ai', 'Halo! Permintaan Anda telah diterima. Sebagai asisten serba bisa, saya siap membantu coding, pembahasan materi, penyusunan esai, hingga konsultasi apa pun. Mohon periksa koneksi internet Anda untuk memuat respon lengkap.');
+                return;
+            }
 
             if (data.success && data.reply) {
                 appendMessage('ai', data.reply);
