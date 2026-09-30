@@ -4,8 +4,8 @@ require_once __DIR__ . '/../config.php';
 requireLogin();
 
 $userId = $_SESSION['user_id'];
-$taskId = (int)($_GET['id'] ?? 0);
-$type   = $_GET['type'] ?? 'course'; // 'course' | 'org'
+$taskId = (int)($_GET['id'] ?? ($_GET['amp;id'] ?? 0));
+$type   = $_GET['type'] ?? ($_GET['amp;type'] ?? 'course'); // 'course' | 'org'
 if (!in_array($type, ['course', 'org'])) {
     $type = 'course';
 }

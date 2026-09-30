@@ -79,9 +79,21 @@
 
                         <!-- Quick Chips / Tabs (Clean & Icon-Enriched) -->
             <div class="ai-chips-wrapper">
-                <button type="button" class="ai-chip-btn" data-query="Bantu saya menyusun prioritas tugas kuliah dan deadline terdekat minggu ini.">
+                <button type="button" class="ai-chip-btn" data-query="Apa jadwal kuliah, rutinitas, to-do list, dan agenda organisasi saya hari ini?">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                    </svg>
+                    <span>Jadwal Hari Ini</span>
+                </button>
+                <button type="button" class="ai-chip-btn" data-query="Apa jadwal kuliah, rutinitas, to-do list, dan agenda organisasi saya besok?">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+                    </svg>
+                    <span>Jadwal Besok</span>
+                </button>
+                <button type="button" class="ai-chip-btn" data-query="Bantu saya menyusun prioritas tugas kuliah dan deadline terdekat minggu ini.">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
                     </svg>
                     <span>Prioritas Deadline</span>
                 </button>
@@ -91,23 +103,11 @@
                     </svg>
                     <span>Bagi Waktu Organisasi</span>
                 </button>
-                <button type="button" class="ai-chip-btn" data-query="Buatkan draf pesan WhatsApp atau email sopan izin tidak hadir kuliah ke dosen.">
+                <button type="button" class="ai-chip-btn" data-query="Bantu saya menulis draft kode program / esai dan diskusikan topik apapun secara santai.">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                        <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
                     </svg>
-                    <span>Draf Chat Dosen</span>
-                </button>
-                <button type="button" class="ai-chip-btn" data-query="Beri tips belajar terstruktur dan strategi menghadapi ujian (UTS/UAS).">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-                    </svg>
-                    <span>Strategi Ujian</span>
-                </button>
-                <button type="button" class="ai-chip-btn" data-query="Rangkum materi perkuliahan secara ringkas, terstruktur, dan mudah dipahami.">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
-                    </svg>
-                    <span>Rangkum Materi</span>
+                    <span>Tanya Apapun / Coding</span>
                 </button>
             </div>
 
@@ -118,9 +118,9 @@
                         ${getAiSparkSvg(14)}
                     </div>
                     <div class="ai-bubble-content">
-                        Halo! Saya <strong>TugasKu AI</strong>, asisten cerdas untuk kebutuhan perkuliahan dan manajemen organisasi Anda.
+                        Halo! Saya <strong>TugasKu AI</strong>, asisten cerdas serba bisa untuk Anda.
                         <br><br>
-                        Ada prioritas tugas kuliah, draf pesan dosen, atau koordinasi proker organisasi yang ingin didiskusikan?
+                        Anda bisa menanyakan <strong>jadwal hari ini atau besok</strong>, prioritas tugas kuliah, agenda organisasi, hingga berdiskusi topik bebas di luar TugasKu (seperti <em>coding</em>, bantuan esai, penjelasan materi, atau pertanyaan umum)!
                     </div>
                 </div>
             </div>
@@ -130,7 +130,7 @@
                 <textarea
                     id="aiInputText"
                     class="ai-input-textarea"
-                    placeholder="Tanyakan tugas, jadwal, atau organisasi..."
+                    placeholder="Tanyakan apa saja (jadwal hari ini/besok, coding, esai, tugas)..."
                     rows="1"
                 ></textarea>
                 <button type="submit" class="ai-btn-send" id="aiSendBtn" aria-label="Kirim Pesan">

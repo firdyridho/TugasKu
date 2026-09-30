@@ -17,18 +17,18 @@ $judul        = sanitize($_POST['judul'] ?? '');
 $catatan      = sanitize($_POST['catatan'] ?? '');
 $modeUpload   = sanitize($_POST['mode_upload'] ?? 'file'); // 'file' atau 'link'
 $linkUrl      = trim($_POST['link_url'] ?? '');
-$customReturn = trim($_POST['return_url'] ?? '');
+$customReturn = cleanReturnUrl($_POST['return_url'] ?? ($_POST['return'] ?? ''));
 
 // Tentukan default returnUrl
 if (!empty($customReturn) && str_starts_with($customReturn, '/')) {
     $returnUrl = $customReturn;
-} elseif ($orgTaskId) {
+} elseif (!empty($orgTaskId) && $orgTaskId > 0) {
     $returnUrl = '/tugas/detail?type=org&id=' . $orgTaskId;
-} elseif ($orgId) {
+} elseif (!empty($orgId) && $orgId > 0) {
     $returnUrl = '/organisasi/detail?id=' . $orgId;
-} elseif ($taskId) {
+} elseif (!empty($taskId) && $taskId > 0) {
     $returnUrl = '/tugas/detail?type=course&id=' . $taskId;
-} elseif ($courseId) {
+} elseif (!empty($courseId) && $courseId > 0) {
     $returnUrl = '/kuliah/detail?id=' . $courseId . '&tab=' . ($tipe === 'materi' ? 'materi' : 'files');
 } else {
     $returnUrl = '/dashboard/';

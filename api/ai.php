@@ -62,7 +62,7 @@ if ($userId > 0) {
         WHERE ct.user_id = ?
         ORDER BY CASE WHEN ct.status = 'belum' THEN 1 WHEN ct.status = 'progres' THEN 2 ELSE 3 END,
                  ct.deadline ASC
-        LIMIT 15
+        LIMIT 20
     ");
     if ($stmtCT) {
         $stmtCT->bind_param('i', $userId);
@@ -84,7 +84,7 @@ if ($userId > 0) {
         WHERE ot.user_id = ?
         ORDER BY CASE WHEN ot.status = 'belum' THEN 1 WHEN ot.status = 'progres' THEN 2 ELSE 3 END,
                  ot.deadline ASC
-        LIMIT 15
+        LIMIT 20
     ");
     if ($stmtOT) {
         $stmtOT->bind_param('i', $userId);
@@ -129,11 +129,11 @@ if ($userId > 0) {
     }
 }
 
-// E. User Personal Schedules
+// E. User Personal Routines / Schedules
 $schedules = [];
 if ($userId > 0) {
     $stmtS = $conn->prepare("
-        SELECT id, judul, hari, jam_mulai, jam_selesai, tempat, tipe
+        SELECT id, judul, deskripsi, hari, jam_mulai, jam_selesai, tempat, tipe
         FROM schedules
         WHERE user_id = ?
         ORDER BY FIELD(hari, 'senin','selasa','rabu','kamis','jumat','sabtu','minggu'), jam_mulai ASC
@@ -154,9 +154,9 @@ if ($userId > 0) {
     $stmtT = $conn->prepare("
         SELECT id, tanggal, judul, keterangan, jam, prioritas, is_completed
         FROM schedule_todos
-        WHERE user_id = ? AND tanggal >= DATE_SUB(CURDATE(), INTERVAL 1 DAY)
+        WHERE user_id = ? AND tanggal >= DATE_SUB(CURDATE(), INTERVAL 3 DAY)
         ORDER BY tanggal ASC, is_completed ASC, jam ASC
-        LIMIT 20
+        LIMIT 30
     ");
     if ($stmtT) {
         $stmtT->bind_param('i', $userId);
@@ -175,99 +175,128 @@ $dayNamesIndo = [
     'Sunday' => 'Minggu', 'Monday' => 'Senin', 'Tuesday' => 'Selasa',
     'Wednesday' => 'Rabu', 'Thursday' => 'Kamis', 'Friday' => 'Jumat', 'Saturday' => 'Sabtu'
 ];
-$currentDayIndo = $dayNamesIndo[date('l')] ?? date('l');
-$currentDateFormatted = $currentDayIndo . ', ' . date('d F Y H:i') . ' WIB';
+$todayDay = strtolower($dayNamesIndo[date('l')] ?? date('l'));
+$todayDate = date('Y-m-d');
+$todayFormatted = ucfirst($todayDay) . ', ' . date('d F Y');
 
-$dbSummary = "WAKTU SISTEM SAAT INI: {$currentDateFormatted}\n\n";
+$tomorrowDay = strtolower($dayNamesIndo[date('l', strtotime('+1 day'))] ?? 'besok');
+$tomorrowDate = date('Y-m-d', strtotime('+1 day'));
+$tomorrowFormatted = ucfirst($tomorrowDay) . ', ' . date('d F Y', strtotime('+1 day'));
 
-$dbSummary .= "=== DATA PENGGUNA ===\n";
+$dbSummary = "WAKTU SISTEM SAAT INI:\n"
+    . "- HARI INI: {$todayFormatted} ({$todayDate})\n"
+    . "- BESOK: {$tomorrowFormatted} ({$tomorrowDate})\n"
+    . "- Jam Saat Ini: " . date('H:i') . " WIB\n\n";
+
+$dbSummary .= "=== PROFIL MAHASISWA ===\n";
 $dbSummary .= "- Nama: {$userName}\n";
 $dbSummary .= "- NIM: " . ($userNim ?: '-') . "\n";
 $dbSummary .= "- Jurusan: " . ($userJurusan ?: '-') . "\n";
 $dbSummary .= "- Angkatan: " . ($userAngkatan ?: '-') . "\n\n";
 
-$dbSummary .= "=== MATA KULIAH & JADWAL KULIAH (" . count($courses) . " MK) ===\n";
+$dbSummary .= "=== 1. JADWAL MATA KULIAH RESMI (" . count($courses) . " MK) ===\n";
 if (empty($courses)) {
-    $dbSummary .= "Belum ada mata kuliah yang didaftarkan di TugasKu.\n";
+    $dbSummary .= "Belum ada mata kuliah yang didaftarkan.\n";
 } else {
     foreach ($courses as $c) {
         $jam = substr($c['jam_mulai'], 0, 5) . ' - ' . substr($c['jam_selesai'], 0, 5) . ' WIB';
-        $dbSummary .= "- " . $c['nama_mk'] 
-            . " | Dosen: " . ($c['dosen'] ?: '-') 
+        $dbSummary .= "- [KULIAH] " . $c['nama_mk'] 
             . " | Hari: " . ucfirst($c['hari']) . " (" . $jam . ")" 
             . " | Ruang: " . ($c['ruang'] ?: '-') 
-            . ($c['kelas'] ? " [Kelas " . $c['kelas'] . "]" : "") . "\n";
+            . ($c['kelas'] ? " [Kelas " . $c['kelas'] . "]" : "") 
+            . " | Dosen: " . ($c['dosen'] ?: '-') . "\n";
     }
 }
 $dbSummary .= "\n";
 
-$dbSummary .= "=== TUGAS KULIAH (" . count($courseTasks) . " TUGAS AKTIF) ===\n";
+$dbSummary .= "=== 2. JADWAL RUTINITAS / MANDIRI (" . count($schedules) . " KEGIATAN) ===\n";
+if (empty($schedules)) {
+    $dbSummary .= "Belum ada jadwal rutinitas mandiri.\n";
+} else {
+    foreach ($schedules as $s) {
+        $jam = substr($s['jam_mulai'], 0, 5) . ' - ' . substr($s['jam_selesai'], 0, 5) . ' WIB';
+        $dbSummary .= "- [RUTINITAS/MANDIRI] " . $s['judul'] 
+            . " | Hari: " . ucfirst($s['hari']) . " (" . $jam . ")" 
+            . " | Tempat: " . ($s['tempat'] ?: '-') 
+            . " | Tipe: " . ucfirst($s['tipe']) . "\n";
+    }
+}
+$dbSummary .= "\n";
+
+$dbSummary .= "=== 3. TO-DO LIST HARIAN (" . count($todosList) . " CHECKLIST) ===\n";
+if (empty($todosList)) {
+    $dbSummary .= "Belum ada to-do list harian.\n";
+} else {
+    foreach ($todosList as $td) {
+        $statusStr = $td['is_completed'] ? '[SELESAI]' : '[BELUM SELESAI]';
+        $jamStr = $td['jam'] ? ' (' . substr($td['jam'], 0, 5) . ' WIB)' : '';
+        $dbSummary .= "- [TO-DO] Tanggal: {$td['tanggal']} | {$statusStr} {$td['judul']}{$jamStr} [Prioritas: " . ucfirst($td['prioritas']) . "]\n";
+    }
+}
+$dbSummary .= "\n";
+
+$dbSummary .= "=== 4. TUGAS KULIAH (" . count($courseTasks) . " TUGAS) ===\n";
 if (empty($courseTasks)) {
-    $dbSummary .= "Tidak ada tugas kuliah aktif di database saat ini.\n";
+    $dbSummary .= "Tidak ada tugas kuliah aktif.\n";
 } else {
     foreach ($courseTasks as $t) {
         $dl = $t['deadline'] ? date('d M Y H:i', strtotime($t['deadline'])) : 'Tanpa deadline';
-        $dbSummary .= "- [" . strtoupper($t['status']) . "] " . $t['judul'] 
+        $dbSummary .= "- [TUGAS KULIAH] " . $t['judul'] 
             . " (MK: " . $t['nama_mk'] . ")"
             . " | Deadline: " . $dl
-            . ($t['tempat_pengumpulan'] ? " | Kumpul di: " . $t['tempat_pengumpulan'] : "")
-            . ($t['deskripsi'] ? " | Info: " . substr(strip_tags($t['deskripsi']), 0, 80) : "") . "\n";
+            . " | Status: " . strtoupper($t['status'])
+            . ($t['tempat_pengumpulan'] ? " | Kumpul di: " . $t['tempat_pengumpulan'] : "") . "\n";
     }
 }
 $dbSummary .= "\n";
 
-$dbSummary .= "=== ORGANISASI & TUGAS ORGANISASI ===\n";
+$dbSummary .= "=== 5. ORGANISASI & TUGAS/AGENDA ORGANISASI ===\n";
 if (empty($orgs)) {
-    $dbSummary .= "Pengguna belum bergabung di organisasi TugasKu.\n";
+    $dbSummary .= "Pengguna belum bergabung di organisasi.\n";
 } else {
     $orgNames = array_map(function($o) { return $o['nama'] . ' (' . strtoupper($o['kategori']) . ')'; }, $orgs);
-    $dbSummary .= "Organisasi Diikuti: " . implode(', ', $orgNames) . "\n";
+    $dbSummary .= "Organisasi: " . implode(', ', $orgNames) . "\n";
 
     if (!empty($orgTasks)) {
-        $dbSummary .= "Tugas/Agenda Organisasi:\n";
         foreach ($orgTasks as $ot) {
             $dl = $ot['deadline'] ? date('d M Y H:i', strtotime($ot['deadline'])) : 'Tanpa deadline';
-            $dbSummary .= "- [" . strtoupper($ot['status']) . "] " . $ot['judul'] 
+            $dbSummary .= "- [TUGAS/PROKER ORGANISASI] " . $ot['judul'] 
                 . " (Org: " . $ot['nama_org'] . ")"
-                . " | Deadline: " . $dl . "\n";
+                . " | Deadline: " . $dl
+                . " | Status: " . strtoupper($ot['status']) . "\n";
         }
     } else {
-        $dbSummary .= "Tidak ada tugas organisasi aktif saat ini.\n";
+        $dbSummary .= "Tidak ada tugas organisasi aktif.\n";
     }
 }
 $dbSummary .= "\n";
 
-if (!empty($schedules)) {
-    $dbSummary .= "=== JADWAL KEGIATAN MANDIRI ===\n";
-    foreach ($schedules as $s) {
-        $dbSummary .= "- " . $s['judul'] . " | " . ucfirst($s['hari']) . " " . substr($s['jam_mulai'], 0, 5) . " - " . substr($s['jam_selesai'], 0, 5) . " | Tempat: " . ($s['tempat'] ?: '-') . "\n";
-    }
-    $dbSummary .= "\n";
-}
-
-if (!empty($todosList)) {
-    $dbSummary .= "=== TO-DO LIST HARIAN ===\n";
-    foreach ($todosList as $td) {
-        $statusStr = $td['is_completed'] ? '[SELESAI]' : '[BELUM]';
-        $jamStr = $td['jam'] ? ' (' . substr($td['jam'], 0, 5) . ' WIB)' : '';
-        $dbSummary .= "- {$td['tanggal']}: {$statusStr} {$td['judul']}{$jamStr} [Prioritas: {$td['prioritas']}]\n";
-    }
-    $dbSummary .= "\n";
-}
-
 // ==========================================================================
-// 3. SYSTEM PROMPT WITH DATABASE AWARENESS
+// 3. SYSTEM PROMPT WITH DATABASE AWARENESS & GENERAL INTELLIGENCE
 // ==========================================================================
-$systemPrompt = "Kamu adalah TugasKu AI, asisten virtual akademik dan organisasi pribadi untuk mahasiswa bernama {$userName} di platform TugasKu.\n\n"
-    . "Kamu TERHUBUNG LANGSUNG SECARA REALTIME ke database TugasKu milik pengguna. "
-    . "Berikut adalah data lengkap dan terkini tentang mata kuliah, tugas, deadline, jadwal, dan organisasi pengguna:\n\n"
+$systemPrompt = "Kamu adalah TugasKu AI, asisten virtual pribadi untuk mahasiswa bernama {$userName} di aplikasi TugasKu.\n\n"
+    . "KONTEKS REALTIME DATABASE PENGGUNA:\n"
     . $dbSummary . "\n\n"
-    . "PANDUAN & ATURAN MENJAWAB:\n"
-    . "1. Gunakan data di atas untuk menjawab pertanyaan spesifik pengguna (seperti tugas terdekat, jadwal hari ini, prioritas deadline, proker organisasi, dll).\n"
-    . "2. Sebutkan nama tugas, mata kuliah, dosen, atau deadline secara akurat dan spesifik sesuai data database di atas.\n"
-    . "3. Jika pengguna bertanya hal yang belum ada di database (misal belum ada tugas), beri tahu dengan santun dan berikan panduan umum.\n"
-    . "4. Format jawabanmu dengan SANGAT BERSIH, JELAS, RAPI, dan LANGSUNG PADA INTINYA (tanpa basa-basi bertele-tele). Gunakan poin-poin tebal (bullet atau penomoran) dan paragraf pendek.\n"
-    . "5. DILARANG KERAS menyertakan tag pemikiran internal seperti <think> atau penalaran mentah. Berikan langsung hasil jawaban akhir.";
+    . "ATURAN UTAMA & CARA MENJAWAB:\n"
+    . "1. BISA MENJAWAB SEGALA TOPIK (SERBA BISA):\n"
+    . "   - Kamu BUKAN hanya pengecek jadwal. Kamu adalah asisten pintar serba bisa!\n"
+    . "   - Pengguna bebas bertanya atau meminta bantuan APA PUN di luar TugasKu: misal minta bantuan coding/pemrograman, minta penjelasan konsep/materi kuliah, minta dibuatkan draf pesan/email/esai, ide kreatif, matematika, tips belajar, curhat, ataupun obrolan umum.\n"
+    . "   - JANGAN PERNAH menolak pertanyaan umum atau menyuruh pengguna hanya bertanya seputar jadwal/tugas. Jawablah setiap pertanyaan atau perintah pengguna dengan cerdas, ramah, dan solutif!\n\n"
+    . "2. KETEPATAN MENJAWAB JADWAL (HARI INI / BESOK / HARI TERTENTU):\n"
+    . "   - HARI INI adalah {$todayFormatted} ({$todayDate}). Jika pengguna bertanya jadwal 'hari ini' atau 'sekarang', TAMPILKAN HANYA jadwal untuk hari {$todayDay} / {$todayDate}! Jangan tampilkan hari lain.\n"
+    . "   - BESOK adalah {$tomorrowFormatted} ({$tomorrowDate}). Jika pengguna bertanya jadwal 'besok', TAMPILKAN HANYA jadwal untuk hari {$tomorrowDay} / {$tomorrowDate}!\n"
+    . "   - Jika pengguna bertanya jadwal hari tertentu (misal: 'jadwal rabu'), TAMPILKAN HANYA jadwal hari rabu.\n"
+    . "   - HANYA tampilkan seluruh jadwal seminggu penuh jika pengguna secara eksplisit meminta 'jadwal seminggu', 'semua jadwal', atau 'jadwal lengkap'.\n\n"
+    . "3. PISAHKAN 4 KATEGORI SECARA TEGAS (JANGAN DICAMPUR):\n"
+    . "   Saat memberikan jadwal pada hari tersebut, kelompokkan secara terpisah dan rapi:\n"
+    . "   a. 🎓 **Jadwal Kuliah**: mata kuliah resmi dosen (jam, ruang, kelas, dosen)\n"
+    . "   b. ⏰ **Jadwal Rutinitas / Mandiri**: kegiatan/rutinitas terjadwal mandiri (jam, tempat, tipe)\n"
+    . "   c. 📝 **To-Do List Harian**: target/tugas checklist harian untuk tanggal tersebut (status selesai/belum)\n"
+    . "   d. 🏢 **Agenda & Tugas Organisasi**: tugas/proker organisasi yang jatuh tempo atau perlu dikerjakan\n"
+    . "   Jika di salah satu kategori tidak ada jadwal pada hari tersebut, tulis singkat (misal: 'Tidak ada jadwal kuliah hari ini').\n\n"
+    . "4. FORMAT JAWABAN:\n"
+    . "   - Rapi, terstruktur dengan heading tebal, bullet points, dan bahasa Indonesia yang enak dibaca.\n"
+    . "   - DILARANG KERAS menyertakan tag pemikiran internal seperti <think> atau penalaran mentah. Berikan langsung hasil jawaban akhir.";
 
 $messages = [
     ['role' => 'system', 'content' => $systemPrompt]
@@ -296,7 +325,7 @@ $primaryModel = "meta/llama-3.2-11b-vision-instruct";
 $fallbackModel = "openai/gpt-oss-20b";
 $endpoint = "https://integrate.api.nvidia.com/v1/chat/completions";
 
-function callNvidiaModel($endpoint, $apiKey, $model, $messages, $timeout = 6) {
+function callNvidiaModel($endpoint, $apiKey, $model, $messages, $timeout = 7) {
     if (!function_exists('curl_init')) {
         return ['code' => 0, 'response' => null, 'error' => 'cURL not enabled'];
     }
@@ -304,7 +333,7 @@ function callNvidiaModel($endpoint, $apiKey, $model, $messages, $timeout = 6) {
     $postPayload = [
         'model' => $model,
         'messages' => $messages,
-        'temperature' => 0.6,
+        'temperature' => 0.65,
         'top_p' => 0.9,
         'max_tokens' => 1800
     ];
@@ -337,18 +366,120 @@ function callNvidiaModel($endpoint, $apiKey, $model, $messages, $timeout = 6) {
     ];
 }
 
-// Function to provide database-aware academic fallback if cloud API is unreachable
-function generateAcademicFallbackWithDb($msg, $name, $jurusan, $courses, $courseTasks, $orgTasks, $orgs) {
+// ==========================================================================
+// 4. INTELLIGENT DATABASE-AWARE FALLBACK ENGINE
+// ==========================================================================
+function generateAcademicFallbackWithDb($msg, $name, $jurusan, $courses, $courseTasks, $orgTasks, $orgs, $schedules, $todosList, $todayDay, $todayDate, $tomorrowDay, $tomorrowDate) {
     $lower = strtolower($msg);
-    $salutation = "Halo **{$name}**" . ($jurusan ? " ({$jurusan})" : "") . "! ";
+    $salutation = "Halo **{$name}**! ";
 
-    // Query: Tugas terdekat / Deadline / Prioritas
-    if (strpos($lower, 'tugas') !== false || strpos($lower, 'deadline') !== false || strpos($lower, 'prioritas') !== false) {
-        $reply = $salutation . "Berikut status tugas dan deadline terdekat yang tercatat di database TugasKu Anda:\n\n";
+    // Day Detection
+    $isToday = str_contains($lower, 'hari ini') || str_contains($lower, 'sekarang') || str_contains($lower, 'today');
+    $isTomorrow = str_contains($lower, 'besok') || str_contains($lower, 'tomorrow');
+    $isFullWeek = str_contains($lower, 'seminggu') || str_contains($lower, 'semua jadwal') || str_contains($lower, 'rekap');
+
+    $days = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu', 'minggu'];
+    $queriedDay = null;
+    $queriedDate = null;
+    $dayTitle = '';
+
+    if ($isToday) {
+        $queriedDay = $todayDay;
+        $queriedDate = $todayDate;
+        $dayTitle = "Hari Ini (" . ucfirst($todayDay) . ", " . date('d M Y') . ")";
+    } elseif ($isTomorrow) {
+        $queriedDay = $tomorrowDay;
+        $queriedDate = $tomorrowDate;
+        $dayTitle = "Besok (" . ucfirst($tomorrowDay) . ", " . date('d M Y', strtotime('+1 day')) . ")";
+    } else {
+        foreach ($days as $d) {
+            if (str_contains($lower, $d)) {
+                $queriedDay = $d;
+                $dayTitle = "Hari " . ucfirst($d);
+                break;
+            }
+        }
+    }
+
+    // A. Specific Day Schedule Query (or "jadwal" when day detected)
+    if ($queriedDay && !$isFullWeek) {
+        $dayCourses = array_filter($courses, function($c) use ($queriedDay) {
+            return strtolower($c['hari'] ?? '') === $queriedDay;
+        });
+        $daySchedules = array_filter($schedules, function($s) use ($queriedDay) {
+            return strtolower($s['hari'] ?? '') === $queriedDay;
+        });
+        $dayTodos = array_filter($todosList, function($td) use ($queriedDate) {
+            return $queriedDate ? ($td['tanggal'] === $queriedDate) : false;
+        });
+
+        $reply = $salutation . "Berikut rincian jadwal terstruktur untuk **{$dayTitle}**:\n\n";
+
+        // 1. Kuliah
+        $reply .= "### 🎓 Jadwal Kuliah\n";
+        if (!empty($dayCourses)) {
+            foreach ($dayCourses as $c) {
+                $jam = substr($c['jam_mulai'], 0, 5) . ' - ' . substr($c['jam_selesai'], 0, 5) . ' WIB';
+                $reply .= "- **{$c['nama_mk']}** ({$jam})\n";
+                $reply .= "  Ruang: " . ($c['ruang'] ?: '-') . ($c['kelas'] ? " [Kelas " . $c['kelas'] . "]" : "") . " &bull; Dosen: " . ($c['dosen'] ?: '-') . "\n";
+            }
+        } else {
+            $reply .= "_Tidak ada jadwal perkuliahan._\n";
+        }
+        $reply .= "\n";
+
+        // 2. Rutinitas Mandiri
+        $reply .= "### ⏰ Jadwal Rutinitas / Mandiri\n";
+        if (!empty($daySchedules)) {
+            foreach ($daySchedules as $s) {
+                $jam = substr($s['jam_mulai'], 0, 5) . ' - ' . substr($s['jam_selesai'], 0, 5) . ' WIB';
+                $reply .= "- **{$s['judul']}** ({$jam}) &bull; Tempat: " . ($s['tempat'] ?: '-') . " [" . ucfirst($s['tipe']) . "]\n";
+            }
+        } else {
+            $reply .= "_Tidak ada rutinitas mandiri terjadwal._\n";
+        }
+        $reply .= "\n";
+
+        // 3. To-Do List Harian
+        $reply .= "### 📝 To-Do List Harian\n";
+        if (!empty($dayTodos)) {
+            foreach ($dayTodos as $td) {
+                $st = $td['is_completed'] ? '✅ [SELESAI]' : '⏳ [BELUM]';
+                $jamStr = $td['jam'] ? ' (' . substr($td['jam'], 0, 5) . ' WIB)' : '';
+                $reply .= "- {$st} **{$td['judul']}**{$jamStr} [Prioritas: " . ucfirst($td['prioritas']) . "]\n";
+            }
+        } else {
+            $reply .= "_Belum ada daftar to-do list checklist untuk tanggal ini._\n";
+        }
+        $reply .= "\n";
+
+        // 4. Organisasi
+        $reply .= "### 🏢 Agenda & Tugas Organisasi\n";
+        if (!empty($orgTasks)) {
+            $hasOrg = false;
+            foreach ($orgTasks as $ot) {
+                if ($queriedDate && !empty($ot['deadline']) && str_starts_with($ot['deadline'], $queriedDate)) {
+                    $reply .= "- ⚠️ **{$ot['judul']}** ({$ot['nama_org']}) &bull; Deadline: " . date('H:i', strtotime($ot['deadline'])) . " WIB\n";
+                    $hasOrg = true;
+                }
+            }
+            if (!$hasOrg) {
+                $reply .= "_Tidak ada deadline tugas organisasi pada hari ini._\n";
+            }
+        } else {
+            $reply .= "_Tidak ada agenda organisasi._\n";
+        }
+
+        return $reply;
+    }
+
+    // B. Query: Tugas / Deadline
+    if (str_contains($lower, 'tugas') || str_contains($lower, 'deadline') || str_contains($lower, 'prioritas')) {
+        $reply = $salutation . "Berikut status tugas kuliah dan agenda organisasi terdekat Anda:\n\n";
 
         if (!empty($courseTasks)) {
-            $reply .= "### Tugas Kuliah Terdekat:\n";
-            foreach (array_slice($courseTasks, 0, 5) as $t) {
+            $reply .= "### 🎓 Tugas Kuliah Aktif:\n";
+            foreach (array_slice($courseTasks, 0, 6) as $t) {
                 $dl = $t['deadline'] ? date('d M Y H:i', strtotime($t['deadline'])) : 'Tanpa deadline';
                 $reply .= "- **{$t['judul']}** ({$t['nama_mk']}) — Deadline: `{$dl}` [Status: " . strtoupper($t['status']) . "]\n";
             }
@@ -356,7 +487,7 @@ function generateAcademicFallbackWithDb($msg, $name, $jurusan, $courses, $course
         }
 
         if (!empty($orgTasks)) {
-            $reply .= "### Tugas/Agenda Organisasi:\n";
+            $reply .= "### 🏢 Tugas / Proker Organisasi:\n";
             foreach (array_slice($orgTasks, 0, 5) as $ot) {
                 $dl = $ot['deadline'] ? date('d M Y H:i', strtotime($ot['deadline'])) : 'Tanpa deadline';
                 $reply .= "- **{$ot['judul']}** ({$ot['nama_org']}) — Deadline: `{$dl}`\n";
@@ -365,17 +496,14 @@ function generateAcademicFallbackWithDb($msg, $name, $jurusan, $courses, $course
         }
 
         if (empty($courseTasks) && empty($orgTasks)) {
-            $reply .= "Saat ini **belum ada tugas aktif** yang tersimpan di TugasKu Anda. Anda dapat menambahkan tugas baru di menu **Kuliah** atau **Organisasi**.\n\n";
-        } else {
-            $reply .= "> **Tips Prioritas:** Kerjakan tugas dengan tenggat terdekat terlebih dahulu. Gunakan tombol centang di halaman detail untuk memperbarui progres tugas Anda.";
+            $reply .= "Saat ini **belum ada tugas aktif** yang tersimpan di TugasKu Anda. Anda dapat menambahkan tugas baru di menu **Kuliah** atau **Organisasi**.\n";
         }
-
         return $reply;
     }
 
-    // Query: Jadwal / Mata Kuliah / Hari
-    if (strpos($lower, 'jadwal') !== false || strpos($lower, 'kuliah') !== false || strpos($lower, 'mata kuliah') !== false) {
-        $reply = $salutation . "Berikut daftar mata kuliah dan jadwal mingguan Anda di TugasKu:\n\n";
+    // C. Query: Full Week Schedule
+    if (str_contains($lower, 'jadwal') || str_contains($lower, 'kuliah') || str_contains($lower, 'mata kuliah')) {
+        $reply = $salutation . "Berikut rekap jadwal perkuliahan mingguan Anda:\n\n";
         if (!empty($courses)) {
             $reply .= "| Hari | Jam | Mata Kuliah | Ruang | Dosen |\n";
             $reply .= "|---|---|---|---|---|\n";
@@ -383,59 +511,53 @@ function generateAcademicFallbackWithDb($msg, $name, $jurusan, $courses, $course
                 $jam = substr($c['jam_mulai'], 0, 5) . '-' . substr($c['jam_selesai'], 0, 5);
                 $reply .= "| " . ucfirst($c['hari']) . " | " . $jam . " | " . $c['nama_mk'] . " | " . ($c['ruang'] ?: '-') . " | " . ($c['dosen'] ?: '-') . " |\n";
             }
+            $reply .= "\n> *Ketik 'jadwal hari ini' atau 'jadwal besok' untuk melihat rincian terpisah per hari.*";
         } else {
-            $reply .= "Anda belum menambahkan jadwal mata kuliah. Silakan tambahkan di menu **Kuliah**.\n";
+            $reply .= "Anda belum menambahkan jadwal mata kuliah di TugasKu.\n";
         }
         return $reply;
     }
 
-    // Query: Dosen / Izin / Chat
-    if (strpos($lower, 'dosen') !== false || strpos($lower, 'izin') !== false || strpos($lower, 'email') !== false || strpos($lower, 'wa') !== false) {
-        return $salutation . "Berikut draf pesan sopan yang dapat Anda gunakan:\n\n"
-            . "> *\"Selamat pagi/siang Bapak/Ibu [Nama Dosen], mohon maaf mengganggu waktunya. "
-            . "Perkenalkan saya {$name}, mahasiswa {$jurusan}. "
-            . "Terkait perkuliahan pada hari ini, saya bermaksud menyampaikan izin tidak dapat hadir dikarenakan [Alasan singkat, misal: sakit/keperluan resmi]. "
-            . "Saya berkomitmen untuk tetap mengejar materi dan mengumpulkan tugas sesuai ketentuan. Terima kasih banyak atas pengertian Bapak/Ibu.\"*\n\n"
-            . "**Tips Komunikasi:** Kirim pada jam kerja (08.00 - 16.30 WIB), gunakan bahasa baku, dan hindari menyingkat kata (*yg*, *dgn*, *sy*).";
-    }
-
-    // Query: Organisasi
-    if (strpos($lower, 'organisasi') !== false) {
+    // D. Query: Organisasi
+    if (str_contains($lower, 'organisasi') || str_contains($lower, 'proker')) {
         $reply = $salutation . "Berikut data organisasi yang Anda ikuti:\n\n";
         if (!empty($orgs)) {
             foreach ($orgs as $o) {
                 $reply .= "- **" . $o['nama'] . "** (" . strtoupper($o['kategori']) . ")\n";
             }
             if (!empty($orgTasks)) {
-                $reply .= "\n**Agenda/Tugas Organisasi Aktif:**\n";
+                $reply .= "\n**Agenda & Tugas Organisasi:**\n";
                 foreach ($orgTasks as $ot) {
                     $dl = $ot['deadline'] ? date('d M Y H:i', strtotime($ot['deadline'])) : 'Tanpa deadline';
                     $reply .= "- {$ot['judul']} ({$ot['nama_org']}) — Deadline: `{$dl}`\n";
                 }
             }
         } else {
-            $reply .= "Anda belum menambahkan data organisasi di menu **Organisasi**.\n";
+            $reply .= "Anda belum bergabung di organisasi TugasKu.\n";
         }
         return $reply;
     }
 
-    return $salutation . "Saya terhubung langsung dengan database TugasKu Anda.\n\n"
-        . "Anda dapat bertanya hal-hal seperti:\n"
-        . "- *\"Apa tugas kuliah dan deadline terdekat saya?\"*\n"
-        . "- *\"Kapan jadwal kuliah saya minggu ini?\"*\n"
-        . "- *\"Buatkan draf pesan izin ke dosen.\"*\n"
-        . "- *\"Bagaimana membagi waktu kuliah dan organisasi?\"*\n\n"
-        . "Silakan ajukan pertanyaan Anda!";
+    // E. General Query Fallback
+    return $salutation . "Ada yang bisa saya bantu?\n\n"
+        . "Sebagai asisten cerdas TugasKu, Anda bebas meminta bantuan hal apa pun, seperti:\n"
+        . "- 📅 *\"Jadwal hari ini\"* atau *\"Jadwal besok\"* (lengkap dengan kuliah, rutinitas, to-do, dan organisasi)\n"
+        . "- 🎯 *\"Apa prioritas tugas dan deadline terdekat?\"*\n"
+        . "- 💻 *\"Bantu jelaskan konsep / coding / tugas kuliah\"*\n"
+        . "- ✍️ *\"Buatkan draf pesan izin ke dosen / email resmi\"*\n"
+        . "- 💡 *\"Tips belajar dan manajemen waktu\"*\n\n"
+        . "Silakan ketik pertanyaan atau instruksi yang Anda butuhkan!";
 }
 
-// Try primary verified model first (fast 6s timeout)
-$apiResult = callNvidiaModel($endpoint, $apiKey, $primaryModel, $messages, 6);
+// ==========================================================================
+// 5. EXECUTE AI QUERY
+// ==========================================================================
+$apiResult = callNvidiaModel($endpoint, $apiKey, $primaryModel, $messages, 7);
 $activeModel = $primaryModel;
 
-// If primary model failed due to HTTP rate limit or server error (and NOT a network/firewall blockage), try fallback
 $isBlockedOrOffline = ($apiResult['code'] === 0) || !empty($apiResult['error']);
 if (!$isBlockedOrOffline && $apiResult['code'] !== 200) {
-    $fallbackResult = callNvidiaModel($endpoint, $apiKey, $fallbackModel, $messages, 6);
+    $fallbackResult = callNvidiaModel($endpoint, $apiKey, $fallbackModel, $messages, 7);
     if ($fallbackResult['code'] === 200 && !empty($fallbackResult['response'])) {
         $apiResult = $fallbackResult;
         $activeModel = $fallbackModel;
@@ -444,8 +566,7 @@ if (!$isBlockedOrOffline && $apiResult['code'] !== 200) {
 
 // Evaluate response
 if ($apiResult['code'] !== 200) {
-    // API failed, use DB-aware fallback engine so user experience is always rich and personalized
-    $fallbackReply = generateAcademicFallbackWithDb($userMessage, $userName, $userJurusan, $courses, $courseTasks, $orgTasks, $orgs);
+    $fallbackReply = generateAcademicFallbackWithDb($userMessage, $userName, $userJurusan, $courses, $courseTasks, $orgTasks, $orgs, $schedules, $todosList, $todayDay, $todayDate, $tomorrowDay, $tomorrowDate);
     echo json_encode([
         'success' => true,
         'reply' => $fallbackReply,
@@ -463,7 +584,7 @@ $replyText = preg_replace('/<think>[\s\S]*?<\/think>/i', '', $replyText);
 $replyText = trim($replyText);
 
 if (empty($replyText)) {
-    $replyText = generateAcademicFallbackWithDb($userMessage, $userName, $userJurusan, $courses, $courseTasks, $orgTasks, $orgs);
+    $replyText = generateAcademicFallbackWithDb($userMessage, $userName, $userJurusan, $courses, $courseTasks, $orgTasks, $orgs, $schedules, $todosList, $todayDay, $todayDate, $tomorrowDay, $tomorrowDate);
 }
 
 echo json_encode([

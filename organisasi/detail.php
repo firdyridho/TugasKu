@@ -4,7 +4,7 @@ require_once __DIR__ . '/../config.php';
 requireLogin();
 
 $userId = $_SESSION['user_id'];
-$orgId = (int)($_GET['id'] ?? 0);
+$orgId = (int)($_GET['id'] ?? ($_GET['amp;id'] ?? 0));
 $activeTab = $_GET['tab'] ?? 'tugas'; // tugas | materi
 
 $org = $conn->query("SELECT * FROM organisations WHERE id = $orgId AND user_id = $userId")->fetch_assoc();

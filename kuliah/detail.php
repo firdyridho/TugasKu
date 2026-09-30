@@ -4,7 +4,7 @@ require_once __DIR__ . '/../config.php';
 requireLogin();
 
 $userId   = $_SESSION['user_id'];
-$courseId = (int)($_GET['id'] ?? 0);
+$courseId = (int)($_GET['id'] ?? ($_GET['amp;id'] ?? 0));
 $activeTab = $_GET['tab'] ?? 'tugas'; // tugas | materi | files | riwayat
 
 $course = $conn->query("SELECT * FROM courses WHERE id = $courseId AND user_id = $userId")->fetch_assoc();

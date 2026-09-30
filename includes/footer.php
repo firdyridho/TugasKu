@@ -246,6 +246,170 @@
     from { opacity: 0; transform: translateY(16px); }
     to { opacity: 1; transform: translateY(0); }
 }
+
+/* Upload & Processing Progress Modal */
+.app-upload-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    background: rgba(15, 23, 42, 0.72) !important;
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+    display: none;
+    align-items: center !important;
+    justify-content: center !important;
+    z-index: 10000000 !important;
+    padding: 1.25rem !important;
+    box-sizing: border-box !important;
+    opacity: 0 !important;
+    transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+.app-upload-overlay.active {
+    display: flex !important;
+    opacity: 1 !important;
+}
+.app-upload-card {
+    background: #ffffff !important;
+    border-radius: 20px !important;
+    box-shadow: 0 25px 60px -15px rgba(15, 23, 42, 0.35), 0 0 0 1px rgba(15, 23, 42, 0.08) !important;
+    width: 100% !important;
+    max-width: 440px !important;
+    padding: 1.75rem !important;
+    transform: scale(0.92) translateY(12px) !important;
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    box-sizing: border-box !important;
+    color: #1e293b !important;
+}
+.app-upload-overlay.active .app-upload-card {
+    transform: scale(1) translateY(0) !important;
+}
+.app-upload-header {
+    display: flex !important;
+    align-items: center !important;
+    gap: 1rem !important;
+    margin-bottom: 1.25rem !important;
+}
+.app-upload-icon-wrap {
+    position: relative !important;
+    width: 52px !important;
+    height: 52px !important;
+    flex-shrink: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+.app-upload-spinner {
+    position: absolute !important;
+    inset: 0 !important;
+    border: 3px solid rgba(79, 70, 229, 0.15) !important;
+    border-top-color: #4f46e5 !important;
+    border-radius: 50% !important;
+    animation: appUploadSpin 0.9s linear infinite !important;
+}
+.app-upload-icon-center {
+    width: 38px !important;
+    height: 38px !important;
+    background: #eef2ff !important;
+    border-radius: 50% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    color: #4f46e5 !important;
+    transition: all 0.25s ease !important;
+}
+.app-upload-icon-wrap.success .app-upload-spinner {
+    display: none !important;
+}
+.app-upload-icon-wrap.success .app-upload-icon-center {
+    background: #d1fae5 !important;
+    color: #059669 !important;
+}
+.app-upload-icon-wrap.error .app-upload-spinner {
+    display: none !important;
+}
+.app-upload-icon-wrap.error .app-upload-icon-center {
+    background: #fee2e2 !important;
+    color: #dc2626 !important;
+}
+@keyframes appUploadSpin {
+    to { transform: rotate(360deg); }
+}
+.app-upload-title {
+    font-size: 1.12rem !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+    margin: 0 0 0.2rem 0 !important;
+    line-height: 1.3 !important;
+}
+.app-upload-desc {
+    font-size: 0.82rem !important;
+    color: #64748b !important;
+    margin: 0 !important;
+    line-height: 1.4 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+.app-upload-bar-track {
+    background: #f1f5f9 !important;
+    height: 10px !important;
+    border-radius: 999px !important;
+    overflow: hidden !important;
+    position: relative !important;
+    margin: 0.6rem 0 !important;
+}
+.app-upload-bar-fill {
+    height: 100% !important;
+    border-radius: 999px !important;
+    background: linear-gradient(90deg, #4f46e5 0%, #06b6d4 100%) !important;
+    background-size: 200% 100% !important;
+    animation: appUploadBarShimmer 2s linear infinite !important;
+    transition: width 0.25s ease-out !important;
+}
+.app-upload-bar-fill.success {
+    background: #10b981 !important;
+}
+.app-upload-bar-fill.error {
+    background: #ef4444 !important;
+}
+@keyframes appUploadBarShimmer {
+    0% { background-position: 100% 0; }
+    100% { background-position: -100% 0; }
+}
+.app-upload-info-row {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    font-size: 0.82rem !important;
+    font-weight: 600 !important;
+}
+.app-upload-percent {
+    color: #4f46e5 !important;
+    font-variant-numeric: tabular-nums !important;
+}
+.app-upload-size {
+    color: #64748b !important;
+    font-size: 0.78rem !important;
+}
+.app-upload-status-hint {
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.45rem !important;
+    font-size: 0.8rem !important;
+    color: #475569 !important;
+    margin-top: 0.4rem !important;
+}
+.app-upload-pulse-dot {
+    width: 7px !important;
+    height: 7px !important;
+    border-radius: 50% !important;
+    background: #4f46e5 !important;
+    animation: appUploadPulse 1.4s ease-in-out infinite !important;
+    flex-shrink: 0 !important;
+}
+@keyframes appUploadPulse {
+    0%, 100% { transform: scale(0.9); opacity: 0.5; }
+    50% { transform: scale(1.3); opacity: 1; }
+}
 </style>
 
 <!-- Universal Modern Confirmation Modal -->
@@ -266,6 +430,46 @@
         <div class="app-confirm-actions">
             <button type="button" class="btn btn-secondary" id="appConfirmBtnCancel" onclick="closeConfirmModal()">Batal</button>
             <button type="button" class="btn btn-danger" id="appConfirmBtnOk">Ya, Lanjutkan</button>
+        </div>
+    </div>
+</div>
+
+<!-- Universal Modern Upload & Processing Progress Modal -->
+<div id="appUploadProgressModal" class="app-upload-overlay" role="dialog" aria-modal="true" style="display: none;">
+    <div class="app-upload-card">
+        <div class="app-upload-header">
+            <div class="app-upload-icon-wrap" id="uploadProgressIconWrap">
+                <div class="app-upload-spinner" id="uploadProgressSpinner"></div>
+                <div class="app-upload-icon-center" id="uploadProgressIconCenter">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                </div>
+            </div>
+            <div class="app-upload-text-group" style="flex: 1; min-width: 0;">
+                <h3 class="app-upload-title" id="uploadProgressTitle">Mengunggah Berkas...</h3>
+                <p class="app-upload-desc" id="uploadProgressDesc">Mengirim berkas dan data ke server TugasKu...</p>
+            </div>
+        </div>
+
+        <div class="app-upload-progress-section">
+            <div class="app-upload-info-row">
+                <span class="app-upload-percent" id="uploadProgressPercent">0%</span>
+                <span class="app-upload-size" id="uploadProgressSize">0 KB / 0 KB</span>
+            </div>
+            <div class="app-upload-bar-track">
+                <div class="app-upload-bar-fill" id="uploadProgressBarFill" style="width: 0%;"></div>
+            </div>
+            <div class="app-upload-status-hint" id="uploadProgressHint">
+                <span class="app-upload-pulse-dot" id="uploadProgressDot"></span>
+                <span id="uploadProgressHintText">Mengirim berkas ke server...</span>
+            </div>
+        </div>
+
+        <div class="app-upload-actions" id="uploadProgressActions" style="display: none; margin-top: 1.25rem; text-align: right;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="closeUploadProgressModal()">Tutup</button>
         </div>
     </div>
 </div>
@@ -576,11 +780,255 @@
         if (modal && modal.classList.contains('active') && e.target === modal) {
             closeLogoutModal();
         }
-        const confirmModal = document.getElementById('appConfirmModal');
-        if (confirmModal && confirmModal.classList.contains('active') && e.target === confirmModal) {
-            closeConfirmModal();
+    // ==========================================
+    // Universal AJAX Upload with Real-time Progress Bar
+    // ==========================================
+    let lastClickedSubmitButton = null;
+    document.addEventListener('click', function(e) {
+        const btn = e.target.closest('button[type="submit"], input[type="submit"]');
+        if (btn) lastClickedSubmitButton = btn;
+    }, true);
+
+    function formatUploadSize(bytes) {
+        if (!bytes || bytes <= 0) return '0 KB';
+        const k = 1024;
+        const sizes = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return (bytes / Math.pow(k, i)).toFixed(1) + ' ' + sizes[i];
+    }
+
+    function openUploadProgressModal(options) {
+        options = options || {};
+        const modal = document.getElementById('appUploadProgressModal');
+        if (!modal) return;
+
+        const titleEl = document.getElementById('uploadProgressTitle');
+        const descEl = document.getElementById('uploadProgressDesc');
+        const percentEl = document.getElementById('uploadProgressPercent');
+        const sizeEl = document.getElementById('uploadProgressSize');
+        const barFill = document.getElementById('uploadProgressBarFill');
+        const hintText = document.getElementById('uploadProgressHintText');
+        const dot = document.getElementById('uploadProgressDot');
+        const actions = document.getElementById('uploadProgressActions');
+        const iconWrap = document.getElementById('uploadProgressIconWrap');
+        const iconCenter = document.getElementById('uploadProgressIconCenter');
+
+        if (titleEl) titleEl.textContent = options.title || 'Mengunggah Berkas...';
+        if (descEl) descEl.textContent = options.desc || 'Mengirim berkas dan data ke server...';
+        if (percentEl) percentEl.textContent = '0%';
+        if (sizeEl) sizeEl.textContent = options.totalBytes ? ('0 KB / ' + formatUploadSize(options.totalBytes)) : 'Sedang memproses...';
+        if (barFill) {
+            barFill.style.width = '0%';
+            barFill.className = 'app-upload-bar-fill';
         }
-    });
+        if (hintText) hintText.textContent = options.hint || 'Mengirim berkas ke server...';
+        if (dot) dot.style.display = 'inline-block';
+        if (actions) actions.style.display = 'none';
+
+        if (iconWrap) iconWrap.className = 'app-upload-icon-wrap';
+        if (iconCenter) {
+            iconCenter.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>';
+        }
+
+        modal.style.display = 'flex';
+        requestAnimationFrame(() => modal.classList.add('active'));
+        document.body.style.overflow = 'hidden';
+    }
+
+    function updateUploadProgress(percent, loaded, total) {
+        const percentEl = document.getElementById('uploadProgressPercent');
+        const sizeEl = document.getElementById('uploadProgressSize');
+        const barFill = document.getElementById('uploadProgressBarFill');
+
+        if (percentEl) percentEl.textContent = percent + '%';
+        if (sizeEl && total) sizeEl.textContent = formatUploadSize(loaded) + ' / ' + formatUploadSize(total);
+        if (barFill) barFill.style.width = Math.min(100, Math.max(0, percent)) + '%';
+    }
+
+    function setUploadProgressHint(text) {
+        const hintText = document.getElementById('uploadProgressHintText');
+        if (hintText) hintText.textContent = text;
+    }
+
+    function showUploadSuccess(message) {
+        const titleEl = document.getElementById('uploadProgressTitle');
+        const descEl = document.getElementById('uploadProgressDesc');
+        const percentEl = document.getElementById('uploadProgressPercent');
+        const barFill = document.getElementById('uploadProgressBarFill');
+        const hintText = document.getElementById('uploadProgressHintText');
+        const dot = document.getElementById('uploadProgressDot');
+        const iconWrap = document.getElementById('uploadProgressIconWrap');
+        const iconCenter = document.getElementById('uploadProgressIconCenter');
+
+        if (titleEl) titleEl.textContent = 'Berhasil Disimpan!';
+        if (descEl) descEl.textContent = message || 'Data telah berhasil disimpan ke sistem TugasKu.';
+        if (percentEl) percentEl.textContent = '100%';
+        if (barFill) {
+            barFill.style.width = '100%';
+            barFill.classList.add('success');
+        }
+        if (hintText) hintText.textContent = 'Mengalihkan halaman...';
+        if (dot) dot.style.display = 'none';
+
+        if (iconWrap) iconWrap.className = 'app-upload-icon-wrap success';
+        if (iconCenter) {
+            iconCenter.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+        }
+    }
+
+    function showUploadError(message) {
+        const titleEl = document.getElementById('uploadProgressTitle');
+        const descEl = document.getElementById('uploadProgressDesc');
+        const barFill = document.getElementById('uploadProgressBarFill');
+        const hintText = document.getElementById('uploadProgressHintText');
+        const dot = document.getElementById('uploadProgressDot');
+        const actions = document.getElementById('uploadProgressActions');
+        const iconWrap = document.getElementById('uploadProgressIconWrap');
+        const iconCenter = document.getElementById('uploadProgressIconCenter');
+
+        if (titleEl) titleEl.textContent = 'Gagal Menyimpan';
+        if (descEl) descEl.textContent = message || 'Terjadi kesalahan saat memproses data.';
+        if (barFill) barFill.classList.add('error');
+        if (hintText) hintText.textContent = 'Silakan periksa kembali berkas atau input formulir Anda.';
+        if (dot) dot.style.display = 'none';
+        if (actions) actions.style.display = 'block';
+
+        if (iconWrap) iconWrap.className = 'app-upload-icon-wrap error';
+        if (iconCenter) {
+            iconCenter.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+        }
+    }
+
+    function closeUploadProgressModal() {
+        const modal = document.getElementById('appUploadProgressModal');
+        if (modal) {
+            modal.classList.remove('active');
+            setTimeout(() => {
+                modal.style.display = 'none';
+                document.body.style.overflow = '';
+            }, 250);
+        }
+    }
+
+    window.submitFormWithAjaxAndProgress = function(form) {
+        const actionUrl = form.getAttribute('action') || window.location.href;
+        const method = (form.getAttribute('method') || 'POST').toUpperCase();
+        const formData = new FormData(form);
+
+        if (lastClickedSubmitButton && lastClickedSubmitButton.form === form && lastClickedSubmitButton.name) {
+            formData.append(lastClickedSubmitButton.name, lastClickedSubmitButton.value || '');
+        }
+
+        formData.set('ajax', '1');
+
+        let totalBytes = 0;
+        let fileCount = 0;
+        let sampleFileName = '';
+        form.querySelectorAll('input[type="file"]').forEach(input => {
+            if (input.files && input.files.length > 0) {
+                for (let i = 0; i < input.files.length; i++) {
+                    totalBytes += input.files[i].size;
+                    fileCount++;
+                    if (!sampleFileName) sampleFileName = input.files[i].name;
+                }
+            }
+        });
+
+        const hasUpload = fileCount > 0 && totalBytes > 0;
+        openUploadProgressModal({
+            title: hasUpload ? 'Mengunggah Berkas...' : 'Memproses Data...',
+            desc: hasUpload ? (fileCount === 1 ? sampleFileName : (fileCount + ' berkas dipilih')) : 'Mengirim data ke sistem TugasKu',
+            hasFiles: hasUpload,
+            totalBytes: totalBytes
+        });
+
+        const submitBtns = form.querySelectorAll('button[type="submit"], input[type="submit"]');
+        submitBtns.forEach(btn => { btn.disabled = true; });
+
+        const xhr = new XMLHttpRequest();
+        xhr.open(method, actionUrl, true);
+        xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+        xhr.setRequestHeader('Accept', 'application/json, text/javascript, */*; q=0.01');
+
+        xhr.upload.onprogress = function(evt) {
+            if (evt.lengthComputable) {
+                const percent = Math.min(99, Math.round((evt.loaded / evt.total) * 100));
+                updateUploadProgress(percent, evt.loaded, evt.total);
+                if (percent >= 99) {
+                    setUploadProgressHint('Menyimpan data dan memverifikasi berkas...');
+                }
+            }
+        };
+
+        xhr.onload = function() {
+            submitBtns.forEach(btn => { btn.disabled = false; });
+
+            let res = null;
+            try {
+                res = JSON.parse(xhr.responseText);
+            } catch (err) {
+                // If not JSON, check if redirect URL is indicated or response exists
+            }
+
+            if (xhr.status >= 200 && xhr.status < 400) {
+                if (res && res.success === false) {
+                    showUploadError(res.message || 'Gagal memproses data.');
+                    showToast(res.message || 'Gagal memproses data.', 'error');
+                    return;
+                }
+
+                const successMsg = (res && res.message) ? res.message : 'Berhasil diproses!';
+                showUploadSuccess(successMsg);
+                showToast(successMsg, 'success');
+
+                const targetRedirect = (res && res.redirect) ? res.redirect : null;
+                setTimeout(function() {
+                    if (targetRedirect) {
+                        window.location.href = targetRedirect;
+                    } else {
+                        window.location.reload();
+                    }
+                }, 500);
+            } else {
+                const errMsg = (res && res.message) ? res.message : ('Terjadi kesalahan server (' + xhr.status + ')');
+                showUploadError(errMsg);
+                showToast(errMsg, 'error');
+            }
+        };
+
+        xhr.onerror = function() {
+            submitBtns.forEach(btn => { btn.disabled = false; });
+            showUploadError('Gagal menghubungi server. Periksa koneksi internet Anda.');
+            showToast('Koneksi terputus atau gagal terhubung ke server.', 'error');
+        };
+
+        xhr.send(formData);
+    };
+
+    // Global Form Interceptor for AJAX and Progress
+    document.addEventListener('submit', function(e) {
+        const form = e.target;
+        if (!form || form.tagName !== 'FORM') return;
+
+        if (form.dataset.noAjax === 'true') return;
+
+        const hasFileInputs = Array.from(form.querySelectorAll('input[type="file"]')).some(input => input.files && input.files.length > 0);
+        const isMultipart = form.enctype && form.enctype.toLowerCase().includes('multipart');
+        const actionUrl = form.getAttribute('action') || '';
+        const isProsesOrUpload = actionUrl.includes('upload') || actionUrl.includes('proses');
+        const isExplicitAjax = form.dataset.ajax === 'true';
+
+        if (!hasFileInputs && !isMultipart && !isProsesOrUpload && !isExplicitAjax) {
+            return;
+        }
+
+        if (form.checkValidity && !form.checkValidity()) {
+            return;
+        }
+
+        e.preventDefault();
+        submitFormWithAjaxAndProgress(form);
+    }, false);
 </script>
 <script src="<?= BASE_URL ?>/assets/js/app.js"></script>
 <script src="<?= BASE_URL ?>/assets/js/ai-assistant.js"></script>

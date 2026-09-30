@@ -4,7 +4,7 @@ require_once __DIR__ . '/../config.php';
 requireLogin();
 
 $userId = $_SESSION['user_id'];
-$uploadId = (int)($_GET['id'] ?? 0);
+$uploadId = (int)($_GET['id'] ?? ($_GET['amp;id'] ?? 0));
 
 if ($uploadId <= 0) {
     flash('error', 'ID materi tidak valid.');

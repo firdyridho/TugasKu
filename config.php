@@ -332,13 +332,46 @@ function getUser()
     return $stmt->get_result()->fetch_assoc();
 }
 
+function cleanReturnUrl($url)
+{
+    if (empty($url) || !is_string($url)) return '';
+    $url = trim($url);
+    $url = html_entity_decode($url, ENT_QUOTES, 'UTF-8');
+    $url = str_replace('&amp;', '&', $url);
+    if (str_starts_with($url, '/')) {
+        if (preg_match('/[?&]id=(?:0|&|$)/', $url)) {
+            return '';
+        }
+        return $url;
+    }
+    return '';
+}
+
 function redirect($path)
 {
-    if (defined('BASE_URL') && BASE_URL !== '' && str_starts_with($path, BASE_URL)) {
-        header('Location: ' . $path);
-    } else {
-        header('Location: ' . BASE_URL . $path);
+    $path = str_replace('&amp;', '&', $path);
+    $targetUrl = (defined('BASE_URL') && BASE_URL !== '' && str_starts_with($path, BASE_URL)) ? $path : (BASE_URL . $path);
+
+    $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+              || (!empty($_POST['ajax']) || !empty($_GET['ajax']))
+              || (isset($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json'));
+
+    if ($isAjax) {
+        $error = flash('error');
+        $success = flash('success');
+        $info = flash('info');
+
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'success' => empty($error),
+            'message' => $error ?: ($success ?: ($info ?: 'Berhasil diproses')),
+            'status'  => $error ? 'error' : 'success',
+            'redirect' => $targetUrl
+        ]);
+        exit;
     }
+
+    header('Location: ' . $targetUrl);
     exit;
 }
 

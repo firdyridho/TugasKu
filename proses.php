@@ -69,7 +69,7 @@ switch ($action) {
         } else {
             flash('error', 'Gagal memperbarui tugas.');
         }
-        $returnUrl = sanitize($_POST['return'] ?? '');
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
         if (!empty($returnUrl) && str_starts_with($returnUrl, '/')) {
             redirect($returnUrl);
         } else {
@@ -119,7 +119,7 @@ switch ($action) {
     case 'delete_upload':
     case 'delete_materi':
         $uploadId = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
-        $returnUrl = sanitize($_GET['return'] ?? ($_POST['return'] ?? ''));
+        $returnUrl = cleanReturnUrl($_GET['return'] ?? ($_POST['return'] ?? ''));
         $tab = sanitize($_GET['tab'] ?? 'materi');
 
         if ($uploadId <= 0) {
@@ -216,7 +216,7 @@ switch ($action) {
         } else {
             flash('error', 'Gagal memperbarui tugas kuliah.');
         }
-        $returnUrl = sanitize($_POST['return'] ?? '');
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
         if (!empty($returnUrl) && str_starts_with($returnUrl, '/')) {
             redirect($returnUrl);
         } else {
@@ -466,7 +466,7 @@ switch ($action) {
     case 'delete_course_task':
         $taskId = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
         $courseId = (int)($_GET['course_id'] ?? ($_POST['course_id'] ?? 0));
-        $returnUrl = sanitize($_GET['return'] ?? ($_POST['return'] ?? ''));
+        $returnUrl = cleanReturnUrl($_GET['return'] ?? ($_POST['return'] ?? ''));
 
         if ($courseId <= 0 && $taskId > 0) {
             $tRow = $conn->query("SELECT course_id FROM course_tasks WHERE id = $taskId AND user_id = $userId")->fetch_assoc();
@@ -495,7 +495,7 @@ switch ($action) {
     case 'delete_org_task':
         $taskId = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
         $orgId = (int)($_GET['org_id'] ?? ($_POST['org_id'] ?? 0));
-        $returnUrl = sanitize($_GET['return'] ?? ($_POST['return'] ?? ''));
+        $returnUrl = cleanReturnUrl($_GET['return'] ?? ($_POST['return'] ?? ''));
 
         if ($orgId <= 0 && $taskId > 0) {
             $tRow = $conn->query("SELECT org_id FROM org_tasks WHERE id = $taskId AND user_id = $userId")->fetch_assoc();
@@ -525,7 +525,7 @@ switch ($action) {
         $type = sanitize($_POST['type'] ?? 'course');
         $taskId = (int)($_POST['id'] ?? 0);
         $catatan = sanitize($_POST['catatan'] ?? '');
-        $returnUrl = sanitize($_POST['return'] ?? '');
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
 
         if ($type === 'org') {
             $stmt = $conn->prepare("UPDATE org_tasks SET catatan = ? WHERE id = ? AND user_id = ?");
@@ -548,7 +548,7 @@ switch ($action) {
     case 'save_upload_note':
         $id = (int)($_POST['id'] ?? 0);
         $catatan = sanitize($_POST['catatan'] ?? '');
-        $returnUrl = sanitize($_POST['return'] ?? '/dashboard/');
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '/dashboard/');
 
         $stmt = $conn->prepare("UPDATE uploads SET catatan = ? WHERE id = ? AND user_id = ?");
         $stmt->bind_param('sii', $catatan, $id, $userId);
@@ -582,7 +582,7 @@ switch ($action) {
         $judul = sanitize($_POST['judul'] ?? '');
         $linkSoal = trim($_POST['link_soal'] ?? '');
         $linkJawaban = trim($_POST['link_jawaban'] ?? '');
-        $returnUrl = sanitize($_POST['return'] ?? '');
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
 
         // Upload Direktori
         $uploadDir = __DIR__ . '/uploads/';
@@ -645,9 +645,9 @@ switch ($action) {
         }
 
         if (empty($returnUrl) || !str_starts_with($returnUrl, '/')) {
-            if ($taskType === 'course' && $taskId) {
+            if ($taskType === 'course' && !empty($taskId) && $taskId > 0) {
                 $returnUrl = '/tugas/detail?type=course&id=' . $taskId;
-            } elseif ($courseId) {
+            } elseif (!empty($courseId) && $courseId > 0) {
                 $returnUrl = '/kuliah/detail?id=' . $courseId . '&tab=files';
             } else {
                 $returnUrl = '/dashboard/';
@@ -665,7 +665,7 @@ switch ($action) {
         $judul = sanitize($_POST['judul'] ?? '');
         $linkSoal = trim($_POST['link_soal'] ?? '');
         $linkJawaban = trim($_POST['link_jawaban'] ?? '');
-        $returnUrl = sanitize($_POST['return'] ?? '');
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
 
         // Support updating task link
         $hasTaskInput = isset($_POST['task_id']) || isset($_POST['course_task_id']);
@@ -762,7 +762,7 @@ switch ($action) {
         $id = (int)($_POST['id'] ?? 0);
         $taskId = !empty($_POST['task_id']) ? (int)$_POST['task_id'] : (!empty($_POST['course_task_id']) ? (int)$_POST['course_task_id'] : null);
         $taskType = !empty($taskId) ? sanitize($_POST['task_type'] ?? 'course') : 'none';
-        $returnUrl = sanitize($_POST['return'] ?? '');
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
 
         if ($id > 0) {
             $stmt = $conn->prepare("UPDATE study_questions SET task_type = ?, task_id = ? WHERE id = ? AND user_id = ?");
@@ -798,7 +798,7 @@ switch ($action) {
             }
         }
         $catatan = isset($_POST['catatan']) ? sanitize($_POST['catatan']) : null;
-        $returnUrl = sanitize($_POST['return'] ?? '');
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
 
         if ($id > 0) {
             if ($catatan !== null) {
@@ -841,7 +841,7 @@ switch ($action) {
                 $courseTaskId = null;
             }
         }
-        $returnUrl = sanitize($_POST['return'] ?? '');
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
 
         if ($id <= 0 || empty($judul)) {
             flash('error', 'Judul materi wajib diisi.');
@@ -946,7 +946,7 @@ switch ($action) {
     case 'save_materi_note':
         $id = (int)($_POST['id'] ?? 0);
         $catatan = sanitize($_POST['catatan'] ?? '');
-        $returnUrl = sanitize($_POST['return'] ?? '');
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
 
         if ($id > 0) {
             $stmt = $conn->prepare("UPDATE uploads SET catatan = ? WHERE id = ? AND user_id = ?");
@@ -998,7 +998,7 @@ switch ($action) {
         $id = (int)($_POST['id'] ?? 0);
         $linkTitle = sanitize($_POST['link_title'] ?? '');
         $linkUrl = trim($_POST['link_url'] ?? '');
-        $returnUrl = sanitize($_POST['return'] ?? '');
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
 
         if ($id > 0 && !empty($linkUrl)) {
             if (!preg_match('~^(?:f|ht)tps?://~i', $linkUrl)) {
@@ -1064,7 +1064,7 @@ switch ($action) {
     case 'delete_materi_extra_link':
         $id = (int)($_POST['id'] ?? ($_GET['id'] ?? 0));
         $linkId = sanitize($_POST['link_id'] ?? ($_GET['link_id'] ?? ''));
-        $returnUrl = sanitize($_POST['return'] ?? ($_GET['return'] ?? ''));
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? ($_GET['return'] ?? ''));
 
         if ($id > 0 && !empty($linkId)) {
             $existing = $conn->query("SELECT extra_links FROM uploads WHERE id = $id AND user_id = $userId")->fetch_assoc();
@@ -1119,7 +1119,7 @@ switch ($action) {
 
     case 'delete_question':
         $id = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
-        $returnUrl = sanitize($_GET['return'] ?? ($_POST['return'] ?? ''));
+        $returnUrl = cleanReturnUrl($_GET['return'] ?? ($_POST['return'] ?? ''));
 
         if ($id > 0) {
             $stmt = $conn->prepare("DELETE FROM study_questions WHERE id = ? AND user_id = ?");
@@ -1141,7 +1141,7 @@ switch ($action) {
         $konten = sanitize($_POST['konten'] ?? '');
         $linkUrl = trim($_POST['link_url'] ?? ($_POST['file_url'] ?? ''));
         $tanggal = !empty($_POST['tanggal']) ? sanitize($_POST['tanggal']) : date('Y-m-d');
-        $returnUrl = sanitize($_POST['return'] ?? '');
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
 
         $orgCheck = $conn->query("SELECT id FROM organisations WHERE id = $orgId AND user_id = $userId")->fetch_assoc();
         if (!$orgCheck || empty($judul)) {
@@ -1176,7 +1176,7 @@ switch ($action) {
         $konten = sanitize($_POST['konten'] ?? '');
         $linkUrl = trim($_POST['link_url'] ?? ($_POST['file_url'] ?? ''));
         $tanggal = !empty($_POST['tanggal']) ? sanitize($_POST['tanggal']) : date('Y-m-d');
-        $returnUrl = sanitize($_POST['return'] ?? '');
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
 
         if ($id <= 0 || empty($judul)) {
             flash('error', 'Data materi / notulensi tidak valid.');
@@ -1205,7 +1205,7 @@ switch ($action) {
     case 'delete_org_material':
         $id = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
         $orgId = (int)($_GET['org_id'] ?? ($_POST['org_id'] ?? 0));
-        $returnUrl = sanitize($_GET['return'] ?? ($_POST['return'] ?? ''));
+        $returnUrl = cleanReturnUrl($_GET['return'] ?? ($_POST['return'] ?? ''));
 
         if ($id > 0) {
             $deleted = false;
