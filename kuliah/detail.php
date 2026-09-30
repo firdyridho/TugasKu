@@ -442,7 +442,7 @@ function fileIcon($mime, $linkUrl = '') {
             <div class="upload-file-card materi-card-item" data-materi-type="<?= $isLinked ? 'linked' : 'general' ?>">
                 <div class="upload-file-icon type-materi"><?= fileIcon($f['mime_type'], $f['link_url'] ?? '') ?></div>
                 <div class="upload-file-info">
-                    <div class="upload-file-title"><?= htmlspecialchars($f['judul']) ?></div>
+                    <div class="upload-file-title"><a href="<?= BASE_URL ?>/materi/detail?id=<?= $f['id'] ?>" style="color: inherit; text-decoration: none;" title="Buka Detail Materi"><?= htmlspecialchars($f['judul']) ?></a></div>
                     <div class="upload-file-meta">
                         <span><?= htmlspecialchars($f['nama_file'] ?: ($isUrl ? 'Tautan Online' : 'Berkas')) ?></span>
                         <span><?= $isUrl ? 'Tautan / Link' : formatFileSize($f['ukuran_file']) ?></span>
@@ -484,33 +484,14 @@ function fileIcon($mime, $linkUrl = '') {
                     <?php endif; ?>
                 </div>
                 <div class="upload-file-actions">
-                                        <a href="<?= BASE_URL ?>/materi/detail?id=<?= $f['id'] ?>" class="btn btn-primary-ghost btn-sm" title="Buka Detail Materi, Video &amp; Catatan">
+                    <a href="<?= BASE_URL ?>/materi/detail?id=<?= $f['id'] ?>" class="btn btn-primary-ghost btn-sm" title="Buka Detail Materi">
                         Detail
                     </a>
-                    <a href="<?= BASE_URL ?>/materi/detail?id=<?= $f['id'] ?>&edit=1" class="btn btn-ghost btn-sm" title="Edit Materi, Video, Berkas &amp; Tautan">
+                    <a href="<?= BASE_URL ?>/materi/detail?id=<?= $f['id'] ?>&edit=1" class="btn btn-ghost btn-sm" title="Edit Materi">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                         Edit
                     </a>
-                    <button type="button" class="btn btn-ghost btn-sm" onclick="openLinkMateriModal(<?= $f['id'] ?>, <?= !empty($f['course_task_id']) ? (int)$f['course_task_id'] : 'null' ?>, '<?= htmlspecialchars(addslashes($f['judul']), ENT_QUOTES) ?>')" title="Tautkan berkas materi ke tugas tertentu">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-                        <?= $isLinked ? 'Ubah Tautan' : 'Tautkan Tugas' ?>
-                    </button>
-                    <button type="button" class="btn btn-ghost btn-sm" onclick="openEditNoteModal(<?= $f['id'] ?>, <?= htmlspecialchars(json_encode($f['catatan'] ?? ''), ENT_QUOTES, 'UTF-8') ?>)" title="Tambah/Ubah Catatan">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                        Catatan
-                    </button>
-                    <?php if ($isUrl): ?>
-                        <a href="<?= htmlspecialchars($targetLink) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" title="Buka Tautan Materi">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                            Buka Link
-                        </a>
-                    <?php else: ?>
-                        <a href="<?= BASE_URL ?>/download?id=<?= $f['id'] ?>" class="btn btn-secondary btn-sm" title="Download">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                            Unduh
-                        </a>
-                    <?php endif; ?>
-                    <a href="<?= BASE_URL ?>/proses?action=delete_upload&id=<?= $f['id'] ?>&course_id=<?= $courseId ?>&tab=materi" class="btn btn-danger-ghost btn-sm" onclick="return confirm('Hapus berkas/tautan ini?')">Hapus</a>
+                    <a href="<?= BASE_URL ?>/proses?action=delete_upload&id=<?= $f['id'] ?>&course_id=<?= $courseId ?>&tab=materi" class="btn btn-danger-ghost btn-sm" onclick="return confirm('Hapus materi &quot;<?= htmlspecialchars(addslashes($f['judul']), ENT_QUOTES) ?>&quot; secara permanen?')">Hapus</a>
                 </div>
             </div>
         <?php endforeach; ?>

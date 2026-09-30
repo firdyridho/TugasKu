@@ -552,48 +552,17 @@ function formatDetailFileSize($bytes) {
                                 </span>
                             </div>
 
-                            <div style="display: flex; gap: 0.25rem; flex-shrink: 0; align-items: center; flex-wrap: wrap;">
-                                <a href="<?= BASE_URL ?>/materi/detail?id=<?= $m['id'] ?>" class="btn btn-primary-ghost btn-sm" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" title="Buka Detail Materi, Video &amp; Catatan">
+                            <div style="display: flex; gap: 0.35rem; flex-shrink: 0; align-items: center; flex-wrap: wrap;">
+                                <a href="<?= BASE_URL ?>/materi/detail?id=<?= $m['id'] ?>" class="btn btn-primary-ghost btn-sm" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" title="Buka Detail Materi">
                                     Detail
                                 </a>
-
-                                <?php if ($isUrl): ?>
-                                    <a href="<?= htmlspecialchars($m['link_url']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" title="Buka Tautan Eksternal">
-                                        Buka
-                                    </a>
-                                <?php else: ?>
-                                    <a href="<?= BASE_URL ?>/download?id=<?= $m['id'] ?>" class="btn btn-secondary btn-sm" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" title="Unduh Berkas Fisik">
-                                        Unduh
-                                    </a>
-                                <?php endif; ?>
-
-                                <?php if ($isTaskSpecific): ?>
-                                    <form method="POST" action="<?= BASE_URL ?>/proses" style="display: inline;" onsubmit="return confirm('Lepas tautan berkas ini dari tugas? Berkas tetap tersimpan sebagai materi umum kuliah.');">
-                                        <input type="hidden" name="action" value="link_upload_task">
-                                        <input type="hidden" name="id" value="<?= $m['id'] ?>">
-                                        <input type="hidden" name="course_task_id" value="">
-                                        <input type="hidden" name="org_task_id" value="">
-                                        <input type="hidden" name="return" value="/tugas/detail?type=<?= $type ?>&id=<?= $taskId ?>">
-                                        <button type="submit" class="btn btn-ghost btn-sm" style="padding: 0.25rem 0.4rem;" title="Lepas Tautan Khusus Tugas">
-                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                                        </button>
-                                    </form>
-                                <?php else: ?>
-                                    <form method="POST" action="<?= BASE_URL ?>/proses" style="display: inline;">
-                                        <input type="hidden" name="action" value="link_upload_task">
-                                        <input type="hidden" name="id" value="<?= $m['id'] ?>">
-                                        <input type="hidden" name="course_task_id" value="<?= $type === 'course' ? $taskId : '' ?>">
-                                        <input type="hidden" name="org_task_id" value="<?= $type === 'org' ? $taskId : '' ?>">
-                                        <input type="hidden" name="return" value="/tugas/detail?type=<?= $type ?>&id=<?= $taskId ?>">
-                                        <button type="submit" class="btn btn-ghost btn-sm" style="padding: 0.25rem 0.45rem; font-size: 0.72rem; color: var(--accent);" title="Tautkan berkas ini khusus ke tugas ini">
-                                            Tautkan
-                                        </button>
-                                    </form>
-                                <?php endif; ?>
-
+                                <a href="<?= BASE_URL ?>/materi/detail?id=<?= $m['id'] ?>&edit=1" class="btn btn-ghost btn-sm" style="padding: 0.25rem 0.45rem; font-size: 0.75rem;" title="Edit Materi">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                                    Edit
+                                </a>
                                 <a href="<?= BASE_URL ?>/proses?action=delete_upload&id=<?= $m['id'] ?>&return=<?= urlencode('/tugas/detail?type=' . $type . '&id=' . $taskId) ?>" 
-                                   class="btn btn-danger-ghost btn-sm" style="padding: 0.25rem 0.4rem;" onclick="return confirm('Hapus berkas/materi ini secara permanen?')" title="Hapus Materi">
-                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                   class="btn btn-danger-ghost btn-sm" style="padding: 0.25rem 0.45rem; font-size: 0.75rem;" onclick="return confirm('Hapus materi &quot;<?= htmlspecialchars(addslashes($m['judul']), ENT_QUOTES) ?>&quot; secara permanen?')" title="Hapus Materi">
+                                    Hapus
                                 </a>
                             </div>
                         </div>
