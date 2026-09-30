@@ -16,10 +16,11 @@ if (!$org) {
 // Handle Delete Task
 if (isset($_GET['delete_task'])) {
     $taskId = (int)$_GET['delete_task'];
+    $conn->query("UPDATE uploads SET org_task_id = NULL WHERE org_task_id = $taskId AND user_id = $userId");
+    $conn->query("DELETE FROM study_questions WHERE task_type = 'org' AND task_id = $taskId AND user_id = $userId");
     $conn->query("DELETE FROM org_tasks WHERE id = $taskId AND user_id = $userId");
     flash('success', 'Tugas organisasi berhasil dihapus.');
-    header('Location: ' . BASE_URL . '/organisasi/detail?id=' . $orgId . '&tab=tugas');
-    exit;
+    redirect('/organisasi/detail?id=' . $orgId . '&tab=tugas');
 }
 
 // Filter Status Tugas

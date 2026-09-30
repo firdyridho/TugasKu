@@ -15,8 +15,7 @@ if (isset($_GET['delete'])) {
     $id = (int)$_GET['delete'];
     $conn->query("DELETE FROM schedules WHERE id = $id AND user_id = $userId");
     flash('success', 'Jadwal kegiatan berhasil dihapus.');
-    header('Location: ' . BASE_URL . '/jadwal/?tab=rutin');
-    exit;
+    redirect('/jadwal/?tab=rutin');
 }
 
 // Indonesian Date & Day Mappings

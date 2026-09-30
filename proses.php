@@ -473,11 +473,13 @@ switch ($action) {
             if ($tRow) $courseId = (int)$tRow['course_id'];
         }
 
+        // Bersihkan relasi uploads dan study_questions sebelum hapus tugas
+        $conn->query("UPDATE uploads SET course_task_id = NULL WHERE course_task_id = $taskId AND user_id = $userId");
+        $conn->query("DELETE FROM study_questions WHERE (course_task_id = $taskId OR (task_type = 'course' AND task_id = $taskId)) AND user_id = $userId");
+
         $stmt = $conn->prepare("DELETE FROM course_tasks WHERE id = ? AND user_id = ?");
         $stmt->bind_param('ii', $taskId, $userId);
         if ($stmt->execute()) {
-            $conn->query("UPDATE uploads SET course_task_id = NULL WHERE course_task_id = $taskId AND user_id = $userId");
-            $conn->query("DELETE FROM study_questions WHERE (course_task_id = $taskId OR (task_type = 'course' AND task_id = $taskId)) AND user_id = $userId");
             flash('success', 'Tugas kuliah berhasil dihapus.');
         } else {
             flash('error', 'Gagal menghapus tugas kuliah.');
@@ -500,11 +502,13 @@ switch ($action) {
             if ($tRow) $orgId = (int)$tRow['org_id'];
         }
 
+        // Bersihkan relasi uploads dan study_questions sebelum hapus tugas
+        $conn->query("UPDATE uploads SET org_task_id = NULL WHERE org_task_id = $taskId AND user_id = $userId");
+        $conn->query("DELETE FROM study_questions WHERE task_type = 'org' AND task_id = $taskId AND user_id = $userId");
+
         $stmt = $conn->prepare("DELETE FROM org_tasks WHERE id = ? AND user_id = ?");
         $stmt->bind_param('ii', $taskId, $userId);
         if ($stmt->execute()) {
-            $conn->query("UPDATE uploads SET org_task_id = NULL WHERE org_task_id = $taskId AND user_id = $userId");
-            $conn->query("DELETE FROM study_questions WHERE task_type = 'org' AND task_id = $taskId AND user_id = $userId");
             flash('success', 'Tugas organisasi berhasil dihapus.');
         } else {
             flash('error', 'Gagal menghapus tugas organisasi.');

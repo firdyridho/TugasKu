@@ -8,10 +8,12 @@ $userId = $_SESSION['user_id'];
 // Handle delete
 if (isset($_GET['delete'])) {
     $id = (int)$_GET['delete'];
+    $conn->query("UPDATE uploads SET org_id = NULL WHERE org_id = $id AND user_id = $userId");
+    $conn->query("DELETE FROM org_materials WHERE org_id = $id AND user_id = $userId");
+    $conn->query("DELETE FROM study_questions WHERE org_id = $id AND user_id = $userId");
     $conn->query("DELETE FROM organisations WHERE id = $id AND user_id = $userId");
     flash('success', 'Organisasi berhasil dihapus.');
-    header('Location: ' . BASE_URL . '/organisasi/');
-    exit;
+    redirect('/organisasi/');
 }
 
 $organisations = $conn->query("

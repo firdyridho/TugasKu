@@ -15,10 +15,11 @@ if (!$course) {
 
 if (isset($_GET['delete_task'])) {
     $taskId = (int)$_GET['delete_task'];
+    $conn->query("UPDATE uploads SET course_task_id = NULL WHERE course_task_id = $taskId AND user_id = $userId");
+    $conn->query("DELETE FROM study_questions WHERE (course_task_id = $taskId OR (task_type = 'course' AND task_id = $taskId)) AND user_id = $userId");
     $conn->query("DELETE FROM course_tasks WHERE id = $taskId AND user_id = $userId");
     flash('success', 'Tugas kuliah berhasil dihapus.');
-    header('Location: ' . BASE_URL . '/kuliah/detail?id=' . $courseId . '&tab=tugas');
-    exit;
+    redirect('/kuliah/detail?id=' . $courseId . '&tab=tugas');
 }
 
 $filter = $_GET['filter'] ?? 'all';

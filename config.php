@@ -16,7 +16,7 @@ if (session_status() === PHP_SESSION_NONE) {
 date_default_timezone_set('Asia/Jakarta');
 
 // Versioning for static asset cache-busting
-if (!defined('APP_VERSION')) define('APP_VERSION', '2.8.0');
+if (!defined('APP_VERSION')) define('APP_VERSION', '2.9.0');
 
 // Load local/hosting configuration if present (e.g. on live web server)
 if (file_exists(__DIR__ . '/config_local.php')) {
@@ -334,7 +334,11 @@ function getUser()
 
 function redirect($path)
 {
-    header('Location: ' . BASE_URL . $path);
+    if (defined('BASE_URL') && BASE_URL !== '' && str_starts_with($path, BASE_URL)) {
+        header('Location: ' . $path);
+    } else {
+        header('Location: ' . BASE_URL . $path);
+    }
     exit;
 }
 
