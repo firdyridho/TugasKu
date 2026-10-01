@@ -7081,3 +7081,194 @@ html, body {
     background: var(--accent);
     width: 100%;
 }
+
+/* ============================================================
+   RESPONSIVE TEXT TRUNCATION & MOBILE OPTIMIZATIONS
+   ============================================================ */
+.truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+}
+
+.truncate-1 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    display: inline-block;
+    max-width: 100%;
+    vertical-align: middle;
+}
+
+.truncate-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    word-break: break-word;
+}
+
+.truncate-3 {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    word-break: break-word;
+}
+
+/* Detail page headers & metadata */
+.page-header h1 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+}
+
+/* Task items */
+.task-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.task-item .task-content {
+    flex: 1 1 280px;
+    min-width: 0;
+}
+
+.task-item .task-content h4 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+}
+
+.task-place-badge {
+    max-width: 220px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.task-place-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 180px;
+}
+
+/* Materi cards */
+.upload-file-card {
+    min-width: 0;
+}
+
+.upload-file-info {
+    min-width: 0;
+    overflow: hidden;
+}
+
+.upload-file-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+}
+
+.upload-file-meta {
+    overflow: hidden;
+    max-width: 100%;
+}
+
+/* Question cards */
+.question-card {
+    min-width: 0;
+    overflow: hidden;
+}
+
+.question-card-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+}
+
+.question-q-text {
+    word-break: break-word;
+    overflow-wrap: break-word;
+}
+
+/* History items */
+.upload-history-item {
+    min-width: 0;
+}
+
+.upload-history-info {
+    min-width: 0;
+    overflow: hidden;
+}
+
+.upload-history-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+}
+
+/* Mobile responsive adjustments */
+@media (max-width: 768px) {
+    .page-header h1 {
+        font-size: 1.35rem;
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+    }
+
+    .upload-file-card {
+        flex-wrap: wrap;
+        padding: 0.85rem 1rem;
+        gap: 0.75rem;
+    }
+
+    .upload-file-actions {
+        width: 100%;
+        justify-content: flex-end;
+        border-top: 1px solid var(--border);
+        padding-top: 0.5rem;
+        margin-top: 0.25rem;
+    }
+
+    .upload-history-item {
+        flex-wrap: wrap;
+        padding: 0.85rem 1rem;
+    }
+
+    .upload-history-actions {
+        width: 100%;
+        justify-content: flex-end;
+        border-top: 1px solid var(--border);
+        padding-top: 0.5rem;
+        margin-top: 0.25rem;
+    }
+
+    .task-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.75rem;
+    }
+
+    .task-item > div:last-child {
+        width: 100%;
+        justify-content: space-between;
+    }
+}
+

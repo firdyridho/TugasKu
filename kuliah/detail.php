@@ -18,6 +18,11 @@ if (isset($_GET['delete_task'])) {
     $conn->query("UPDATE uploads SET course_task_id = NULL WHERE course_task_id = $taskId AND user_id = $userId");
     $conn->query("DELETE FROM study_questions WHERE (course_task_id = $taskId OR (task_type = 'course' AND task_id = $taskId)) AND user_id = $userId");
     $conn->query("DELETE FROM course_tasks WHERE id = $taskId AND user_id = $userId");
+    if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) || isset($_GET['ajax'])) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => true, 'message' => 'Tugas kuliah berhasil dihapus.', 'redirect' => '/kuliah/detail?id=' . $courseId . '&tab=tugas']);
+        exit;
+    }
     flash('success', 'Tugas kuliah berhasil dihapus.');
     redirect('/kuliah/detail?id=' . $courseId . '&tab=tugas');
 }
@@ -202,15 +207,15 @@ function fileIcon($mime, $linkUrl = '') {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
             Kembali ke Jadwal Kuliah
         </a>
-        <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-            <h1><?= htmlspecialchars($course['nama_mk']) ?></h1>
+        <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; max-width: 100%;">
+            <h1 class="truncate" style="margin: 0; max-width: 600px;" title="<?= htmlspecialchars($course['nama_mk']) ?>"><?= htmlspecialchars($course['nama_mk']) ?></h1>
             <span class="badge badge-blue"><?= ucfirst($course['hari']) ?></span>
             <span class="badge badge-gray"><?= substr($course['jam_mulai'], 0, 5) ?> - <?= substr($course['jam_selesai'], 0, 5) ?> WIB</span>
             <?php if ($course['kelas']): ?>
                 <span class="badge badge-purple">Kelas <?= htmlspecialchars($course['kelas']) ?></span>
             <?php endif; ?>
         </div>
-        <p style="margin-top: 0.35rem;">
+        <p style="margin-top: 0.35rem;" class="truncate" title="<?= htmlspecialchars($course['dosen'] ?: 'Dosen belum ditentukan') ?> &bull; Ruang <?= htmlspecialchars($course['ruang'] ?: 'TBA') ?>">
             <?= htmlspecialchars($course['dosen'] ?: 'Dosen belum ditentukan') ?> 
             &bull; Ruang <?= htmlspecialchars($course['ruang'] ?: 'TBA') ?>
         </p>
@@ -330,11 +335,11 @@ function fileIcon($mime, $linkUrl = '') {
                     <?= $statusLabel ?>
                 </a>
 
-                <div class="task-content <?= $isDone ? 'task-item-done' : '' ?>">
+                <div class="task-content <?= $isDone ? 'task-item-done' : '' ?>" style="min-width: 0;">
                     <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.25rem;">
-                        <h4 style="margin: 0;"><?= htmlspecialchars($task['judul']) ?></h4>
+                        <h4 style="margin: 0; max-width: 100%;" class="truncate" title="<?= htmlspecialchars($task['judul']) ?>"><?= htmlspecialchars($task['judul']) ?></h4>
                         <?php if ($qCount > 0 || $uCount > 0): ?>
-                            <span class="badge badge-purple" style="font-size: 0.7rem; padding: 1px 7px;" title="Ada soal & berkas terhubung ke tugas ini">
+                            <span class="badge badge-purple" style="font-size: 0.7rem; padding: 1px 7px; flex-shrink: 0;" title="Ada soal & berkas terhubung ke tugas ini">
                                 <?= $qCount > 0 ? $qCount . ' Soal & Jawaban' : '' ?>
                                 <?= ($qCount > 0 && $uCount > 0) ? ' &bull; ' : '' ?>
                                 <?= $uCount > 0 ? $uCount . ' Berkas' : '' ?>
@@ -342,7 +347,7 @@ function fileIcon($mime, $linkUrl = '') {
                         <?php endif; ?>
                     </div>
                     <?php if ($task['deskripsi']): ?>
-                        <p title="<?= htmlspecialchars($task['deskripsi']) ?>"><?= htmlspecialchars(preg_replace('/\\s+/', ' ', trim($task['deskripsi']))) ?></p>
+                        <p class="truncate-2" title="<?= htmlspecialchars($task['deskripsi']) ?>"><?= htmlspecialchars(preg_replace('/\\s+/', ' ', trim($task['deskripsi']))) ?></p>
                     <?php endif; ?>
                 </div>
 
@@ -358,14 +363,14 @@ function fileIcon($mime, $linkUrl = '') {
                         $isUrl = preg_match('~^https?://~i', $tp);
                     ?>
                         <?php if ($isUrl): ?>
-                            <a href="<?= htmlspecialchars($tp) ?>" target="_blank" rel="noopener noreferrer" class="task-place-badge is-link" title="Buka Tautan: <?= htmlspecialchars($tp) ?>">
+                            <a href="<?= htmlspecialchars($tp) ?>" target="_blank" rel="noopener noreferrer" class="task-place-badge is-link" title="Buka Tautan: <?= htmlspecialchars($tp) ?>" style="max-width: 180px;">
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-                                <span class="task-place-text"><?= htmlspecialchars($tp) ?></span>
+                                <span class="task-place-text truncate-1"><?= htmlspecialchars($tp) ?></span>
                             </a>
                         <?php else: ?>
-                            <span class="task-place-badge" title="Tempat Pengumpulan: <?= htmlspecialchars($tp) ?>">
+                            <span class="task-place-badge" title="Tempat Pengumpulan: <?= htmlspecialchars($tp) ?>" style="max-width: 180px;">
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                                <span class="task-place-text"><?= htmlspecialchars($tp) ?></span>
+                                <span class="task-place-text truncate-1"><?= htmlspecialchars($tp) ?></span>
                             </span>
                         <?php endif; ?>
                     <?php endif; ?>
@@ -379,7 +384,7 @@ function fileIcon($mime, $linkUrl = '') {
                                 onclick="openEditCourseTaskModal(this)" title="Edit Tugas">
                             Edit
                         </button>
-                        <a href="?id=<?= $courseId ?>&delete_task=<?= $task['id'] ?>&tab=tugas" class="btn btn-danger-ghost btn-sm" onclick="return confirm('Hapus tugas ini?')">Hapus</a>
+                        <a href="?id=<?= $courseId ?>&delete_task=<?= $task['id'] ?>&tab=tugas" class="btn btn-danger-ghost btn-sm" data-confirm="Hapus tugas &quot;<?= htmlspecialchars(addslashes($task['judul']), ENT_QUOTES) ?>&quot; secara permanen?">Hapus</a>
                     </div>
                 </div>
             </div>
@@ -441,10 +446,10 @@ function fileIcon($mime, $linkUrl = '') {
         ?>
             <div class="upload-file-card materi-card-item" data-materi-type="<?= $isLinked ? 'linked' : 'general' ?>">
                 <div class="upload-file-icon type-materi"><?= fileIcon($f['mime_type'], $f['link_url'] ?? '') ?></div>
-                <div class="upload-file-info">
-                    <div class="upload-file-title"><a href="<?= BASE_URL ?>/materi/detail?id=<?= $f['id'] ?>" style="color: inherit; text-decoration: none;" title="Buka Detail Materi"><?= htmlspecialchars($f['judul']) ?></a></div>
+                <div class="upload-file-info" style="min-width: 0;">
+                    <div class="upload-file-title truncate" title="<?= htmlspecialchars($f['judul']) ?>"><a href="<?= BASE_URL ?>/materi/detail?id=<?= $f['id'] ?>" style="color: inherit; text-decoration: none;" title="Buka Detail Materi"><?= htmlspecialchars($f['judul']) ?></a></div>
                     <div class="upload-file-meta">
-                        <span><?= htmlspecialchars($f['nama_file'] ?: ($isUrl ? 'Tautan Online' : 'Berkas')) ?></span>
+                        <span class="truncate-1" style="max-width: 200px;" title="<?= htmlspecialchars($f['nama_file'] ?: '') ?>"><?= htmlspecialchars($f['nama_file'] ?: ($isUrl ? 'Tautan Online' : 'Berkas')) ?></span>
                         <span><?= $isUrl ? 'Tautan / Link' : formatFileSize($f['ukuran_file']) ?></span>
                         <span><?= date('d M Y', strtotime($f['created_at'])) ?></span>
                     </div>
@@ -452,7 +457,7 @@ function fileIcon($mime, $linkUrl = '') {
                     <!-- Keterhubungan dengan Tugas -->
                     <div style="margin-top: 0.45rem; display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
                         <?php if ($isLinked): ?>
-                            <a href="<?= BASE_URL ?>/tugas/detail?type=course&id=<?= $f['course_task_id'] ?>" class="badge badge-blue" style="font-size: 0.72rem; text-decoration: none;" title="Buka Detail Tugas terkait">
+                            <a href="<?= BASE_URL ?>/tugas/detail?type=course&id=<?= $f['course_task_id'] ?>" class="badge badge-blue truncate-1" style="font-size: 0.72rem; text-decoration: none; max-width: 240px;" title="Buka Detail Tugas: <?= htmlspecialchars($f['task_judul'] ?? '') ?>">
                                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                                 Tugas: <?= htmlspecialchars(mb_strimwidth($f['task_judul'] ?? 'Tugas Kuliah', 0, 24, '...')) ?>
                             </a>
@@ -470,7 +475,7 @@ function fileIcon($mime, $linkUrl = '') {
 
                     <?php if ($isUrl): ?>
                         <div style="font-size: 0.78rem; color: var(--accent); margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px;">
-                            <a href="<?= htmlspecialchars($targetLink) ?>" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: underline;">
+                            <a href="<?= htmlspecialchars($targetLink) ?>" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: underline;" title="<?= htmlspecialchars($targetLink) ?>">
                                 <?= htmlspecialchars($targetLink) ?>
                             </a>
                         </div>
@@ -479,7 +484,7 @@ function fileIcon($mime, $linkUrl = '') {
                     <?php if (!empty($f['catatan'])): ?>
                         <div style="margin-top: 0.6rem; padding: 0.45rem 0.75rem; background: var(--surface); border-left: 3px solid var(--accent); border-radius: 6px; font-size: 0.8rem; color: var(--text-secondary); line-height: 1.45;">
                             <strong style="color: var(--text-primary);"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 3px;"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg> Catatan:</strong>
-                            <div><?= nl2br(htmlspecialchars($f['catatan'])) ?></div>
+                            <div class="truncate-2" title="<?= htmlspecialchars($f['catatan']) ?>"><?= nl2br(htmlspecialchars($f['catatan'])) ?></div>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -491,7 +496,7 @@ function fileIcon($mime, $linkUrl = '') {
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                         Edit
                     </a>
-                    <a href="<?= BASE_URL ?>/proses?action=delete_upload&id=<?= $f['id'] ?>&course_id=<?= $courseId ?>&tab=materi" class="btn btn-danger-ghost btn-sm" onclick="return confirm('Hapus materi &quot;<?= htmlspecialchars(addslashes($f['judul']), ENT_QUOTES) ?>&quot; secara permanen?')">Hapus</a>
+                    <a href="<?= BASE_URL ?>/proses?action=delete_upload&id=<?= $f['id'] ?>&course_id=<?= $courseId ?>&tab=materi" class="btn btn-danger-ghost btn-sm" data-confirm="Hapus materi &quot;<?= htmlspecialchars(addslashes($f['judul']), ENT_QUOTES) ?>&quot; secara permanen?">Hapus</a>
                 </div>
             </div>
         <?php endforeach; ?>
@@ -595,9 +600,15 @@ function fileIcon($mime, $linkUrl = '') {
                             <a href="<?= BASE_URL ?>/proses?action=delete_question&id=<?= $q['id'] ?>&return=<?= urlencode('/kuliah/detail?id=' . $courseId . '&tab=files') ?>" 
                                class="btn btn-danger-ghost btn-sm" 
                                style="padding: 2px 7px; font-size: 0.75rem;" 
-                               onclick="return confirm('Hapus soal ini?')">Hapus</a>
+                               data-confirm="Hapus butir latihan / soal ini secara permanen?">Hapus</a>
                         </div>
                     </div>
+
+                    <?php if (!empty($q['judul'])): ?>
+                        <h4 style="margin: 0 0 0.35rem 0; font-size: 0.92rem; font-weight: 600; color: var(--text-primary);" class="truncate" title="<?= htmlspecialchars($q['judul']) ?>">
+                            <?= htmlspecialchars($q['judul']) ?>
+                        </h4>
+                    <?php endif; ?>
 
                     <div class="question-q-text">
                         <strong style="color: var(--accent); margin-right: 4px;">Q:</strong>
@@ -689,17 +700,17 @@ function fileIcon($mime, $linkUrl = '') {
         ?>
             <div class="upload-history-item">
                 <div class="upload-history-icon"><?= fileIcon($f['mime_type'], $f['link_url'] ?? '') ?></div>
-                <div class="upload-history-info">
-                    <div class="upload-history-title"><?= htmlspecialchars($f['judul']) ?></div>
+                <div class="upload-history-info" style="min-width: 0;">
+                    <div class="upload-history-title truncate" title="<?= htmlspecialchars($f['judul']) ?>"><?= htmlspecialchars($f['judul']) ?></div>
                     <div class="upload-history-meta">
-                        <span class="badge <?= $typeColors[$f['tipe']] ?>" style="font-size: 0.7rem;"><?= $typeLabels[$f['tipe']] ?></span>
-                        <span><?= htmlspecialchars($f['nama_file'] ?: ($isUrl ? 'Tautan Online' : 'Berkas')) ?></span>
+                        <span class="badge <?= $typeColors[$f['tipe']] ?>" style="font-size: 0.7rem; flex-shrink: 0;"><?= $typeLabels[$f['tipe']] ?></span>
+                        <span class="truncate-1" style="max-width: 220px;" title="<?= htmlspecialchars($f['nama_file'] ?: '') ?>"><?= htmlspecialchars($f['nama_file'] ?: ($isUrl ? 'Tautan Online' : 'Berkas')) ?></span>
                         <span><?= $isUrl ? 'Tautan / Link' : formatFileSize($f['ukuran_file']) ?></span>
                         <span><?= date('d M Y, H:i', strtotime($f['created_at'])) ?></span>
                     </div>
                     <?php if ($isUrl): ?>
                         <div style="font-size: 0.78rem; color: var(--accent); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px;">
-                            <a href="<?= htmlspecialchars($targetLink) ?>" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: underline;">
+                            <a href="<?= htmlspecialchars($targetLink) ?>" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: underline;" title="<?= htmlspecialchars($targetLink) ?>">
                                 <?= htmlspecialchars($targetLink) ?>
                             </a>
                         </div>
@@ -717,7 +728,7 @@ function fileIcon($mime, $linkUrl = '') {
                             Unduh
                         </a>
                     <?php endif; ?>
-                    <a href="<?= BASE_URL ?>/proses?action=delete_upload&id=<?= $f['id'] ?>&course_id=<?= $courseId ?>&tab=riwayat" class="btn btn-danger-ghost btn-sm" onclick="return confirm('Hapus file ini dari riwayat?')">Hapus</a>
+                    <a href="<?= BASE_URL ?>/proses?action=delete_upload&id=<?= $f['id'] ?>&course_id=<?= $courseId ?>&tab=riwayat" class="btn btn-danger-ghost btn-sm" data-confirm="Hapus berkas ini dari riwayat?">Hapus</a>
                 </div>
             </div>
         <?php endforeach; ?>
@@ -1103,6 +1114,11 @@ function fileIcon($mime, $linkUrl = '') {
                 </div>
 
                 <div class="form-group">
+                    <label for="edit_q_judul">Judul / Topik Soal</label>
+                    <input type="text" id="edit_q_judul" name="judul" class="form-control" placeholder="Contoh: Soal UTS Pertemuan 4 / Latihan Integral">
+                </div>
+
+                <div class="form-group">
                     <label for="edit_q_pertanyaan">Pertanyaan / Soal</label>
                     <textarea id="edit_q_pertanyaan" name="pertanyaan" class="form-control" rows="3"></textarea>
                 </div>
@@ -1333,6 +1349,9 @@ function openEditCourseQuestionModal(btn) {
     try {
         const q = JSON.parse(btn.getAttribute('data-question'));
         document.getElementById('edit_q_id').value = q.id;
+        if (document.getElementById('edit_q_judul')) {
+            document.getElementById('edit_q_judul').value = q.judul || '';
+        }
         document.getElementById('edit_q_pertanyaan').value = q.pertanyaan || '';
         document.getElementById('edit_q_jawaban').value = q.jawaban || '';
         document.getElementById('edit_q_kesulitan').value = q.tingkat_kesulitan || 'sedang';

@@ -19,6 +19,11 @@ if (isset($_GET['delete_task'])) {
     $conn->query("UPDATE uploads SET org_task_id = NULL WHERE org_task_id = $taskId AND user_id = $userId");
     $conn->query("DELETE FROM study_questions WHERE task_type = 'org' AND task_id = $taskId AND user_id = $userId");
     $conn->query("DELETE FROM org_tasks WHERE id = $taskId AND user_id = $userId");
+    if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) || isset($_GET['ajax'])) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => true, 'message' => 'Tugas organisasi berhasil dihapus.', 'redirect' => '/organisasi/detail?id=' . $orgId . '&tab=tugas']);
+        exit;
+    }
     flash('success', 'Tugas organisasi berhasil dihapus.');
     redirect('/organisasi/detail?id=' . $orgId . '&tab=tugas');
 }
@@ -304,7 +309,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 onclick="openEditOrgTaskModal(this)" title="Edit Tugas">
                             Edit
                         </button>
-                        <a href="?id=<?= $orgId ?>&delete_task=<?= $task['id'] ?>&tab=tugas" class="btn btn-danger-ghost btn-sm" onclick="return confirm('Hapus tugas ini?')" title="Hapus Tugas">
+                        <a href="?id=<?= $orgId ?>&delete_task=<?= $task['id'] ?>&tab=tugas" class="btn btn-danger-ghost btn-sm" data-confirm="Hapus tugas organisasi &quot;<?= htmlspecialchars(addslashes($task['judul']), ENT_QUOTES) ?>&quot; secara permanen?" title="Hapus Tugas">
                             Hapus
                         </a>
                     </div>
@@ -414,7 +419,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </button>
                         <a href="<?= BASE_URL ?>/proses?action=delete_org_material&id=<?= $m['id'] ?>&org_id=<?= $orgId ?>&return=<?= urlencode('/organisasi/detail?id=' . $orgId . '&tab=materi') ?>" 
                            class="btn btn-danger-ghost btn-sm" 
-                           onclick="return confirm('Hapus notulensi / materi ini?')">Hapus</a>
+                           data-confirm="Hapus notulensi / materi &quot;<?= htmlspecialchars(addslashes($m['judul']), ENT_QUOTES) ?>&quot; secara permanen?">Hapus</a>
                     </div>
                 </div>
             </div>

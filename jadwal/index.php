@@ -400,7 +400,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <button type="button" class="todo-action-icon-btn" data-todo="<?= htmlspecialchars(json_encode($todo), ENT_QUOTES, 'UTF-8') ?>" onclick="openEditTodoModal(this)" title="Edit To-Do" aria-label="Edit">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                         </button>
-                        <a href="<?= BASE_URL ?>/proses?action=delete_todo&id=<?= $todo['id'] ?>&date=<?= $selectedDate ?>" class="todo-action-icon-btn delete-btn" onclick="return confirm('Hapus to-do ini?')" title="Hapus To-Do" aria-label="Hapus">
+                        <a href="<?= BASE_URL ?>/proses?action=delete_todo&id=<?= $todo['id'] ?>&date=<?= $selectedDate ?>" class="todo-action-icon-btn delete-btn" data-confirm="Hapus to-do &quot;<?= htmlspecialchars(addslashes($todo['judul']), ENT_QUOTES) ?>&quot;?" title="Hapus To-Do" aria-label="Hapus">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                         </a>
                     </div>
@@ -513,7 +513,7 @@ require_once __DIR__ . '/../includes/header.php';
                                         <button class="btn btn-ghost btn-sm" data-schedule="<?= htmlspecialchars(json_encode($s), ENT_QUOTES, 'UTF-8') ?>" onclick="openEditScheduleModal(this)" title="Edit Jadwal">
                                             Edit
                                         </button>
-                                        <a href="?delete=<?= $s['id'] ?>" class="btn btn-danger-ghost btn-sm" onclick="return confirm('Hapus jadwal mandiri ini?')" title="Hapus Jadwal">
+                                        <a href="?delete=<?= $s['id'] ?>" class="btn btn-danger-ghost btn-sm" data-confirm="Hapus jadwal mandiri &quot;<?= htmlspecialchars(addslashes($s['judul']), ENT_QUOTES) ?>&quot;?" title="Hapus Jadwal">
                                             Hapus
                                         </a>
                                     </div>

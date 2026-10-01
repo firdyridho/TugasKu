@@ -228,7 +228,7 @@ function formatDetailFileSize($bytes) {
             <?php if ($type === 'course'): ?>
                 <a href="<?= BASE_URL ?>/proses?action=delete_course_task&id=<?= $taskId ?>&course_id=<?= $task['course_id'] ?>" 
                    class="btn btn-danger-ghost btn-sm" 
-                   onclick="return confirm('Hapus tugas &quot;<?= htmlspecialchars(addslashes($task['judul']), ENT_QUOTES) ?>&quot; secara permanen?')" 
+                   data-confirm="Hapus tugas &quot;<?= htmlspecialchars(addslashes($task['judul']), ENT_QUOTES) ?>&quot; secara permanen?" 
                    title="Hapus Tugas">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                     Hapus Tugas
@@ -236,7 +236,7 @@ function formatDetailFileSize($bytes) {
             <?php else: ?>
                 <a href="<?= BASE_URL ?>/proses?action=delete_org_task&id=<?= $taskId ?>&org_id=<?= $task['org_id'] ?>" 
                    class="btn btn-danger-ghost btn-sm" 
-                   onclick="return confirm('Hapus tugas organisasi &quot;<?= htmlspecialchars(addslashes($task['judul']), ENT_QUOTES) ?>&quot; secara permanen?')" 
+                   data-confirm="Hapus tugas organisasi &quot;<?= htmlspecialchars(addslashes($task['judul']), ENT_QUOTES) ?>&quot; secara permanen?" 
                    title="Hapus Tugas">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                     Hapus Tugas
@@ -344,10 +344,12 @@ function formatDetailFileSize($bytes) {
                                     <h4 class="question-card-title"><?= htmlspecialchars($q['judul']) ?></h4>
                                 </div>
                                 <div style="display: flex; gap: 0.25rem; align-items: center;">
-                                    <button type="button" class="btn btn-ghost btn-sm" onclick="openEditQuestionModal(<?= htmlspecialchars(json_encode($q), ENT_QUOTES, 'UTF-8') ?>)" title="Edit Soal">
+                                    <button type="button" class="btn btn-ghost btn-sm" 
+                                            data-question="<?= htmlspecialchars(json_encode($q, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>" 
+                                            onclick="openEditQuestionModal(this)" title="Edit Soal">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                                     </button>
-                                    <form method="POST" action="<?= BASE_URL ?>/proses" style="display: inline;" onsubmit="return confirm('Lepas tautan soal ini dari tugas? Soal akan beralih menjadi latihan mandiri tanpa dihapus.');">
+                                    <form method="POST" action="<?= BASE_URL ?>/proses" style="display: inline;" data-confirm="Lepas tautan soal ini dari tugas? Soal akan beralih menjadi latihan mandiri tanpa dihapus.">
                                         <input type="hidden" name="action" value="link_question_task">
                                         <input type="hidden" name="id" value="<?= $q['id'] ?>">
                                         <input type="hidden" name="task_type" value="none">
@@ -358,7 +360,7 @@ function formatDetailFileSize($bytes) {
                                         </button>
                                     </form>
                                     <a href="<?= BASE_URL ?>/proses?action=delete_question&id=<?= $q['id'] ?>&return=<?= urlencode('/tugas/detail?type=' . $type . '&id=' . $taskId) ?>" 
-                                       class="btn btn-danger-ghost btn-sm" onclick="return confirm('Hapus soal ini?')" title="Hapus Soal">
+                                       class="btn btn-danger-ghost btn-sm" data-confirm="Hapus butir soal &amp; kunci jawaban ini secara permanen?" title="Hapus Soal">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                                     </a>
                                 </div>
@@ -561,7 +563,7 @@ function formatDetailFileSize($bytes) {
                                     Edit
                                 </a>
                                 <a href="<?= BASE_URL ?>/proses?action=delete_upload&id=<?= $m['id'] ?>&return=<?= urlencode('/tugas/detail?type=' . $type . '&id=' . $taskId) ?>" 
-                                   class="btn btn-danger-ghost btn-sm" style="padding: 0.25rem 0.45rem; font-size: 0.75rem;" onclick="return confirm('Hapus materi &quot;<?= htmlspecialchars(addslashes($m['judul']), ENT_QUOTES) ?>&quot; secara permanen?')" title="Hapus Materi">
+                                   class="btn btn-danger-ghost btn-sm" style="padding: 0.25rem 0.45rem; font-size: 0.75rem;" data-confirm="Hapus materi &quot;<?= htmlspecialchars(addslashes($m['judul']), ENT_QUOTES) ?>&quot; secara permanen?" title="Hapus Materi">
                                     Hapus
                                 </a>
                             </div>
@@ -625,18 +627,18 @@ function formatDetailFileSize($bytes) {
                     <small style="color: var(--text-muted); font-size: 0.78rem;">Masukkan link URL lengkap (misal https://...) jika dikumpulkan online.</small>
                 </div>
             </div>
-                        <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
+            <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
                 <?php if ($type === 'course'): ?>
                     <a href="<?= BASE_URL ?>/proses?action=delete_course_task&id=<?= $taskId ?>&course_id=<?= $task['course_id'] ?>" 
                        class="btn btn-danger-ghost btn-sm" 
-                       onclick="return confirm('Hapus tugas ini secara permanen?')">
+                       data-confirm="Hapus tugas ini secara permanen?">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                         Hapus Tugas
                     </a>
                 <?php else: ?>
                     <a href="<?= BASE_URL ?>/proses?action=delete_org_task&id=<?= $taskId ?>&org_id=<?= $task['org_id'] ?>" 
                        class="btn btn-danger-ghost btn-sm" 
-                       onclick="return confirm('Hapus tugas ini secara permanen?')">
+                       data-confirm="Hapus tugas ini secara permanen?">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                         Hapus Tugas
                     </a>
@@ -987,6 +989,15 @@ function openAddQuestionModal() {
 }
 
 function openEditQuestionModal(q) {
+    if (!q) return;
+    try {
+        if (q instanceof HTMLElement || (q && q.getAttribute)) {
+            const raw = q.getAttribute('data-question');
+            q = raw ? JSON.parse(raw) : null;
+        }
+    } catch(err) {
+        console.error('Failed to parse question JSON:', err);
+    }
     if (!q) return;
     document.getElementById('edit_q_id').value = q.id || '';
     document.getElementById('edit_q_judul').value = q.judul || '';

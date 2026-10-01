@@ -79,7 +79,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <button class="btn btn-ghost btn-sm" onclick="editOrg(<?= $org['id'] ?>, '<?= htmlspecialchars(addslashes($org['nama'])) ?>', '<?= htmlspecialchars(addslashes($org['kategori'])) ?>', '<?= htmlspecialchars(addslashes($org['deskripsi'] ?? '')) ?>')" title="Edit Organisasi">
                             Edit
                         </button>
-                        <a href="?delete=<?= $org['id'] ?>" class="btn btn-danger-ghost btn-sm" onclick="return confirm('Hapus organisasi ini beserta seluruh tugasnya?')" title="Hapus Organisasi">
+                        <a href="?delete=<?= $org['id'] ?>" class="btn btn-danger-ghost btn-sm" data-confirm="Hapus organisasi &quot;<?= htmlspecialchars(addslashes($org['nama']), ENT_QUOTES) ?>&quot; beserta seluruh agenda dan tugasnya?" title="Hapus Organisasi">
                             Hapus
                         </a>
                     </div>

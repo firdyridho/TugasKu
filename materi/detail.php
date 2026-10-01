@@ -173,7 +173,7 @@ require_once __DIR__ . '/../includes/header.php';
 
         <a href="<?= BASE_URL ?>/proses?action=delete_upload&id=<?= $materi['id'] ?>&return=<?= urlencode($parentUrl) ?>" 
            class="btn btn-danger-ghost btn-sm" 
-           onclick="return confirm('Hapus materi &quot;<?= htmlspecialchars(addslashes($materi['judul']), ENT_QUOTES) ?>&quot; secara permanen?')" title="Hapus Materi">
+           data-confirm="Hapus materi &quot;<?= htmlspecialchars(addslashes($materi['judul']), ENT_QUOTES) ?>&quot; secara permanen?" title="Hapus Materi">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
             Hapus
         </a>

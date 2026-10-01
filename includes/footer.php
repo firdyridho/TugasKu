@@ -619,8 +619,13 @@
             // If it's a link (<a>), check if it's an action link targeting /proses
             if (btn && btn.tagName === 'A') {
                 const targetUrl = btn.href || btn.getAttribute('href');
-                if (targetUrl && !targetUrl.startsWith('javascript:')) {
-                    if (targetUrl.includes('/proses?action=') || targetUrl.includes('/proses.php?action=')) {
+                    const isActionLink = targetUrl.includes('/proses?action=') || 
+                                         targetUrl.includes('/proses.php?action=') || 
+                                         targetUrl.includes('delete=') || 
+                                         targetUrl.includes('delete_task=') || 
+                                         targetUrl.includes('action=delete');
+
+                    if (isActionLink) {
                         const topLine = document.getElementById('appTopProgressLine');
                         if (topLine) { topLine.style.width = '70%'; topLine.style.opacity = '1'; }
 

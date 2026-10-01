@@ -166,7 +166,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     <button class="btn btn-ghost btn-sm" onclick="editCourse(<?= $course['id'] ?>, '<?= htmlspecialchars(addslashes($course['nama_mk'])) ?>', '<?= htmlspecialchars(addslashes($course['dosen'] ?? '')) ?>', '<?= $course['hari'] ?>', '<?= $course['jam_mulai'] ?>', '<?= $course['jam_selesai'] ?>', '<?= htmlspecialchars(addslashes($course['ruang'] ?? '')) ?>', '<?= htmlspecialchars(addslashes($course['kelas'] ?? '')) ?>')" title="Edit Mata Kuliah">
                                         Edit
                                     </button>
-                                    <a href="?delete=<?= $course['id'] ?>" class="btn btn-danger-ghost btn-sm" onclick="return confirm('Hapus mata kuliah ini beserta seluruh tugasnya?')" title="Hapus Kuliah">
+                                    <a href="?delete=<?= $course['id'] ?>" class="btn btn-danger-ghost btn-sm" data-confirm="Hapus mata kuliah &quot;<?= htmlspecialchars(addslashes($course['nama_mk']), ENT_QUOTES) ?>&quot; beserta seluruh tugas dan berkasnya?" title="Hapus Kuliah">
                                         Hapus
                                     </a>
                                 </div>

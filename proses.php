@@ -199,26 +199,35 @@ switch ($action) {
             $orgId = (int)($_GET['org_id'] ?? 0);
         }
 
+        $targetRedirect = '/dashboard/';
         if (!empty($returnUrl) && str_starts_with($returnUrl, '/')) {
-            // Hindari redirect ke URL rusak jika ID tugas/materi kosong
             if (preg_match('/[?&]id=(?:0|&|$)/', $returnUrl)) {
                 if ($courseId > 0) {
-                    redirect('/kuliah/detail?id=' . $courseId . '&tab=' . $tab);
+                    $targetRedirect = '/kuliah/detail?id=' . $courseId . '&tab=' . $tab;
                 } elseif ($orgId > 0) {
-                    redirect('/organisasi/detail?id=' . $orgId . '&tab=materi');
-                } else {
-                    redirect('/dashboard/');
+                    $targetRedirect = '/organisasi/detail?id=' . $orgId . '&tab=materi';
                 }
             } else {
-                redirect($returnUrl);
+                $targetRedirect = $returnUrl;
             }
         } elseif ($orgId > 0) {
-            redirect('/organisasi/detail?id=' . $orgId . '&tab=materi');
+            $targetRedirect = '/organisasi/detail?id=' . $orgId . '&tab=materi';
         } elseif ($courseId > 0) {
-            redirect('/kuliah/detail?id=' . $courseId . '&tab=' . $tab);
-        } else {
-            redirect('/dashboard/');
+            $targetRedirect = '/kuliah/detail?id=' . $courseId . '&tab=' . $tab;
         }
+
+        $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') || isset($_POST['ajax']) || isset($_GET['ajax']);
+        if ($isAjax) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode([
+                'success' => $deleted,
+                'message' => $deleted ? 'Materi / berkas berhasil dihapus.' : 'Materi / berkas tidak ditemukan atau sudah dihapus.',
+                'redirect' => $targetRedirect
+            ]);
+            exit;
+        }
+
+        redirect($targetRedirect);
         break;
 
     case 'add_course_task':
@@ -557,17 +566,26 @@ switch ($action) {
 
         $stmt = $conn->prepare("DELETE FROM course_tasks WHERE id = ? AND user_id = ?");
         $stmt->bind_param('ii', $taskId, $userId);
+        $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') || isset($_POST['ajax']) || isset($_GET['ajax']);
+        $targetRedirect = (!empty($returnUrl) && str_starts_with($returnUrl, '/') && !str_contains($returnUrl, '/tugas/detail')) ? $returnUrl : ('/kuliah/detail?id=' . $courseId . '&tab=tugas');
+
         if ($stmt->execute()) {
             flash('success', 'Tugas kuliah berhasil dihapus.');
+            if ($isAjax) {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => true, 'message' => 'Tugas kuliah berhasil dihapus.', 'redirect' => $targetRedirect]);
+                exit;
+            }
         } else {
             flash('error', 'Gagal menghapus tugas kuliah.');
+            if ($isAjax) {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => false, 'message' => 'Gagal menghapus tugas kuliah.']);
+                exit;
+            }
         }
 
-        if (!empty($returnUrl) && str_starts_with($returnUrl, '/') && !str_contains($returnUrl, '/tugas/detail')) {
-            redirect($returnUrl);
-        } else {
-            redirect('/kuliah/detail?id=' . $courseId . '&tab=tugas');
-        }
+        redirect($targetRedirect);
         break;
 
     case 'delete_org_task':
@@ -586,17 +604,27 @@ switch ($action) {
 
         $stmt = $conn->prepare("DELETE FROM org_tasks WHERE id = ? AND user_id = ?");
         $stmt->bind_param('ii', $taskId, $userId);
+
+        $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') || isset($_POST['ajax']) || isset($_GET['ajax']);
+        $targetRedirect = (!empty($returnUrl) && str_starts_with($returnUrl, '/') && !str_contains($returnUrl, '/tugas/detail')) ? $returnUrl : ('/organisasi/detail?id=' . $orgId . '&tab=tugas');
+
         if ($stmt->execute()) {
             flash('success', 'Tugas organisasi berhasil dihapus.');
+            if ($isAjax) {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => true, 'message' => 'Tugas organisasi berhasil dihapus.', 'redirect' => $targetRedirect]);
+                exit;
+            }
         } else {
             flash('error', 'Gagal menghapus tugas organisasi.');
+            if ($isAjax) {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => false, 'message' => 'Gagal menghapus tugas organisasi.']);
+                exit;
+            }
         }
 
-        if (!empty($returnUrl) && str_starts_with($returnUrl, '/') && !str_contains($returnUrl, '/tugas/detail')) {
-            redirect($returnUrl);
-        } else {
-            redirect('/organisasi/detail?id=' . $orgId . '&tab=tugas');
-        }
+        redirect($targetRedirect);
         break;
 
     case 'save_task_note':
@@ -800,20 +828,33 @@ switch ($action) {
         }
 
         if (empty($judul)) {
-            $judul = !empty($pertanyaan) ? mb_strimwidth(strip_tags($pertanyaan), 0, 50, '...') : ($origFileSoal ?: 'Soal & Jawaban');
+            $judul = !empty($existingQ['judul']) ? $existingQ['judul'] : (!empty($pertanyaan) ? mb_strimwidth(strip_tags($pertanyaan), 0, 50, '...') : ($origFileSoal ?: 'Soal & Jawaban'));
         }
 
         if ($hasTaskInput) {
-            $stmt = $conn->prepare("UPDATE study_questions SET 
-                judul = ?, pertanyaan = ?, file_soal = ?, nama_file_soal = ?, link_soal = ?, 
-                jawaban = ?, file_jawaban = ?, nama_file_jawaban = ?, link_jawaban = ?, 
-                catatan = ?, tingkat_kesulitan = ?, task_type = ?, task_id = ? 
-                WHERE id = ? AND user_id = ?");
-            $stmt->bind_param('ssssssssssssiii', 
-                $judul, $pertanyaan, $fileSoalName, $origFileSoal, $linkSoal, 
-                $jawaban, $fileJawabanName, $origFileJawaban, $linkJawaban, 
-                $catatan, $tingkat, $taskType, $taskId, 
-                $id, $userId);
+            if ($taskId === null || $taskId <= 0) {
+                $stmt = $conn->prepare("UPDATE study_questions SET 
+                    judul = ?, pertanyaan = ?, file_soal = ?, nama_file_soal = ?, link_soal = ?, 
+                    jawaban = ?, file_jawaban = ?, nama_file_jawaban = ?, link_jawaban = ?, 
+                    catatan = ?, tingkat_kesulitan = ?, task_type = 'none', task_id = NULL 
+                    WHERE id = ? AND user_id = ?");
+                $stmt->bind_param('sssssssssssii', 
+                    $judul, $pertanyaan, $fileSoalName, $origFileSoal, $linkSoal, 
+                    $jawaban, $fileJawabanName, $origFileJawaban, $linkJawaban, 
+                    $catatan, $tingkat, 
+                    $id, $userId);
+            } else {
+                $stmt = $conn->prepare("UPDATE study_questions SET 
+                    judul = ?, pertanyaan = ?, file_soal = ?, nama_file_soal = ?, link_soal = ?, 
+                    jawaban = ?, file_jawaban = ?, nama_file_jawaban = ?, link_jawaban = ?, 
+                    catatan = ?, tingkat_kesulitan = ?, task_type = ?, task_id = ? 
+                    WHERE id = ? AND user_id = ?");
+                $stmt->bind_param('ssssssssssssiii', 
+                    $judul, $pertanyaan, $fileSoalName, $origFileSoal, $linkSoal, 
+                    $jawaban, $fileJawabanName, $origFileJawaban, $linkJawaban, 
+                    $catatan, $tingkat, $taskType, $taskId, 
+                    $id, $userId);
+            }
         } else {
             $stmt = $conn->prepare("UPDATE study_questions SET 
                 judul = ?, pertanyaan = ?, file_soal = ?, nama_file_soal = ?, link_soal = ?, 
@@ -827,13 +868,27 @@ switch ($action) {
                 $id, $userId);
         }
 
+        $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') || isset($_POST['ajax']) || isset($_GET['ajax']);
+        $targetRedirect = !empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/';
+
         if ($stmt->execute()) {
             flash('success', 'Soal & jawaban berhasil diperbarui.');
+            if ($isAjax) {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => true, 'message' => 'Soal & jawaban berhasil diperbarui.', 'redirect' => $targetRedirect]);
+                exit;
+            }
         } else {
-            flash('error', 'Gagal memperbarui soal: ' . $conn->error);
+            $err = $conn->error ?: $stmt->error;
+            flash('error', 'Gagal memperbarui soal: ' . $err);
+            if ($isAjax) {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => false, 'message' => 'Gagal memperbarui soal: ' . $err]);
+                exit;
+            }
         }
 
-        redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
+        redirect($targetRedirect);
         break;
 
     case 'link_question_task':
@@ -841,21 +896,36 @@ switch ($action) {
         $taskId = !empty($_POST['task_id']) ? (int)$_POST['task_id'] : (!empty($_POST['course_task_id']) ? (int)$_POST['course_task_id'] : null);
         $taskType = !empty($taskId) ? sanitize($_POST['task_type'] ?? 'course') : 'none';
         $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
+        $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') || isset($_POST['ajax']) || isset($_GET['ajax']);
+        $targetRedirect = !empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/';
 
         if ($id > 0) {
-            $stmt = $conn->prepare("UPDATE study_questions SET task_type = ?, task_id = ? WHERE id = ? AND user_id = ?");
-            $stmt->bind_param('siii', $taskType, $taskId, $id, $userId);
+            if ($taskId === null || $taskId <= 0) {
+                $stmt = $conn->prepare("UPDATE study_questions SET task_type = 'none', task_id = NULL WHERE id = ? AND user_id = ?");
+                $stmt->bind_param('ii', $id, $userId);
+            } else {
+                $stmt = $conn->prepare("UPDATE study_questions SET task_type = ?, task_id = ? WHERE id = ? AND user_id = ?");
+                $stmt->bind_param('siii', $taskType, $taskId, $id, $userId);
+            }
             if ($stmt->execute()) {
-                if ($taskId) {
-                    flash('success', 'Soal berhasil ditautkan ke tugas.');
-                } else {
-                    flash('success', 'Tautan tugas dilepas. Soal kini berstatus latihan mandiri.');
+                $msg = $taskId ? 'Soal berhasil ditautkan ke tugas.' : 'Tautan tugas dilepas. Soal kini berstatus latihan mandiri.';
+                flash('success', $msg);
+                if ($isAjax) {
+                    header('Content-Type: application/json; charset=utf-8');
+                    echo json_encode(['success' => true, 'message' => $msg, 'redirect' => $targetRedirect]);
+                    exit;
                 }
             } else {
-                flash('error', 'Gagal memperbarui tautan tugas.');
+                $err = $conn->error ?: $stmt->error;
+                flash('error', 'Gagal memperbarui tautan tugas: ' . $err);
+                if ($isAjax) {
+                    header('Content-Type: application/json; charset=utf-8');
+                    echo json_encode(['success' => false, 'message' => 'Gagal memperbarui tautan tugas: ' . $err]);
+                    exit;
+                }
             }
         }
-        redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
+        redirect($targetRedirect);
         break;
 
     case 'link_upload_task':
@@ -1198,18 +1268,30 @@ switch ($action) {
     case 'delete_question':
         $id = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
         $returnUrl = cleanReturnUrl($_GET['return'] ?? ($_POST['return'] ?? ''));
+        $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') || isset($_POST['ajax']) || isset($_GET['ajax']);
+        $targetRedirect = !empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/';
 
         if ($id > 0) {
             $stmt = $conn->prepare("DELETE FROM study_questions WHERE id = ? AND user_id = ?");
             $stmt->bind_param('ii', $id, $userId);
             if ($stmt->execute()) {
                 flash('success', 'Soal & jawaban berhasil dihapus.');
+                if ($isAjax) {
+                    header('Content-Type: application/json; charset=utf-8');
+                    echo json_encode(['success' => true, 'message' => 'Soal & jawaban berhasil dihapus.', 'redirect' => $targetRedirect]);
+                    exit;
+                }
             } else {
                 flash('error', 'Gagal menghapus soal.');
+                if ($isAjax) {
+                    header('Content-Type: application/json; charset=utf-8');
+                    echo json_encode(['success' => false, 'message' => 'Gagal menghapus soal.']);
+                    exit;
+                }
             }
         }
 
-        redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
+        redirect($targetRedirect);
         break;
 
     case 'add_org_material':
