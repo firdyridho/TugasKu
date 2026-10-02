@@ -430,12 +430,12 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="todo-routine-list">
                 <?php foreach ($dayRoutines as $r): ?>
                     <div class="todo-routine-item-row">
-                        <div style="display: flex; align-items: center; gap: 0.5rem; min-width: 0;">
+                        <div style="display: flex; align-items: center; gap: 0.5rem; min-width: 0; flex-wrap: wrap; flex: 1;">
                             <div style="width: 8px; height: 8px; border-radius: 2px; background: <?= htmlspecialchars($r['warna'] ?: '#6366f1') ?>; flex-shrink: 0;"></div>
-                            <span style="font-size: 0.88rem; font-weight: 600; color: var(--text-primary);"><?= htmlspecialchars($r['judul']) ?></span>
+                            <span style="font-size: 0.88rem; font-weight: 600; color: var(--text-primary); word-break: break-word;"><?= htmlspecialchars($r['judul']) ?></span>
                             <span style="font-size: 0.78rem; color: var(--text-muted); white-space: nowrap;">&bull; <?= substr($r['jam_mulai'], 0, 5) ?> - <?= substr($r['jam_selesai'], 0, 5) ?> WIB</span>
                             <?php if ($r['tempat']): ?>
-                                <span style="font-size: 0.78rem; color: var(--text-muted);">(<?= htmlspecialchars($r['tempat']) ?>)</span>
+                                <span style="font-size: 0.78rem; color: var(--text-muted); word-break: break-word;">(<?= htmlspecialchars($r['tempat']) ?>)</span>
                             <?php endif; ?>
                         </div>
                         <form method="POST" action="<?= BASE_URL ?>/proses" style="margin: 0;">

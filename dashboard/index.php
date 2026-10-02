@@ -329,7 +329,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="dashboard-grid">
     <!-- Jadwal Hari Ini -->
-    <div class="card">
+    <div class="card dashboard-card">
         <div class="card-header">
             <div>
                 <h2>Jadwal Hari Ini</h2>
@@ -344,7 +344,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <h3>Tidak Ada Jadwal Hari Ini</h3>
                 <p>Tidak ada perkuliahan, to-do list, maupun jadwal mandiri terdaftar untuk hari <?= ucfirst($todayIndo) ?>.</p>
-                <div style="display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap;">
+                <div class="dash-empty-actions">
                     <a href="<?= BASE_URL ?>/jadwal/?tab=todo" class="btn btn-primary btn-sm">Buat To-Do Hari Ini</a>
                     <a href="<?= BASE_URL ?>/kuliah/" class="btn btn-secondary btn-sm">Atur Kuliah</a>
                     <a href="<?= BASE_URL ?>/jadwal/?tab=rutin" class="btn btn-secondary btn-sm">Tambah Jadwal</a>
@@ -354,60 +354,66 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="task-list">
                 <?php foreach ($todayTodos as $td): ?>
                     <?php $tdDone = (bool)$td['is_completed']; ?>
-                    <div class="task-item">
-                        <div style="width: 4px; height: 38px; background: #a855f7; border-radius: 2px; flex-shrink: 0;"></div>
-                        <div class="task-content <?= $tdDone ? 'task-item-done' : '' ?>">
-                            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.2rem;">
+                    <div class="task-item dash-schedule-item">
+                        <div class="dash-schedule-bar" style="background: #a855f7;"></div>
+                        <div class="task-content dash-schedule-content <?= $tdDone ? 'task-item-done' : '' ?>">
+                            <div class="dash-schedule-meta">
                                 <span class="badge" style="background: rgba(168, 85, 247, 0.12); color: #9333ea; border: 1px solid rgba(168, 85, 247, 0.25);">To-Do</span>
                                 <?php if ($td['jam']): ?>
-                                    <span style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary);"><?= substr($td['jam'], 0, 5) ?> WIB</span>
+                                    <span class="dash-schedule-time"><?= substr($td['jam'], 0, 5) ?> WIB</span>
                                 <?php endif; ?>
                                 <?php if ($tdDone): ?>
                                     <span class="badge badge-green" style="font-size: 0.68rem;">Selesai</span>
                                 <?php endif; ?>
                             </div>
-                            <h4><?= htmlspecialchars($td['judul']) ?></h4>
+                            <h4 class="dash-schedule-title"><?= htmlspecialchars($td['judul']) ?></h4>
                             <?php if ($td['keterangan']): ?>
-                                <p><?= htmlspecialchars($td['keterangan']) ?></p>
+                                <p class="dash-schedule-desc"><?= htmlspecialchars($td['keterangan']) ?></p>
                             <?php endif; ?>
                         </div>
-                        <a href="<?= BASE_URL ?>/jadwal/?tab=todo&date=<?= date('Y-m-d') ?>" class="btn btn-ghost btn-sm" title="Buka di Jadwal Mandiri">
-                            Buka
-                        </a>
+                        <div class="dash-schedule-action">
+                            <a href="<?= BASE_URL ?>/jadwal/?tab=todo&date=<?= date('Y-m-d') ?>" class="btn btn-ghost btn-sm" title="Buka di Jadwal Mandiri">
+                                Buka
+                            </a>
+                        </div>
                     </div>
                 <?php endforeach; ?>
                 <?php foreach ($todayCourses as $c): ?>
-                    <div class="task-item">
-                        <div style="width: 4px; height: 38px; background: var(--info); border-radius: 2px; flex-shrink: 0;"></div>
-                        <div class="task-content">
-                            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.2rem;">
+                    <div class="task-item dash-schedule-item">
+                        <div class="dash-schedule-bar" style="background: var(--info);"></div>
+                        <div class="task-content dash-schedule-content">
+                            <div class="dash-schedule-meta">
                                 <span class="badge badge-blue">Kuliah</span>
-                                <span style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary);"><?= substr($c['jam_mulai'], 0, 5) ?> - <?= substr($c['jam_selesai'], 0, 5) ?> WIB</span>
+                                <span class="dash-schedule-time"><?= substr($c['jam_mulai'], 0, 5) ?> - <?= substr($c['jam_selesai'], 0, 5) ?> WIB</span>
                             </div>
-                            <h4><?= htmlspecialchars($c['nama_mk']) ?></h4>
-                            <p><?= htmlspecialchars($c['dosen']) ?> &bull; Ruang <?= htmlspecialchars($c['ruang'] ?: 'TBA') ?></p>
+                            <h4 class="dash-schedule-title"><?= htmlspecialchars($c['nama_mk']) ?></h4>
+                            <p class="dash-schedule-desc"><?= htmlspecialchars($c['dosen']) ?> &bull; Ruang <?= htmlspecialchars($c['ruang'] ?: 'TBA') ?></p>
                         </div>
-                        <a href="<?= BASE_URL ?>/kuliah/detail?id=<?= $c['id'] ?>" class="btn btn-ghost btn-sm" title="Lihat Tugas MK">
-                            Buka
-                        </a>
+                        <div class="dash-schedule-action">
+                            <a href="<?= BASE_URL ?>/kuliah/detail?id=<?= $c['id'] ?>" class="btn btn-ghost btn-sm" title="Lihat Tugas MK">
+                                Buka
+                            </a>
+                        </div>
                     </div>
                 <?php endforeach; ?>
                 <?php foreach ($todaySchedules as $s): ?>
-                    <div class="task-item">
-                        <div style="width: 4px; height: 38px; background: <?= htmlspecialchars($s['warna'] ?: '#6366f1') ?>; border-radius: 2px; flex-shrink: 0;"></div>
-                        <div class="task-content">
-                            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.2rem;">
+                    <div class="task-item dash-schedule-item">
+                        <div class="dash-schedule-bar" style="background: <?= htmlspecialchars($s['warna'] ?: '#6366f1') ?>;"></div>
+                        <div class="task-content dash-schedule-content">
+                            <div class="dash-schedule-meta">
                                 <span class="badge" style="background: <?= htmlspecialchars($s['warna']) ?>20; color: <?= htmlspecialchars($s['warna']) ?>;"><?= ucfirst($s['tipe']) ?></span>
-                                <span style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary);"><?= substr($s['jam_mulai'], 0, 5) ?> - <?= substr($s['jam_selesai'], 0, 5) ?> WIB</span>
+                                <span class="dash-schedule-time"><?= substr($s['jam_mulai'], 0, 5) ?> - <?= substr($s['jam_selesai'], 0, 5) ?> WIB</span>
                             </div>
-                            <h4><?= htmlspecialchars($s['judul']) ?></h4>
+                            <h4 class="dash-schedule-title"><?= htmlspecialchars($s['judul']) ?></h4>
                             <?php if ($s['tempat']): ?>
-                                <p>Lokasi: <?= htmlspecialchars($s['tempat']) ?></p>
+                                <p class="dash-schedule-desc">Lokasi: <?= htmlspecialchars($s['tempat']) ?></p>
                             <?php endif; ?>
                         </div>
-                        <a href="<?= BASE_URL ?>/jadwal/?tab=rutin" class="btn btn-ghost btn-sm" title="Lihat Jadwal Mandiri">
-                            Buka
-                        </a>
+                        <div class="dash-schedule-action">
+                            <a href="<?= BASE_URL ?>/jadwal/?tab=rutin" class="btn btn-ghost btn-sm" title="Lihat Jadwal Mandiri">
+                                Buka
+                            </a>
+                        </div>
                     </div>
                 <?php endforeach; ?>
             </div>
@@ -415,7 +421,7 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <!-- Deadline Terdekat -->
-    <div class="card">
+    <div class="card dashboard-card">
         <div class="card-header">
             <div>
                 <h2>Deadline Tugas Terdekat</h2>
@@ -458,15 +464,15 @@ require_once __DIR__ . '/../includes/header.php';
                     $taskDetailUrl = BASE_URL . '/tugas/detail?type=' . ($isOrg ? 'org' : 'course') . '&id=' . $t['id'];
                     $parentDetailUrl = $isOrg ? (BASE_URL . '/organisasi/detail?id=' . $t['parent_id']) : (BASE_URL . '/kuliah/detail?id=' . $t['parent_id']);
                     ?>
-                    <div class="task-item">
-                        <div style="width: 4px; height: 38px; background: <?= $isOrg ? 'var(--accent)' : 'var(--info)' ?>; border-radius: 2px; flex-shrink: 0;"></div>
-                        <div class="task-content">
-                            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.2rem; flex-wrap: wrap;">
+                    <div class="task-item dash-schedule-item has-multi-actions">
+                        <div class="dash-schedule-bar" style="background: <?= $isOrg ? 'var(--accent)' : 'var(--info)' ?>;"></div>
+                        <div class="task-content dash-schedule-content">
+                            <div class="dash-schedule-meta">
                                 <span class="badge <?= $isOrg ? 'badge-purple' : 'badge-blue' ?>"><?= $isOrg ? 'Organisasi' : 'Kuliah' ?></span>
                                 <span class="urgency-badge <?= $urgencyClass ?>"><?= $urgencyText ?></span>
                             </div>
-                            <h4><?= htmlspecialchars($t['judul']) ?></h4>
-                            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.25rem;">
+                            <h4 class="dash-schedule-title"><?= htmlspecialchars($t['judul']) ?></h4>
+                            <div class="dash-schedule-meta" style="margin-top: 0.25rem; margin-bottom: 0;">
                                 <span style="font-size: 0.82rem; color: var(--text-secondary);"><?= htmlspecialchars($t['source_name']) ?></span>
                                 <?php if (!empty($t['tempat_pengumpulan'])): 
                                     $tp = $t['tempat_pengumpulan'];
@@ -479,7 +485,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 <?php endif; ?>
                             </div>
                         </div>
-                        <div style="display: flex; gap: 0.35rem; align-items: center;">
+                        <div class="dash-schedule-action task-actions">
                             <a href="<?= $taskDetailUrl ?>" class="btn btn-primary-ghost btn-sm" title="Lihat Halaman Detail Tugas">
                                 Detail
                             </a>

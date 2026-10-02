@@ -2827,6 +2827,82 @@ textarea.form-control {
     .search-box {
         max-width: 100%;
     }
+
+    .card {
+        padding: 1.25rem;
+    }
+
+    .card-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+        padding-bottom: 0.75rem;
+    }
+
+    .task-item {
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        padding: 0.85rem 1rem;
+    }
+
+    .task-item > div:first-child {
+        width: 3px;
+        height: auto;
+        min-height: 40px;
+    }
+
+    .task-content {
+        flex: 1 1 calc(100% - 80px);
+        min-width: 0;
+    }
+
+    .task-item > .btn {
+        flex-shrink: 0;
+        margin-left: auto;
+    }
+
+    .task-content > div:first-child {
+        flex-wrap: wrap;
+        gap: 0.4rem;
+    }
+
+    .task-content .badge,
+    .task-content .urgency-badge,
+    .task-content .task-place-badge {
+        white-space: normal;
+        word-break: break-word;
+    }
+
+    .task-content span[style*="font-size: 0.78rem"],
+    .task-content span[style*="font-size: 0.8rem"] {
+        white-space: normal;
+        flex-shrink: 1;
+    }
+
+    .task-place-badge {
+        max-width: 100% !important;
+    }
+
+    .task-place-text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        display: inline-block;
+        max-width: 120px;
+    }
+
+    .welcome-banner {
+        padding: 1.5rem;
+    }
+
+    .welcome-text h2 {
+        font-size: 1.35rem;
+    }
+
+    .welcome-text p {
+        font-size: 0.88rem;
+    }
 }
 
 @media(max-width: 480px) {
@@ -2846,6 +2922,80 @@ textarea.form-control {
     
     .hero-actions .btn {
         width: 100%;
+    }
+
+    .card {
+        padding: 1rem;
+    }
+
+    .task-item {
+        padding: 0.75rem 0.85rem;
+        gap: 0.6rem;
+    }
+
+    .task-item > div:first-child {
+        min-height: 36px;
+    }
+
+    .task-content {
+        flex: 1 1 calc(100% - 70px);
+    }
+
+    .task-content h4 {
+        font-size: 0.9rem;
+    }
+
+    .task-content p {
+        font-size: 0.8rem;
+    }
+
+    .task-item > .btn {
+        padding: 0.35rem 0.7rem;
+        font-size: 0.78rem;
+    }
+
+    .badge {
+        padding: 0.2rem 0.5rem;
+        font-size: 0.7rem;
+    }
+
+    .urgency-badge {
+        padding: 0.15rem 0.45rem;
+        font-size: 0.68rem;
+    }
+
+    .welcome-banner {
+        padding: 1.25rem;
+    }
+
+    .welcome-text h2 {
+        font-size: 1.2rem;
+    }
+
+    .welcome-text p {
+        font-size: 0.84rem;
+    }
+
+    .stats-grid {
+        gap: 0.85rem;
+    }
+
+    .stat-card {
+        padding: 1.15rem;
+        gap: 0.9rem;
+    }
+
+    .stat-icon {
+        width: 40px;
+        height: 40px;
+    }
+
+    .stat-info h3 {
+        font-size: 1.5rem;
+    }
+
+    .stat-info p {
+        font-size: 0.8rem;
     }
 }
 
@@ -7138,14 +7288,20 @@ html, body {
 }
 
 .task-item .task-content {
-    flex: 1 1 280px;
+    flex: 1 1 0%;
     min-width: 0;
+    max-width: 100%;
 }
 
 .task-item .task-content h4 {
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: break-word;
     max-width: 100%;
 }
 
@@ -7260,13 +7416,13 @@ html, body {
         margin-top: 0.25rem;
     }
 
-    .task-item {
+    .task-item:not(.dash-schedule-item) {
         flex-direction: column;
         align-items: flex-start;
         gap: 0.75rem;
     }
 
-    .task-item > div:last-child {
+    .task-item:not(.dash-schedule-item) > div:last-child {
         width: 100%;
         justify-content: space-between;
     }
@@ -7311,5 +7467,283 @@ html, body {
         padding: 1rem !important;
     }
 }
+
+/* ==========================================================================
+   DASHBOARD MOBILE RESPONSIVENESS & SCHEDULE TILES OPTIMIZATION
+   ========================================================================== */
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1.5rem;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.dashboard-card {
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.dashboard-card .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.dashboard-card .card-header > div:first-child {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.dashboard-card .card-header h2 {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: 0;
+}
+
+.dashboard-card .task-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+/* Individual Schedule / Task Tile on Dashboard */
+.dash-schedule-item,
+.dashboard-card .task-item {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 0.85rem !important;
+    padding: 0.85rem 1rem !important;
+    background: var(--bg-card) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: var(--radius) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    transition: all var(--transition) !important;
+}
+
+.dash-schedule-item:hover,
+.dashboard-card .task-item:hover {
+    border-color: rgba(79, 70, 229, 0.35) !important;
+    box-shadow: var(--shadow-sm) !important;
+    transform: translateY(-1px) !important;
+}
+
+/* Colored accent vertical pill bar */
+.dash-schedule-bar,
+.dashboard-card .task-item > div:first-child {
+    width: 4px !important;
+    min-width: 4px !important;
+    max-width: 4px !important;
+    height: auto !important;
+    min-height: 42px !important;
+    align-self: stretch !important;
+    border-radius: 4px !important;
+    flex-shrink: 0 !important;
+}
+
+/* Main content body */
+.dash-schedule-content,
+.dashboard-card .task-item .task-content {
+    flex: 1 1 0% !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+}
+
+/* Meta badge row (Course/Todo tag + time) */
+.dash-schedule-meta,
+.dashboard-card .task-item .dash-schedule-meta,
+.dashboard-card .task-item .task-content > div:first-child {
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.45rem !important;
+    flex-wrap: wrap !important;
+    margin-bottom: 0.25rem !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+}
+
+.dash-schedule-time {
+    font-size: 0.78rem !important;
+    font-weight: 600 !important;
+    color: var(--text-secondary) !important;
+    white-space: nowrap !important;
+}
+
+/* Title: Clean 2-line clamp without sideways stretch */
+.dash-schedule-title,
+.dashboard-card .task-item .task-content h4 {
+    font-size: 0.92rem !important;
+    font-weight: 600 !important;
+    color: var(--text-primary) !important;
+    line-height: 1.35 !important;
+    margin: 0 !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    overflow-wrap: break-word !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    max-width: 100% !important;
+}
+
+/* Description / subtext */
+.dash-schedule-desc,
+.dashboard-card .task-item .task-content p {
+    font-size: 0.8rem !important;
+    color: var(--text-secondary) !important;
+    margin: 0.2rem 0 0 0 !important;
+    line-height: 1.4 !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    overflow-wrap: break-word !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 1 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    max-width: 100% !important;
+}
+
+/* Single Action button ("Buka") */
+.dash-schedule-action,
+.dashboard-card .task-item > .btn,
+.dashboard-card .task-item > div:last-child {
+    flex-shrink: 0 !important;
+    align-self: center !important;
+    margin-left: auto !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+}
+
+.dash-schedule-action .btn,
+.dashboard-card .task-item > .btn {
+    white-space: nowrap !important;
+    padding: 0.4rem 0.75rem !important;
+    font-size: 0.78rem !important;
+    border-radius: 8px !important;
+}
+
+/* Empty actions container */
+.dash-empty-actions {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin-top: 0.85rem;
+}
+
+/* Mobile Breakpoints (< 900px) */
+@media (max-width: 900px) {
+    .dashboard-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 1.25rem !important;
+    }
+}
+
+/* Mobile Breakpoints (< 768px) */
+@media (max-width: 768px) {
+    .dashboard-card {
+        padding: 1.2rem 1rem !important;
+        border-radius: 16px !important;
+    }
+
+    .dashboard-card .card-header {
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        flex-wrap: wrap !important;
+        gap: 0.65rem !important;
+        margin-bottom: 0.95rem !important;
+        padding-bottom: 0.65rem !important;
+    }
+
+    .dashboard-card .card-header h2 {
+        font-size: 1.12rem !important;
+    }
+
+    .dash-schedule-item,
+    .dashboard-card .task-item {
+        padding: 0.8rem 0.85rem !important;
+        gap: 0.65rem !important;
+    }
+}
+
+/* Mobile Small Breakpoints (< 520px) */
+@media (max-width: 520px) {
+    .dashboard-card {
+        padding: 1rem 0.85rem !important;
+        border-radius: 14px !important;
+    }
+
+    /* Items with multiple actions (e.g. Detail & Periksa on Deadline card) */
+    .dash-schedule-item.has-multi-actions,
+    .dashboard-card .task-item.has-multi-actions {
+        flex-wrap: wrap !important;
+        align-items: flex-start !important;
+    }
+
+    .dash-schedule-item.has-multi-actions .dash-schedule-content,
+    .dashboard-card .task-item.has-multi-actions .task-content {
+        flex: 1 1 calc(100% - 18px) !important;
+        width: calc(100% - 18px) !important;
+    }
+
+    .dash-schedule-item.has-multi-actions .dash-schedule-action,
+    .dashboard-card .task-item.has-multi-actions .task-actions {
+        width: 100% !important;
+        display: flex !important;
+        gap: 0.4rem !important;
+        padding-top: 0.5rem !important;
+        margin-top: 0.2rem !important;
+        border-top: 1px dashed rgba(226, 232, 240, 0.85) !important;
+    }
+
+    .dash-schedule-item.has-multi-actions .dash-schedule-action .btn,
+    .dashboard-card .task-item.has-multi-actions .task-actions .btn {
+        flex: 1 1 50% !important;
+        text-align: center !important;
+        justify-content: center !important;
+    }
+
+    .dash-empty-actions {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 0.45rem !important;
+    }
+
+    .dash-empty-actions .btn {
+        width: 100% !important;
+        justify-content: center !important;
+        text-align: center !important;
+    }
+}
+
 
 
