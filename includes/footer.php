@@ -1046,7 +1046,11 @@
                 }
                 showToast(successMsg, 'success');
 
-                const targetRedirect = (res && res.redirect) ? res.redirect : null;
+                let targetRedirect = (res && res.redirect) ? res.redirect : null;
+                const appBaseUrl = '<?= BASE_URL ?>';
+                if (targetRedirect && targetRedirect.startsWith('/') && appBaseUrl && !targetRedirect.startsWith(appBaseUrl)) {
+                    targetRedirect = appBaseUrl + targetRedirect;
+                }
                 setTimeout(function() {
                     if (targetRedirect) {
                         window.location.href = targetRedirect;

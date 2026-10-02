@@ -345,8 +345,9 @@ function formatDetailFileSize($bytes) {
                                 </div>
                                 <div style="display: flex; gap: 0.25rem; align-items: center;">
                                     <button type="button" class="btn btn-ghost btn-sm" 
+                                            data-id="<?= $q['id'] ?>"
                                             data-question="<?= htmlspecialchars(json_encode($q, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>" 
-                                            onclick="openEditQuestionModal(this)" title="Edit Soal">
+                                            onclick="openEditQuestionModal(<?= (int)$q['id'] ?>)" title="Edit Soal">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                                     </button>
                                     <form method="POST" action="<?= BASE_URL ?>/proses" style="display: inline;" data-confirm="Lepas tautan soal ini dari tugas? Soal akan beralih menjadi latihan mandiri tanpa dihapus.">
@@ -753,6 +754,13 @@ function formatDetailFileSize($bytes) {
             <div class="modal-body">
                 <input type="hidden" name="action" value="edit_question">
                 <input type="hidden" name="id" id="edit_q_id">
+                <input type="hidden" name="task_type" value="<?= $type ?>">
+                <input type="hidden" name="task_id" value="<?= $taskId ?>">
+                <?php if ($type === 'course'): ?>
+                    <input type="hidden" name="course_id" value="<?= $task['course_id'] ?>">
+                <?php else: ?>
+                    <input type="hidden" name="org_id" value="<?= $task['org_id'] ?>">
+                <?php endif; ?>
                 <input type="hidden" name="return" value="/tugas/detail?type=<?= $type ?>&id=<?= $taskId ?>">
 
                 <div class="form-group">
@@ -786,7 +794,7 @@ function formatDetailFileSize($bytes) {
                         </div>
                         <div>
                             <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Link Soal Online</label>
-                            <input type="url" id="edit_q_link_soal" name="link_soal" class="form-control" placeholder="https://..." style="font-size: 0.8rem; padding: 0.35rem 0.5rem;">
+                            <input type="text" inputmode="url" id="edit_q_link_soal" name="link_soal" class="form-control" placeholder="https://..." style="font-size: 0.8rem; padding: 0.35rem 0.5rem;">
                         </div>
                     </div>
                 </div>
@@ -810,7 +818,7 @@ function formatDetailFileSize($bytes) {
                         </div>
                         <div>
                             <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Link Video / Jawaban</label>
-                            <input type="url" id="edit_q_link_jawaban" name="link_jawaban" class="form-control" placeholder="https://youtube.com/..." style="font-size: 0.8rem; padding: 0.35rem 0.5rem;">
+                            <input type="text" inputmode="url" id="edit_q_link_jawaban" name="link_jawaban" class="form-control" placeholder="https://youtube.com/..." style="font-size: 0.8rem; padding: 0.35rem 0.5rem;">
                         </div>
                     </div>
                 </div>
@@ -988,34 +996,74 @@ function openAddQuestionModal() {
     openModal('addQuestionModal');
 }
 
-function openEditQuestionModal(q) {
-    if (!q) return;
-    try {
-        if (q instanceof HTMLElement || (q && q.getAttribute)) {
-            const raw = q.getAttribute('data-question');
-            q = raw ? JSON.parse(raw) : null;
+const taskQuestionsData = <?= json_encode($questions, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?: '[]' ?>;
+
+function openEditQuestionModal(target) {
+    if (!target && target !== 0) return;
+    let q = null;
+
+    // 1. If target is question ID (number or numeric string)
+    if (typeof target === 'number' || (typeof target === 'string' && /^\d+$/.test(target.trim()))) {
+        const id = parseInt(target, 10);
+        if (Array.isArray(taskQuestionsData)) {
+            q = taskQuestionsData.find(item => item && parseInt(item.id, 10) === id);
         }
-    } catch(err) {
-        console.error('Failed to parse question JSON:', err);
     }
-    if (!q) return;
-    document.getElementById('edit_q_id').value = q.id || '';
-    document.getElementById('edit_q_judul').value = q.judul || '';
-    document.getElementById('edit_q_tingkat').value = q.tingkat_kesulitan || 'sedang';
-    document.getElementById('edit_q_pertanyaan').value = q.pertanyaan || '';
-    document.getElementById('edit_q_jawaban').value = q.jawaban || '';
-    document.getElementById('edit_q_catatan').value = q.catatan || '';
-    if (document.getElementById('edit_q_link_soal')) {
-        document.getElementById('edit_q_link_soal').value = q.link_soal || '';
+    // 2. If target is already a question object
+    else if (target && typeof target === 'object' && target.id && !target.getAttribute) {
+        q = target;
     }
-    if (document.getElementById('edit_q_link_jawaban')) {
-        document.getElementById('edit_q_link_jawaban').value = q.link_jawaban || '';
+    // 3. If target is an HTMLElement (the button or child SVG/path)
+    else if (target && (target instanceof HTMLElement || target.getAttribute)) {
+        const btn = target.closest ? (target.closest('button[data-id], button[data-question]') || target) : target;
+        const qId = btn.getAttribute ? btn.getAttribute('data-id') : null;
+        if (qId && Array.isArray(taskQuestionsData)) {
+            const id = parseInt(qId, 10);
+            q = taskQuestionsData.find(item => item && parseInt(item.id, 10) === id);
+        }
+        if (!q && btn.getAttribute) {
+            const raw = btn.getAttribute('data-question');
+            if (raw) {
+                try {
+                    q = JSON.parse(raw);
+                } catch(err) {
+                    console.error('Failed to parse question JSON:', err);
+                }
+            }
+        }
     }
+
+    if (!q) {
+        console.error('Data soal tidak ditemukan untuk edit modal:', target);
+        return;
+    }
+
+    const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val !== undefined && val !== null ? val : '';
+    };
+
+    setVal('edit_q_id', q.id);
+    setVal('edit_q_judul', q.judul || '');
+    setVal('edit_q_tingkat', (q.tingkat_kesulitan || 'sedang').toLowerCase());
+    setVal('edit_q_pertanyaan', q.pertanyaan || '');
+    setVal('edit_q_jawaban', q.jawaban || '');
+    setVal('edit_q_catatan', q.catatan || q.sumber || '');
+    setVal('edit_q_link_soal', q.link_soal || '');
+    setVal('edit_q_link_jawaban', q.link_jawaban || '');
+
+    const escapeHtml = (str) => {
+        if (!str) return '';
+        const p = document.createElement('p');
+        p.textContent = str;
+        return p.innerHTML;
+    };
 
     const fSoalInfo = document.getElementById('edit_q_file_soal_info');
     if (fSoalInfo) {
         if (q.file_soal) {
-            fSoalInfo.innerHTML = '<div style="font-size:0.75rem; color:var(--accent); margin-bottom:0.4rem; background:rgba(2,132,199,0.08); padding:4px 8px; border-radius:6px;">📄 File Soal: <strong>' + (q.nama_file_soal || 'File') + '</strong> <label style="margin-left:0.6rem; color:var(--danger); cursor:pointer;"><input type="checkbox" name="hapus_file_soal" value="1"> Hapus file ini</label></div>';
+            const fName = escapeHtml(q.nama_file_soal || 'File Soal');
+            fSoalInfo.innerHTML = '<div style="font-size:0.75rem; color:var(--accent); margin-bottom:0.4rem; background:rgba(2,132,199,0.08); padding:4px 8px; border-radius:6px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px;"><span>📄 File Soal: <strong>' + fName + '</strong></span> <label style="color:var(--danger); cursor:pointer; font-weight:500;"><input type="checkbox" name="hapus_file_soal" value="1"> Hapus file ini</label></div>';
         } else {
             fSoalInfo.innerHTML = '';
         }
@@ -1024,7 +1072,8 @@ function openEditQuestionModal(q) {
     const fJawabanInfo = document.getElementById('edit_q_file_jawaban_info');
     if (fZawabanInfo) {
         if (q.file_jawaban) {
-            fZawabanInfo.innerHTML = '<div style="font-size:0.75rem; color:#10b981; margin-bottom:0.4rem; background:rgba(16,185,129,0.08); padding:4px 8px; border-radius:6px;">📄 File Jawaban: <strong>' + (q.nama_file_jawaban || 'File') + '</strong> <label style="margin-left:0.6rem; color:var(--danger); cursor:pointer;"><input type="checkbox" name="hapus_file_jawaban" value="1"> Hapus file ini</label></div>';
+            const fName = escapeHtml(q.nama_file_jawaban || 'File Jawaban');
+            fZawabanInfo.innerHTML = '<div style="font-size:0.75rem; color:#10b981; margin-bottom:0.4rem; background:rgba(16,185,129,0.08); padding:4px 8px; border-radius:6px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px;"><span>📄 File Jawaban: <strong>' + fName + '</strong></span> <label style="color:var(--danger); cursor:pointer; font-weight:500;"><input type="checkbox" name="hapus_file_jawaban" value="1"> Hapus file ini</label></div>';
         } else {
             fZawabanInfo.innerHTML = '';
         }

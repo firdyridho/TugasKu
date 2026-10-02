@@ -850,6 +850,9 @@ switch ($action) {
         }
 
         if ($hasTaskInput) {
+            $courseId = !empty($_POST['course_id']) ? (int)$_POST['course_id'] : (!empty($existingQ['course_id']) ? (int)$existingQ['course_id'] : null);
+            $orgId = !empty($_POST['org_id']) ? (int)$_POST['org_id'] : (!empty($existingQ['org_id']) ? (int)$existingQ['org_id'] : null);
+
             if ($taskId === null || $taskId <= 0) {
                 $stmt = $conn->prepare("UPDATE study_questions SET 
                     judul = ?, pertanyaan = ?, file_soal = ?, nama_file_soal = ?, link_soal = ?, 
@@ -865,12 +868,14 @@ switch ($action) {
                 $stmt = $conn->prepare("UPDATE study_questions SET 
                     judul = ?, pertanyaan = ?, file_soal = ?, nama_file_soal = ?, link_soal = ?, 
                     jawaban = ?, file_jawaban = ?, nama_file_jawaban = ?, link_jawaban = ?, 
-                    catatan = ?, tingkat_kesulitan = ?, task_type = ?, task_id = ? 
+                    catatan = ?, tingkat_kesulitan = ?, task_type = ?, task_id = ?, 
+                    course_id = ?, org_id = ? 
                     WHERE id = ? AND user_id = ?");
-                $stmt->bind_param('ssssssssssssiii', 
+                $stmt->bind_param('ssssssssssssiiiii', 
                     $judul, $pertanyaan, $fileSoalName, $origFileSoal, $linkSoal, 
                     $jawaban, $fileJawabanName, $origFileJawaban, $linkJawaban, 
                     $catatan, $tingkat, $taskType, $taskId, 
+                    $courseId, $orgId, 
                     $id, $userId);
             }
         } else {
@@ -887,7 +892,8 @@ switch ($action) {
         }
 
         $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') || isset($_POST['ajax']) || isset($_GET['ajax']);
-        $targetRedirect = !empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/';
+        $rawRedirect = !empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/';
+        $targetRedirect = (defined('BASE_URL') && BASE_URL !== '' && !str_starts_with($rawRedirect, BASE_URL)) ? (BASE_URL . $rawRedirect) : $rawRedirect;
 
         if ($stmt->execute()) {
             flash('success', 'Soal & jawaban berhasil diperbarui.');
@@ -906,7 +912,7 @@ switch ($action) {
             }
         }
 
-        redirect($targetRedirect);
+        redirect($rawRedirect);
         break;
 
     case 'link_question_task':
