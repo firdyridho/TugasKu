@@ -549,7 +549,7 @@ function fileIcon($mime, $linkUrl = '') {
             </button>
         </div>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 1rem;">
             <?php foreach ($studyQuestions as $q): 
                 $diffClass = 'diff-badge-' . ($q['tingkat_kesulitan'] ?? 'sedang');
                 $diffLabel = ucfirst($q['tingkat_kesulitan'] ?? 'sedang');
@@ -1031,7 +1031,7 @@ function fileIcon($mime, $linkUrl = '') {
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                         Lampiran Berkas / Tautan Soal (Opsional)
                     </label>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                    <div class="grid-2-responsive">
                         <div>
                             <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Upload File Soal (PDF / Word / Gambar)</label>
                             <input type="file" name="file_soal" class="form-control" style="font-size: 0.8rem; padding: 0.35rem 0.5rem;" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.zip,.txt">
@@ -1054,7 +1054,7 @@ function fileIcon($mime, $linkUrl = '') {
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                         Lampiran Berkas / Video Jawaban (Opsional)
                     </label>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                    <div class="grid-2-responsive">
                         <div>
                             <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Upload File Jawaban (PDF / Doc / ZIP / MP4)</label>
                             <input type="file" name="file_jawaban" class="form-control" style="font-size: 0.8rem; padding: 0.35rem 0.5rem;" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.zip,.txt,.mp4">
@@ -1066,7 +1066,7 @@ function fileIcon($mime, $linkUrl = '') {
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div class="grid-2-responsive">
                     <div class="form-group">
                         <label for="q_kesulitan">Tingkat Kesulitan</label>
                         <select id="q_kesulitan" name="tingkat_kesulitan" class="form-control">
@@ -1130,7 +1130,7 @@ function fileIcon($mime, $linkUrl = '') {
                         Lampiran Berkas / Tautan Soal
                     </label>
                     <div id="edit_q_file_soal_info"></div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                    <div class="grid-2-responsive">
                         <div>
                             <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Ganti File Soal</label>
                             <input type="file" name="file_soal" class="form-control" style="font-size: 0.8rem; padding: 0.35rem 0.5rem;" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.zip,.txt">
@@ -1154,7 +1154,7 @@ function fileIcon($mime, $linkUrl = '') {
                         Lampiran Berkas / Video Jawaban
                     </label>
                     <div id="edit_q_file_jawaban_info"></div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                    <div class="grid-2-responsive">
                         <div>
                             <label style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; display: block;">Ganti File Jawaban</label>
                             <input type="file" name="file_jawaban" class="form-control" style="font-size: 0.8rem; padding: 0.35rem 0.5rem;" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.zip,.txt,.mp4">
@@ -1166,7 +1166,7 @@ function fileIcon($mime, $linkUrl = '') {
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div class="grid-2-responsive">
                     <div class="form-group">
                         <label for="edit_q_kesulitan">Tingkat Kesulitan</label>
                         <select id="edit_q_kesulitan" name="tingkat_kesulitan" class="form-control">

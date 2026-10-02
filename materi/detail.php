@@ -181,7 +181,7 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <!-- Layout Utama 2 Kolom: Kiri Media & Catatan, Kanan Info Tugas & Tautan Tambahan -->
-<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; align-items: start;" class="materi-grid-layout">
+<div class="materi-grid-layout">
 
     <!-- Kolom Kiri: Media Utama & Catatan Rangkuman -->
     <div style="display: flex; flex-direction: column; gap: 1.25rem;">

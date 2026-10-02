@@ -101,19 +101,28 @@ switch ($action) {
             $stmt->bind_param('sssssii', $judul, $deskripsi, $deadline, $tempat, $status, $taskId, $userId);
         }
 
+        $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') || isset($_POST['ajax']) || isset($_GET['ajax']);
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
+        $targetRedirect = (!empty($returnUrl) && str_starts_with($returnUrl, '/')) ? $returnUrl : ($taskId > 0 ? '/tugas/detail?type=org&id=' . $taskId : '/organisasi/detail?id=' . $orgId);
+
         if ($stmt && $stmt->execute()) {
             flash('success', 'Tugas organisasi berhasil diperbarui.');
+            if ($isAjax) {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => true, 'message' => 'Tugas organisasi berhasil diperbarui.', 'redirect' => $targetRedirect]);
+                exit;
+            }
         } else {
-            flash('error', 'Gagal memperbarui tugas: ' . ($conn->error ?: 'Database error'));
+            $err = $conn->error ?: ($stmt ? $stmt->error : 'Database error');
+            flash('error', 'Gagal memperbarui tugas: ' . $err);
+            if ($isAjax) {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => false, 'message' => 'Gagal memperbarui tugas: ' . $err]);
+                exit;
+            }
         }
-        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
-        if (!empty($returnUrl) && str_starts_with($returnUrl, '/')) {
-            redirect($returnUrl);
-        } elseif ($taskId > 0) {
-            redirect('/tugas/detail?type=org&id=' . $taskId);
-        } else {
-            redirect('/organisasi/detail?id=' . $orgId);
-        }
+
+        redirect($targetRedirect);
         break;
 
     case 'add_course':
@@ -296,19 +305,28 @@ switch ($action) {
             $stmt->bind_param('sssssii', $judul, $deskripsi, $deadline, $tempat, $status, $taskId, $userId);
         }
 
+        $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') || isset($_POST['ajax']) || isset($_GET['ajax']);
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
+        $targetRedirect = (!empty($returnUrl) && str_starts_with($returnUrl, '/')) ? $returnUrl : ($taskId > 0 ? '/tugas/detail?type=course&id=' . $taskId : '/kuliah/detail?id=' . $courseId . '&tab=tugas');
+
         if ($stmt && $stmt->execute()) {
             flash('success', 'Tugas kuliah berhasil diperbarui.');
+            if ($isAjax) {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => true, 'message' => 'Tugas kuliah berhasil diperbarui.', 'redirect' => $targetRedirect]);
+                exit;
+            }
         } else {
-            flash('error', 'Gagal memperbarui tugas kuliah: ' . ($conn->error ?: 'Database error'));
+            $err = $conn->error ?: ($stmt ? $stmt->error : 'Database error');
+            flash('error', 'Gagal memperbarui tugas kuliah: ' . $err);
+            if ($isAjax) {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => false, 'message' => 'Gagal memperbarui tugas kuliah: ' . $err]);
+                exit;
+            }
         }
-        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
-        if (!empty($returnUrl) && str_starts_with($returnUrl, '/')) {
-            redirect($returnUrl);
-        } elseif ($taskId > 0) {
-            redirect('/tugas/detail?type=course&id=' . $taskId);
-        } else {
-            redirect('/kuliah/detail?id=' . $courseId . '&tab=tugas');
-        }
+
+        redirect($targetRedirect);
         break;
 
     case 'add_schedule':
@@ -1046,12 +1064,21 @@ switch ($action) {
             }
         }
 
-        $stmt = $conn->prepare("UPDATE uploads SET judul = ?, catatan = ?, link_url = ?, path_file = ?, nama_file = ?, ukuran_file = ?, mime_type = ?, course_task_id = ?, org_task_id = ? WHERE id = ? AND user_id = ?");
-        $stmt->bind_param('sssssisiiii', $judul, $catatan, $linkUrl, $filePath, $fileName, $fileSize, $mimeType, $courseTaskId, $orgTaskId, $id, $userId);
-        if ($stmt->execute()) {
+        if ($courseTaskId !== null) {
+            $stmt = $conn->prepare("UPDATE uploads SET judul = ?, catatan = ?, link_url = ?, path_file = ?, nama_file = ?, ukuran_file = ?, mime_type = ?, course_task_id = ?, org_task_id = NULL WHERE id = ? AND user_id = ?");
+            $stmt->bind_param('sssssisiii', $judul, $catatan, $linkUrl, $filePath, $fileName, $fileSize, $mimeType, $courseTaskId, $id, $userId);
+        } elseif ($orgTaskId !== null) {
+            $stmt = $conn->prepare("UPDATE uploads SET judul = ?, catatan = ?, link_url = ?, path_file = ?, nama_file = ?, ukuran_file = ?, mime_type = ?, course_task_id = NULL, org_task_id = ? WHERE id = ? AND user_id = ?");
+            $stmt->bind_param('sssssisiii', $judul, $catatan, $linkUrl, $filePath, $fileName, $fileSize, $mimeType, $orgTaskId, $id, $userId);
+        } else {
+            $stmt = $conn->prepare("UPDATE uploads SET judul = ?, catatan = ?, link_url = ?, path_file = ?, nama_file = ?, ukuran_file = ?, mime_type = ?, course_task_id = NULL, org_task_id = NULL WHERE id = ? AND user_id = ?");
+            $stmt->bind_param('sssssisii', $judul, $catatan, $linkUrl, $filePath, $fileName, $fileSize, $mimeType, $id, $userId);
+        }
+        $updateSuccess = $stmt && $stmt->execute();
+        if ($updateSuccess) {
             flash('success', 'Materi berhasil diperbarui.');
         } else {
-            flash('error', 'Gagal memperbarui materi: ' . $conn->error);
+            flash('error', 'Gagal memperbarui materi: ' . ($conn->error ?: ($stmt ? $stmt->error : 'Database error')));
         }
 
         if (isset($_POST['extra_links_text'])) {
@@ -1088,7 +1115,20 @@ switch ($action) {
             }
         }
 
-        redirect(!empty($returnUrl) ? $returnUrl : '/materi/detail?id=' . $id);
+        $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') || isset($_POST['ajax']) || isset($_GET['ajax']);
+        $targetRedirect = !empty($returnUrl) ? $returnUrl : '/materi/detail?id=' . $id;
+
+        if ($isAjax) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode([
+                'success' => $updateSuccess,
+                'message' => $updateSuccess ? 'Materi berhasil diperbarui.' : 'Gagal memperbarui materi.',
+                'redirect' => $targetRedirect
+            ]);
+            exit;
+        }
+
+        redirect($targetRedirect);
         break;
 
     case 'save_materi_note':

@@ -619,6 +619,7 @@
             // If it's a link (<a>), check if it's an action link targeting /proses
             if (btn && btn.tagName === 'A') {
                 const targetUrl = btn.href || btn.getAttribute('href');
+                if (targetUrl && !targetUrl.startsWith('javascript:')) {
                     const isActionLink = targetUrl.includes('/proses?action=') || 
                                          targetUrl.includes('/proses.php?action=') || 
                                          targetUrl.includes('delete=') || 
@@ -800,6 +801,7 @@
         if (modal && modal.classList.contains('active') && e.target === modal) {
             closeLogoutModal();
         }
+    });
     // ==========================================
     // Universal AJAX Upload with Real-time Progress Bar
     // ==========================================
