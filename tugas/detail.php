@@ -345,8 +345,7 @@ function formatDetailFileSize($bytes) {
                                 </div>
                                 <div style="display: flex; gap: 0.25rem; align-items: center;">
                                     <button type="button" class="btn btn-ghost btn-sm" 
-                                            data-id="<?= $q['id'] ?>"
-                                            data-question="<?= htmlspecialchars(json_encode($q, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>" 
+                                            data-id="<?= $q['id'] ?>" 
                                             onclick="openEditQuestionModal(<?= (int)$q['id'] ?>)" title="Edit Soal">
                                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                                     </button>
@@ -979,6 +978,8 @@ function formatDetailFileSize($bytes) {
     </div>
 </div>
 
+<script type="application/json" id="taskQuestionsJson"><?= json_encode($questions, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?: '[]' ?></script>
+
 <script>
 function openLinkExistingQuestionModal() {
     openModal('linkExistingQuestionModal');
@@ -996,7 +997,15 @@ function openAddQuestionModal() {
     openModal('addQuestionModal');
 }
 
-const taskQuestionsData = <?= json_encode($questions, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?: '[]' ?>;
+let taskQuestionsData = [];
+try {
+    const qDataEl = document.getElementById('taskQuestionsJson');
+    if (qDataEl && qDataEl.textContent) {
+        taskQuestionsData = JSON.parse(qDataEl.textContent.trim());
+    }
+} catch (e) {
+    console.error('Error parsing taskQuestionsJson:', e);
+}
 
 function openEditQuestionModal(target) {
     if (!target && target !== 0) return;
@@ -1079,7 +1088,17 @@ function openEditQuestionModal(target) {
         }
     }
 
-    openModal('editQuestionModal');
+    if (typeof openModal === 'function') {
+        openModal('editQuestionModal');
+    } else {
+        const modal = document.getElementById('editQuestionModal');
+        if (modal) {
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+            const firstInput = modal.querySelector('input:not([type=hidden]), select, textarea');
+            if (firstInput) setTimeout(() => firstInput.focus(), 100);
+        }
+    }
 }
 
 function openUploadModal() {
