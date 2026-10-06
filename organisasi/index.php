@@ -10,6 +10,7 @@ if (isset($_GET['delete'])) {
     $id = (int)$_GET['delete'];
     $conn->query("UPDATE uploads SET org_id = NULL WHERE org_id = $id AND user_id = $userId");
     $conn->query("DELETE FROM org_materials WHERE org_id = $id AND user_id = $userId");
+    $conn->query("DELETE FROM org_agendas WHERE org_id = $id AND user_id = $userId");
     $conn->query("DELETE FROM study_questions WHERE org_id = $id AND user_id = $userId");
     $conn->query("DELETE FROM organisations WHERE id = $id AND user_id = $userId");
     flash('success', 'Organisasi berhasil dihapus.');
@@ -19,7 +20,9 @@ if (isset($_GET['delete'])) {
 $organisations = $conn->query("
     SELECT o.*, 
         (SELECT COUNT(*) FROM org_tasks WHERE org_id = o.id AND status != 'selesai') as pending_tasks,
-        (SELECT COUNT(*) FROM org_tasks WHERE org_id = o.id) as total_tasks
+        (SELECT COUNT(*) FROM org_tasks WHERE org_id = o.id) as total_tasks,
+        (SELECT COUNT(*) FROM org_agendas oa WHERE oa.org_id = o.id) as total_agenda,
+        (SELECT oa.tanggal FROM org_agendas oa WHERE oa.org_id = o.id AND oa.status = 'direncanakan' AND oa.tanggal >= CURDATE() ORDER BY oa.tanggal ASC, oa.jam_mulai ASC LIMIT 1) as next_agenda
     FROM organisations o 
     WHERE o.user_id = $userId 
     ORDER BY o.created_at DESC
@@ -91,15 +94,25 @@ require_once __DIR__ . '/../includes/header.php';
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                         <?= $org['pending_tasks'] ?> tugas aktif (<?= $org['total_tasks'] ?> total)
                     </span>
+                    <?php if ((int)($org['total_agenda'] ?? 0) > 0): ?>
+                        <span title="Agenda &amp; jadwal organisasi">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                            <?= (int)$org['total_agenda'] ?> agenda<?= !empty($org['next_agenda']) ? ' &bull; next ' . date('d M', strtotime($org['next_agenda'])) : '' ?>
+                        </span>
+                    <?php endif; ?>
                     <span>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/></svg>
                         <?= date('d M Y', strtotime($org['created_at'])) ?>
                     </span>
                 </div>
                 <div class="data-card-actions">
-                    <a href="<?= BASE_URL ?>/organisasi/detail?id=<?= $org['id'] ?>" class="btn btn-secondary btn-sm" style="width: 100%;">
+                    <a href="<?= BASE_URL ?>/organisasi/detail?id=<?= $org['id'] ?>" class="btn btn-secondary btn-sm" style="flex: 1;">
                         Buka Daftar Tugas
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                    </a>
+                    <a href="<?= BASE_URL ?>/organisasi/detail?id=<?= $org['id'] ?>&tab=agenda" class="btn btn-ghost btn-sm" title="Agenda &amp; Jadwal">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        Agenda
                     </a>
                 </div>
             </div>

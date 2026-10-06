@@ -5,7 +5,7 @@ requireLogin();
 
 $userId   = $_SESSION['user_id'];
 $courseId = (int)($_GET['id'] ?? ($_GET['amp;id'] ?? 0));
-$activeTab = $_GET['tab'] ?? 'tugas'; // tugas | materi | files | riwayat
+$activeTab = $_GET['tab'] ?? 'tugas'; // tugas | materi | ujian | files | riwayat
 
 $course = $conn->query("SELECT * FROM courses WHERE id = $courseId AND user_id = $userId")->fetch_assoc();
 if (!$course) {
@@ -148,6 +148,61 @@ $studyQuestions = $sqRes ? $sqRes->fetch_all(MYSQLI_ASSOC) : [];
 $allTasksRes = $conn->query("SELECT id, judul, deadline, status FROM course_tasks WHERE course_id = $courseId AND user_id = $userId ORDER BY deadline ASC, id DESC");
 $allCourseTasks = $allTasksRes ? $allTasksRes->fetch_all(MYSQLI_ASSOC) : [];
 
+// ── Paket Ujian: UTS & UAS (maksimal 1 paket per tipe per mata kuliah) ──
+$examRes = @$conn->query("SELECT * FROM course_exams WHERE course_id = $courseId AND user_id = $userId ORDER BY FIELD(tipe, 'uts', 'uas')");
+$exams = is_object($examRes) ? $examRes->fetch_all(MYSQLI_ASSOC) : [];
+
+$examByTipe = ['uts' => null, 'uas' => null];
+$examLabelById = [];
+$examClassById = [];
+foreach ($exams as $exr) {
+    $examByTipe[$exr['tipe']] = $exr;
+    $examLabelById[(int)$exr['id']] = strtoupper($exr['tipe']);
+    $examClassById[(int)$exr['id']] = $exr['tipe'] === 'uts' ? 'badge-red' : 'badge-yellow';
+}
+
+// Kelompokkan materi & soal yang sudah ditautkan ke paket ujian
+$examMateri = [];
+$examSoal = [];
+$examMateriCount = ['uts' => 0, 'uas' => 0];
+$examSoalCount = ['uts' => 0, 'uas' => 0];
+$materiUtsCount = 0;
+$materiUasCount = 0;
+foreach ($materi as $mi => $mv) {
+    $eId = (int)($mv['exam_id'] ?? 0);
+    if ($eId > 0) {
+        $examMateri[$eId][] = $mv;
+        if (isset($examByTipe['uts']['id']) && (int)$examByTipe['uts']['id'] === $eId) $materiUtsCount++;
+        if (isset($examByTipe['uas']['id']) && (int)$examByTipe['uas']['id'] === $eId) $materiUasCount++;
+    }
+}
+$soalUtsCount = 0;
+$soalUasCount = 0;
+foreach ($studyQuestions as $sq) {
+    $eId = (int)($sq['exam_id'] ?? 0);
+    if ($eId > 0) {
+        $examSoal[$eId][] = $sq;
+        if (isset($examByTipe['uts']['id']) && (int)$examByTipe['uts']['id'] === $eId) $soalUtsCount++;
+        if (isset($examByTipe['uas']['id']) && (int)$examByTipe['uas']['id'] === $eId) $soalUasCount++;
+    }
+}
+$examLinkedTotal = $materiUtsCount + $materiUasCount + $soalUtsCount + $soalUasCount;
+
+// Struktur blok paket (dipakai tab UTS & UAS + modal pengaturan/tautan)
+$examBlocks = [];
+foreach (['uts', 'uas'] as $tipeExam) {
+    $ex = $examByTipe[$tipeExam];
+    $exId = $ex ? (int)$ex['id'] : 0;
+    $examBlocks[$tipeExam] = [
+        'exam'   => $ex,
+        'id'     => $exId,
+        'label'  => strtoupper($tipeExam),
+        'color'  => $tipeExam === 'uts' ? '#ef4444' : '#f59e0b',
+        'materi' => $exId ? ($examMateri[$exId] ?? []) : [],
+        'soal'   => $exId ? ($examSoal[$exId] ?? []) : [],
+    ];
+}
+
 // Hitung keterhubungan tugas dengan soal & upload
 $taskQuestionCount = [];
 foreach ($studyQuestions as $sq) {
@@ -237,6 +292,10 @@ function fileIcon($mime, $linkUrl = '') {
     <a href="?id=<?= $courseId ?>&tab=materi" class="detail-tab <?= $activeTab === 'materi' ? 'active' : '' ?>">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
         Materi <span class="detail-tab-count"><?= count($materi) ?></span>
+    </a>
+    <a href="?id=<?= $courseId ?>&tab=ujian" class="detail-tab <?= $activeTab === 'ujian' ? 'active' : '' ?>">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+        UTS &amp; UAS <span class="detail-tab-count"><?= $examLinkedTotal ?></span>
     </a>
     <a href="?id=<?= $courseId ?>&tab=files" class="detail-tab <?= $activeTab === 'files' ? 'active' : '' ?>">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
@@ -415,6 +474,16 @@ function fileIcon($mime, $linkUrl = '') {
     </button>
 </div>
 
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; background: linear-gradient(135deg, rgba(239, 68, 68, 0.07) 0%, rgba(245, 158, 11, 0.07) 100%); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 12px; padding: 0.75rem 1.1rem; margin-bottom: 1.25rem;">
+    <div style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5;">
+        <strong style="color: var(--text-primary);">Paket UTS &amp; UAS:</strong>
+        Tentukan materi mana saja yang keluar di ujian, atur jadwalnya, dan kumpulkan soal latihannya.
+    </div>
+    <a href="?id=<?= $courseId ?>&tab=ujian" class="btn btn-secondary btn-sm" style="text-decoration: none; flex-shrink: 0;">
+        Buka Tab UTS &amp; UAS &rarr;
+    </a>
+</div>
+
 <?php if (empty($materi)): ?>
     <div class="empty-state" style="margin-top: 1.5rem;">
         <div class="empty-icon">
@@ -436,6 +505,12 @@ function fileIcon($mime, $linkUrl = '') {
         <button type="button" class="tab" onclick="filterMateri('general', this)">
             Materi Umum Kuliah (<?= $generalMateriCount ?>)
         </button>
+        <button type="button" class="tab" onclick="filterMateri('uts', this)" title="Materi yang keluar di paket UTS">
+            ★ Paket UTS (<?= $materiUtsCount ?>)
+        </button>
+        <button type="button" class="tab" onclick="filterMateri('uas', this)" title="Materi yang keluar di paket UAS">
+            ★ Paket UAS (<?= $materiUasCount ?>)
+        </button>
     </div>
 
     <div class="upload-file-grid">
@@ -443,8 +518,11 @@ function fileIcon($mime, $linkUrl = '') {
             $isUrl = !empty($f['link_url']) || ($f['mime_type'] === 'url');
             $targetLink = $isUrl ? ($f['link_url'] ?: $f['path_file']) : (BASE_URL . '/download?id=' . $f['id']);
             $isLinked = !empty($f['course_task_id']);
+            $matExamId = (int)($f['exam_id'] ?? 0);
+            $matExamLabel = $examLabelById[$matExamId] ?? null;
+            $matExamClass = $examClassById[$matExamId] ?? 'badge-gray';
         ?>
-            <div class="upload-file-card materi-card-item" data-materi-type="<?= $isLinked ? 'linked' : 'general' ?>">
+            <div class="upload-file-card materi-card-item" data-materi-type="<?= $isLinked ? 'linked' : 'general' ?>" data-materi-exam="<?= $matExamLabel ? strtolower($matExamLabel) : '' ?>">
                 <div class="upload-file-icon type-materi"><?= fileIcon($f['mime_type'], $f['link_url'] ?? '') ?></div>
                 <div class="upload-file-info" style="min-width: 0;">
                     <div class="upload-file-title truncate" title="<?= htmlspecialchars($f['judul']) ?>"><a href="<?= BASE_URL ?>/materi/detail?id=<?= $f['id'] ?>" style="color: inherit; text-decoration: none;" title="Buka Detail Materi"><?= htmlspecialchars($f['judul']) ?></a></div>
@@ -454,8 +532,14 @@ function fileIcon($mime, $linkUrl = '') {
                         <span><?= date('d M Y', strtotime($f['created_at'])) ?></span>
                     </div>
 
-                    <!-- Keterhubungan dengan Tugas -->
+                    <!-- Keterhubungan dengan Tugas & Paket Ujian -->
                     <div style="margin-top: 0.45rem; display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                        <?php if ($matExamLabel): ?>
+                            <a href="?id=<?= $courseId ?>&tab=ujian" class="badge <?= $matExamClass ?>" style="font-size: 0.72rem; text-decoration: none;" title="Materi ini keluar pada paket <?= $matExamLabel ?> — buka tab UTS &amp; UAS">
+                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                                <?= $matExamLabel ?>
+                            </a>
+                        <?php endif; ?>
                         <?php if ($isLinked): ?>
                             <a href="<?= BASE_URL ?>/tugas/detail?type=course&id=<?= $f['course_task_id'] ?>" class="badge badge-blue truncate-1" style="font-size: 0.72rem; text-decoration: none; max-width: 240px;" title="Buka Detail Tugas: <?= htmlspecialchars($f['task_judul'] ?? '') ?>">
                                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
@@ -503,6 +587,283 @@ function fileIcon($mime, $linkUrl = '') {
     </div>
 <?php endif; ?>
 
+<!-- ===== TAB: UTS & UAS ===== -->
+<?php elseif ($activeTab === 'ujian'):
+?>
+<div class="upload-tab-header">
+    <div>
+        <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.3rem;">Paket Ujian: UTS &amp; UAS</h3>
+        <p style="font-size: 0.88rem; color: var(--text-secondary);">Tentukan materi apa saja yang keluar di UTS &amp; UAS, atur jadwalnya, lalu kumpulkan soal latihan ujiannya di satu tempat.</p>
+    </div>
+</div>
+
+<!-- Dua Kartu Paket (UTS & UAS) -->
+<div class="exam-packet-grid">
+    <?php foreach ($examBlocks as $tipeExam => $blk): 
+        $ex = $blk['exam'];
+        $exId = $blk['id'];
+        $exLabel = $blk['label'];
+        $exColor = $blk['color'];
+        $exTanggal = ($ex && !empty($ex['tanggal'])) ? $ex['tanggal'] : null;
+        $exStatusClass = 'badge-gray';
+        $exStatusText = 'Belum diatur';
+        if ($ex) {
+            if ($exTanggal) {
+                $sisaDetik = strtotime($exTanggal) - time();
+                if ($sisaDetik < 0) {
+                    $exStatusClass = 'badge-gray';
+                    $exStatusText = 'Sudah lewat';
+                } elseif ($sisaDetik < 86400) {
+                    $exStatusClass = 'badge-red';
+                    $exStatusText = 'Hari ini';
+                } elseif ($sisaDetik <= 7 * 86400) {
+                    $exStatusClass = 'badge-red';
+                    $exStatusText = floor($sisaDetik / 86400) . ' hari lagi';
+                } else {
+                    $exStatusClass = 'badge-green';
+                    $exStatusText = floor($sisaDetik / 86400) . ' hari lagi';
+                }
+            } else {
+                $exStatusClass = 'badge-yellow';
+                $exStatusText = 'Jadwal belum ada';
+            }
+        }
+    ?>
+        <div class="exam-packet-card" style="--exam-color: <?= $exColor ?>;">
+            <div class="exam-packet-head">
+                <span class="exam-packet-badge"><?= $exLabel ?></span>
+                <?php if ($ex): ?>
+                    <span class="badge <?= $exStatusClass ?>" style="font-size: 0.7rem;"><?= $exStatusText ?></span>
+                <?php endif; ?>
+            </div>
+
+            <h4 class="exam-packet-title">
+                <?= $ex ? htmlspecialchars($ex['judul']) : 'Paket ' . $exLabel . ' Belum Dibuat' ?>
+            </h4>
+
+            <?php if ($ex && $exTanggal): ?>
+                <div class="exam-packet-date">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    <?= date('d M Y, H:i', strtotime($exTanggal)) ?> WIB
+                </div>
+            <?php elseif ($ex): ?>
+                <div class="exam-packet-date" style="color: var(--text-muted);">Jadwal ujian belum ditentukan.</div>
+            <?php else: ?>
+                <div class="exam-packet-date" style="color: var(--text-muted);">Buat paket untuk mulai menentukan materi &amp; soal <?= $exLabel ?>.</div>
+            <?php endif; ?>
+
+            <?php if ($ex && !empty($ex['deskripsi'])): ?>
+                <p class="exam-packet-desc"><?= nl2br(htmlspecialchars($ex['deskripsi'])) ?></p>
+            <?php endif; ?>
+
+            <div class="exam-packet-stats">
+                <div class="exam-stat">
+                    <strong><?= count($blk['materi']) ?></strong>
+                    <span>Materi Keluar</span>
+                </div>
+                <div class="exam-stat">
+                    <strong><?= count($blk['soal']) ?></strong>
+                    <span>Soal Latihan</span>
+                </div>
+            </div>
+
+            <div class="exam-packet-actions">
+                <?php if (!$ex): ?>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="openModal('examSettingModal_<?= $tipeExam ?>')">
+                        Buat &amp; Atur Paket <?= $exLabel ?>
+                    </button>
+                    <a href="?id=<?= $courseId ?>&tab=materi" class="btn btn-secondary btn-sm" style="text-decoration: none;">
+                        Lihat Materi Kuliah
+                    </a>
+                <?php else: ?>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="openModal('examLinksModal_<?= $exId ?>')">
+                        Kelola Isi (<?= count($blk['materi']) + count($blk['soal']) ?>)
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="prefillExamQuestion('<?= $exId ?>', '<?= $tipeExam ?>')">
+                        + Soal Latihan
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="openModal('examSettingModal_<?= $tipeExam ?>')">
+                        Edit Jadwal
+                    </button>
+                <?php endif; ?>
+            </div>
+        </div>
+    <?php endforeach; ?>
+</div>
+
+<!-- Materi Keluaran UTS & UAS -->
+<div style="margin-top: 2rem;">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem;">
+        <div>
+            <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.2rem;">Materi Keluaran UTS &amp; UAS</h3>
+            <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;">Daftar materi yang ditautkan ke masing-masing paket ujian.</p>
+        </div>
+        <a href="?id=<?= $courseId ?>&tab=materi" class="btn btn-secondary btn-sm" style="text-decoration: none;">
+            Kelola di Tab Materi &rarr;
+        </a>
+    </div>
+
+    <?php
+    $totalExamMateri = 0;
+    foreach ($examBlocks as $blk) $totalExamMateri += count($blk['materi']);
+    ?>
+
+    <?php if ($totalExamMateri === 0): ?>
+        <div class="empty-state" style="padding: 2rem 1.5rem;">
+            <div class="empty-icon">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+            </div>
+            <h3>Belum Ada Materi di Paket Ujian</h3>
+            <p>Buat paket UTS/UAS terlebih dahulu, lalu klik <strong>Kelola Isi</strong> untuk memilih materi mana saja yang keluar di ujian.</p>
+        </div>
+    <?php else: ?>
+        <?php foreach ($examBlocks as $tipeExam => $blk): if (empty($blk['materi'])) continue; ?>
+            <div style="margin-bottom: 1.25rem;">
+                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem;">
+                    <span class="badge" style="background: <?= $blk['color'] ?>; color: #fff; border: none; font-size: 0.72rem;"><?= $blk['label'] ?></span>
+                    <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary);"><?= htmlspecialchars($blk['exam']['judul']) ?> &bull; <?= count($blk['materi']) ?> materi</span>
+                </div>
+                <div class="upload-file-grid">
+                    <?php foreach ($blk['materi'] as $f): 
+                        $isUrl = !empty($f['link_url']) || ($f['mime_type'] === 'url');
+                        $isLinkedTask = !empty($f['course_task_id']);
+                    ?>
+                        <div class="upload-file-card">
+                            <div class="upload-file-icon type-materi"><?= fileIcon($f['mime_type'], $f['link_url'] ?? '') ?></div>
+                            <div class="upload-file-info" style="min-width: 0;">
+                                <div class="upload-file-title truncate" title="<?= htmlspecialchars($f['judul']) ?>">
+                                    <a href="<?= BASE_URL ?>/materi/detail?id=<?= $f['id'] ?>" style="color: inherit; text-decoration: none;"><?= htmlspecialchars($f['judul']) ?></a>
+                                </div>
+                                <div class="upload-file-meta">
+                                    <span class="truncate-1" style="max-width: 200px;" title="<?= htmlspecialchars($f['nama_file'] ?: '') ?>"><?= htmlspecialchars($f['nama_file'] ?: ($isUrl ? 'Tautan Online' : 'Berkas')) ?></span>
+                                    <span><?= date('d M Y', strtotime($f['created_at'])) ?></span>
+                                </div>
+                                <div style="margin-top: 0.45rem; display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                                    <span class="badge" style="background: <?= $blk['color'] ?>; color: #fff; border: none; font-size: 0.7rem;"><?= $blk['label'] ?></span>
+                                    <?php if ($isLinkedTask && !empty($f['task_judul'])): ?>
+                                        <span class="badge badge-blue" style="font-size: 0.7rem;">Tugas: <?= htmlspecialchars(mb_strimwidth($f['task_judul'], 0, 20, '...')) ?></span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <div class="upload-file-actions">
+                                <a href="<?= BASE_URL ?>/materi/detail?id=<?= $f['id'] ?>" class="btn btn-primary-ghost btn-sm">Detail</a>
+                                <a href="<?= BASE_URL ?>/materi/detail?id=<?= $f['id'] ?>&edit=1" class="btn btn-ghost btn-sm">Edit</a>
+                                <a href="<?= BASE_URL ?>/proses?action=unlink_exam_item&type=upload&id=<?= $f['id'] ?>&return=<?= urlencode('/kuliah/detail?id=' . $courseId . '&tab=ujian') ?>"
+                                   class="btn btn-danger-ghost btn-sm"
+                                   data-confirm="Lepas materi &quot;<?= htmlspecialchars(addslashes($f['judul']), ENT_QUOTES) ?>&quot; dari paket <?= $blk['label'] ?>? Materi tidak akan terhapus.">Lepas</a>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        <?php endforeach; ?>
+    <?php endif; ?>
+</div>
+
+<!-- Soal Latihan UTS & UAS -->
+<div style="margin-top: 2rem;">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem;">
+        <div>
+            <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.2rem;">Soal Latihan UTS &amp; UAS</h3>
+            <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;">Bank soal untuk latihan mandiri sebelum ujian, lengkap dengan kunci jawaban.</p>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openExamQuestionPicker()">
+            + Buat / Tautkan Soal
+        </button>
+    </div>
+
+    <?php
+    $totalExamSoal = 0;
+    foreach ($examBlocks as $blk) $totalExamSoal += count($blk['soal']);
+    ?>
+
+    <?php if ($totalExamSoal === 0): ?>
+        <div style="text-align: center; padding: 2rem 1rem; background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius-md);">
+            <div style="width: 44px; height: 44px; margin: 0 auto 0.75rem; background: var(--accent-light); color: var(--accent); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </div>
+            <h4 style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.35rem;">Belum Ada Soal Latihan UTS / UAS</h4>
+            <p style="font-size: 0.84rem; color: var(--text-muted); max-width: 500px; margin: 0 auto 1rem;">
+                Buat soal baru langsung dari sini, atau tautkan soal latihan yang sudah ada di tab Soal &amp; Jawaban.
+            </p>
+            <button type="button" class="btn btn-primary btn-sm" onclick="openExamQuestionPicker()">Buat Soal Pertama</button>
+        </div>
+    <?php else: ?>
+        <?php foreach ($examBlocks as $tipeExam => $blk): if (empty($blk['soal'])) continue; ?>
+            <div style="margin-bottom: 1.25rem;">
+                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem;">
+                    <span class="badge" style="background: <?= $blk['color'] ?>; color: #fff; border: none; font-size: 0.72rem;"><?= $blk['label'] ?></span>
+                    <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary);"><?= htmlspecialchars($blk['exam']['judul']) ?> &bull; <?= count($blk['soal']) ?> soal</span>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 1rem;">
+                    <?php foreach ($blk['soal'] as $q): 
+                        $diffClass = 'diff-badge-' . ($q['tingkat_kesulitan'] ?? 'sedang');
+                        $diffLabel = ucfirst($q['tingkat_kesulitan'] ?? 'sedang');
+                    ?>
+                        <div class="question-card">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap;">
+                                <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                                    <span class="badge <?= $diffClass ?>" style="font-size: 0.7rem;"><?= $diffLabel ?></span>
+                                    <span class="badge" style="background: <?= $blk['color'] ?>; color: #fff; border: none; font-size: 0.7rem;"><?= $blk['label'] ?></span>
+                                </div>
+                                <div style="display: flex; gap: 0.25rem; align-items: center;">
+                                    <button type="button" class="btn btn-ghost btn-sm"
+                                            style="padding: 2px 7px; font-size: 0.75rem;"
+                                            data-question="<?= htmlspecialchars(json_encode($q), ENT_QUOTES, 'UTF-8') ?>"
+                                            onclick="openEditCourseQuestionModal(this)" title="Edit Soal &amp; Jawaban">Edit</button>
+                                    <a href="<?= BASE_URL ?>/proses?action=unlink_exam_item&type=question&id=<?= $q['id'] ?>&return=<?= urlencode('/kuliah/detail?id=' . $courseId . '&tab=ujian') ?>"
+                                       class="btn btn-ghost btn-sm" style="padding: 2px 7px; font-size: 0.75rem;"
+                                       data-confirm="Lepas soal ini dari paket <?= $blk['label'] ?>? Soal tetap tersimpan sebagai latihan mandiri.">Lepas</a>
+                                    <a href="<?= BASE_URL ?>/proses?action=delete_question&id=<?= $q['id'] ?>&return=<?= urlencode('/kuliah/detail?id=' . $courseId . '&tab=ujian') ?>"
+                                       class="btn btn-danger-ghost btn-sm" style="padding: 2px 7px; font-size: 0.75rem;"
+                                       data-confirm="Hapus butir latihan / soal ini secara permanen?">Hapus</a>
+                                </div>
+                            </div>
+
+                            <?php if (!empty($q['judul'])): ?>
+                                <h4 style="margin: 0 0 0.35rem 0; font-size: 0.92rem; font-weight: 600; color: var(--text-primary);" class="truncate" title="<?= htmlspecialchars($q['judul']) ?>">
+                                    <?= htmlspecialchars($q['judul']) ?>
+                                </h4>
+                            <?php endif; ?>
+
+                            <div class="question-q-text">
+                                <strong style="color: var(--accent); margin-right: 4px;">Q:</strong>
+                                <?= nl2br(htmlspecialchars($q['pertanyaan'] ?: '(Lihat lampiran berkas atau tautan soal di bawah)')) ?>
+                            </div>
+
+                            <?php if (!empty($q['file_soal']) || !empty($q['link_soal'])): ?>
+                                <div style="margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.35rem;">
+                                    <?php if (!empty($q['file_soal'])): ?>
+                                        <a href="<?= BASE_URL ?>/download?sq_id=<?= $q['id'] ?>&type=soal" class="btn btn-secondary btn-sm" style="font-size: 0.75rem; padding: 4px 8px; justify-content: flex-start; text-decoration: none;">
+                                            Berkas Soal: <?= htmlspecialchars($q['nama_file_soal'] ?: 'Unduh File') ?>
+                                        </a>
+                                    <?php endif; ?>
+                                    <?php if (!empty($q['link_soal'])): ?>
+                                        <a href="<?= htmlspecialchars($q['link_soal']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="font-size: 0.75rem; padding: 4px 8px; justify-content: flex-start; color: var(--accent); text-decoration: none;">
+                                            Tautan Soal: <?= htmlspecialchars($q['link_soal']) ?>
+                                        </a>
+                                    <?php endif; ?>
+                                </div>
+                            <?php endif; ?>
+
+                            <div style="margin-top: 0.75rem;">
+                                <button type="button" class="btn-toggle-answer" onclick="toggleAnswer(<?= $q['id'] ?>, this)">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                                    <span>Lihat Kunci Jawaban</span>
+                                </button>
+                                <div class="question-ans-box" id="ans-box-<?= $q['id'] ?>">
+                                    <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--accent); margin-bottom: 0.3rem;">Kunci Jawaban / Solusi:</div>
+                                    <div><?= nl2br(htmlspecialchars($q['jawaban'] ?: 'Belum ada penjelasan atau jawaban tertulis.')) ?></div>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        <?php endforeach; ?>
+    <?php endif; ?>
+</div>
+
 <!-- ===== TAB: SOAL & JAWABAN ===== -->
 <?php elseif ($activeTab === 'files'): ?>
 
@@ -547,6 +908,12 @@ function fileIcon($mime, $linkUrl = '') {
             <button type="button" class="tab" onclick="filterQuestions('standalone', this)">
                 Latihan Mandiri / Kelas (<?= $standaloneQuestionsCount ?>)
             </button>
+            <button type="button" class="tab" onclick="filterQuestions('uts', this)" title="Soal latihan untuk paket UTS">
+                ★ Latihan UTS (<?= $soalUtsCount ?>)
+            </button>
+            <button type="button" class="tab" onclick="filterQuestions('uas', this)" title="Soal latihan untuk paket UAS">
+                ★ Latihan UAS (<?= $soalUasCount ?>)
+            </button>
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 1rem;">
@@ -555,11 +922,19 @@ function fileIcon($mime, $linkUrl = '') {
                 $diffLabel = ucfirst($q['tingkat_kesulitan'] ?? 'sedang');
                 $linkedTaskId = !empty($q['task_id']) ? $q['task_id'] : (!empty($q['course_task_id']) ? $q['course_task_id'] : null);
                 $isTaskLinked = !empty($linkedTaskId) && ($q['task_type'] ?? 'course') === 'course';
+                $qExamId = (int)($q['exam_id'] ?? 0);
+                $qExamLabel = $examLabelById[$qExamId] ?? null;
+                $qExamClass = $examClassById[$qExamId] ?? 'badge-gray';
             ?>
-                <div class="question-card question-card-item" data-question-type="<?= $isTaskLinked ? 'linked' : 'standalone' ?>">
+                <div class="question-card question-card-item" data-question-type="<?= $isTaskLinked ? 'linked' : 'standalone' ?>" data-question-exam="<?= $qExamLabel ? strtolower($qExamLabel) : '' ?>">
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap;">
                         <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
                             <span class="badge <?= $diffClass ?>" style="font-size: 0.7rem;"><?= $diffLabel ?></span>
+                            <?php if ($qExamLabel): ?>
+                                <a href="?id=<?= $courseId ?>&tab=ujian" class="badge <?= $qExamClass ?>" style="font-size: 0.72rem; text-decoration: none;" title="Soal latihan untuk paket <?= $qExamLabel ?> — buka tab UTS &amp; UAS">
+                                    ★ <?= $qExamLabel ?>
+                                </a>
+                            <?php endif; ?>
                             <?php if ($isTaskLinked): ?>
                                 <a href="<?= BASE_URL ?>/tugas/detail?type=course&id=<?= $linkedTaskId ?>" class="badge badge-blue" style="font-size: 0.72rem; text-decoration: none;" title="Buka Halaman Detail Tugas">
                                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
@@ -876,6 +1251,19 @@ function fileIcon($mime, $linkUrl = '') {
                     </small>
                 </div>
 
+                <div class="form-group">
+                    <label for="materi_exam_id">Masukkan ke Paket UTS / UAS (Opsional)</label>
+                    <select id="materi_exam_id" name="exam_id" class="form-control">
+                        <option value="">-- Bukan Materi Ujian (Hanya Materi Biasa) --</option>
+                        <?php foreach ($exams as $exOpt): ?>
+                            <option value="<?= $exOpt['id'] ?>">★ <?= strtoupper($exOpt['tipe']) ?>: <?= htmlspecialchars($exOpt['judul']) ?><?= !empty($exOpt['tanggal']) ? ' (' . date('d M Y', strtotime($exOpt['tanggal'])) . ')' : '' ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small style="color: var(--text-muted); font-size: 0.75rem; margin-top: 3px; display: block;">
+                        Materi yang dipilih akan otomatis keluar di paket ujian tersebut dan muncul di tab <strong>UTS &amp; UAS</strong>.
+                    </small>
+                </div>
+
                 <!-- Bagian 1: File -->
                 <div class="upload-section-file">
                     <div class="form-group">
@@ -1021,6 +1409,19 @@ function fileIcon($mime, $linkUrl = '') {
                 </div>
 
                 <div class="form-group">
+                    <label for="q_exam_id">Paket UTS / UAS (Opsional)</label>
+                    <select id="q_exam_id" name="exam_id" class="form-control">
+                        <option value="">-- Latihan Biasa (Tidak di Paket Ujian) --</option>
+                        <?php foreach ($exams as $exOpt): ?>
+                            <option value="<?= $exOpt['id'] ?>">★ <?= strtoupper($exOpt['tipe']) ?>: <?= htmlspecialchars($exOpt['judul']) ?><?= !empty($exOpt['tanggal']) ? ' (' . date('d M Y', strtotime($exOpt['tanggal'])) . ')' : '' ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small style="color: var(--text-muted); font-size: 0.75rem; margin-top: 4px; display: block;">
+                        Pilih paket ujian agar soal ini langsung masuk ke tab <strong>UTS &amp; UAS</strong> sebagai bahan latihan.
+                    </small>
+                </div>
+
+                <div class="form-group">
                     <label for="q_pertanyaan">Pertanyaan / Soal <span style="font-weight: normal; color: var(--text-muted); font-size: 0.8rem;">(Teks butir soal atau keterangan)</span></label>
                     <textarea id="q_pertanyaan" name="pertanyaan" class="form-control" rows="3" placeholder="Tuliskan butir soal atau studi kasus yang diberikan dosen..."></textarea>
                 </div>
@@ -1111,6 +1512,19 @@ function fileIcon($mime, $linkUrl = '') {
                             <option value="<?= $ct['id'] ?>">Tugas: <?= htmlspecialchars($ct['judul']) ?> <?= !empty($ct['deadline']) ? '(DL: ' . date('d M Y, H:i', strtotime($ct['deadline'])) . ')' : '' ?></option>
                         <?php endforeach; ?>
                     </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="edit_q_exam_id">Paket UTS / UAS</label>
+                    <select id="edit_q_exam_id" name="exam_id" class="form-control">
+                        <option value="">-- Latihan Biasa (Tidak di Paket Ujian) --</option>
+                        <?php foreach ($exams as $exOpt): ?>
+                            <option value="<?= $exOpt['id'] ?>">★ <?= strtoupper($exOpt['tipe']) ?>: <?= htmlspecialchars($exOpt['judul']) ?><?= !empty($exOpt['tanggal']) ? ' (' . date('d M Y', strtotime($exOpt['tanggal'])) . ')' : '' ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small style="color: var(--text-muted); font-size: 0.75rem; margin-top: 4px; display: block;">
+                        Ganti paket ujian soal ini, atau kosongkan untuk mengeluarkannya dari paket UTS/UAS.
+                    </small>
                 </div>
 
                 <div class="form-group">
@@ -1284,31 +1698,217 @@ function fileIcon($mime, $linkUrl = '') {
     </div>
 </div>
 
+<!-- ===== MODAL PAKET UJIAN (UTS & UAS) ===== -->
+<?php foreach ($examBlocks as $tipeExam => $blk):
+    $blkEx = $blk['exam'];
+    $blkExId = $blk['id'];
+    $blkLabel = $blk['label'];
+    $blkJudul = $blkEx ? $blkEx['judul'] : ($blkLabel === 'UTS' ? 'UTS' : 'UAS');
+    $blkTanggal = ($blkEx && !empty($blkEx['tanggal'])) ? date('Y-m-d\TH:i', strtotime($blkEx['tanggal'])) : '';
+    $blkDeskripsi = $blkEx ? ($blkEx['deskripsi'] ?? '') : '';
+?>
+<!-- Modal Pengaturan Paket <?= $blkLabel ?> -->
+<div class="modal-overlay" id="examSettingModal_<?= $tipeExam ?>">
+    <div class="modal">
+        <div class="modal-header">
+            <h2><?= $blkEx ? 'Edit' : 'Buat' ?> Paket <?= $blkLabel ?></h2>
+            <button class="modal-close" onclick="closeModal('examSettingModal_<?= $tipeExam ?>')">&times;</button>
+        </div>
+        <form method="POST" action="<?= BASE_URL ?>/proses">
+            <input type="hidden" name="action" value="save_exam">
+            <input type="hidden" name="course_id" value="<?= $courseId ?>">
+            <input type="hidden" name="id" value="<?= $blkExId ?>">
+            <input type="hidden" name="tipe" value="<?= $tipeExam ?>">
+            <input type="hidden" name="return" value="<?= htmlspecialchars('/kuliah/detail?id=' . $courseId . '&tab=ujian') ?>">
+
+            <div class="modal-body">
+                <?php if (!$blkEx): ?>
+                    <div style="background: rgba(239, 68, 68, 0.07); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 8px; padding: 0.65rem 0.85rem; margin-bottom: 1rem; font-size: 0.82rem; color: var(--text-secondary);">
+                        Paket <?= $blkLabel ?> belum ada untuk mata kuliah ini. Isi formulir di bawah untuk membuatnya — maksimal <strong>1 paket UTS</strong> dan <strong>1 paket UAS</strong> per mata kuliah.
+                    </div>
+                <?php endif; ?>
+
+                <div class="form-group">
+                    <label for="exam_judul_<?= $tipeExam ?>">Judul Paket <?= $blkLabel ?> <span style="color: var(--danger);">*</span></label>
+                    <input type="text" id="exam_judul_<?= $tipeExam ?>" name="judul" class="form-control" value="<?= htmlspecialchars($blkJudul) ?>" placeholder="Contoh: UTS Semester Genap / UAS Mata Kuliah Pemrograman" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="exam_tanggal_<?= $tipeExam ?>">Jadwal Ujian (Opsional)</label>
+                    <input type="datetime-local" id="exam_tanggal_<?= $tipeExam ?>" name="tanggal" class="form-control" value="<?= $blkTanggal ?>">
+                    <small style="color: var(--text-muted); font-size: 0.75rem; margin-top: 3px; display: block;">
+                        Ditunggukan bila ingin menampilkan hitung mundur &amp; badge "X hari lagi" di kartu paket dan Kalender.
+                    </small>
+                </div>
+
+                <div class="form-group">
+                    <label for="exam_deskripsi_<?= $tipeExam ?>">Catatan / Deskripsi (Opsional)</label>
+                    <textarea id="exam_deskripsi_<?= $tipeExam ?>" name="deskripsi" class="form-control" rows="3" placeholder="Cakupan materi, bobot soal, aturan ujian, dll."><?= htmlspecialchars($blkDeskripsi) ?></textarea>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('examSettingModal_<?= $tipeExam ?>')">Batal</button>
+                <button type="submit" class="btn btn-primary"><?= $blkEx ? 'Simpan Perubahan' : 'Buat Paket ' . $blkLabel ?></button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<?php if ($blkEx): ?>
+<!-- Modal Kelola Isi Paket <?= $blkLabel ?> (materi + soal) -->
+<div class="modal-overlay" id="examLinksModal_<?= $blkExId ?>">
+    <div class="modal" style="max-width: 760px;">
+        <div class="modal-header">
+            <h2>Kelola Isi Paket <?= $blkLabel ?> — <?= htmlspecialchars($blkJudul) ?></h2>
+            <button class="modal-close" onclick="closeModal('examLinksModal_<?= $blkExId ?>')">&times;</button>
+        </div>
+        <form method="POST" action="<?= BASE_URL ?>/proses">
+            <input type="hidden" name="action" value="save_exam_links">
+            <input type="hidden" name="course_id" value="<?= $courseId ?>">
+            <input type="hidden" name="exam_id" value="<?= $blkExId ?>">
+            <input type="hidden" name="return" value="<?= htmlspecialchars('/kuliah/detail?id=' . $courseId . '&tab=ujian') ?>">
+
+            <div class="modal-body" style="max-height: 65vh; overflow-y: auto;">
+                <div class="form-group">
+                    <label style="display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.5rem;">
+                        <span class="badge" style="background: <?= $blk['color'] ?>; color: #fff; border: none; font-size: 0.7rem;"><?= $blkLabel ?></span>
+                        Materi Keluaran (<?= count($materi) ?>)
+                    </label>
+
+                    <?php if (empty($materi)): ?>
+                        <p style="font-size: 0.84rem; color: var(--text-muted); margin: 0;">Belum ada materi di kuliah ini. Upload materi dulu di tab <strong>Materi</strong>.</p>
+                    <?php else: ?>
+                        <div class="exam-check-list">
+                            <?php foreach ($materi as $m):
+                                $mExamId = (int)($m['exam_id'] ?? 0);
+                                $mChecked = ($mExamId === $blkExId);
+                                $mOtherLabel = ($mExamId > 0 && $mExamId !== $blkExId) ? ($examLabelById[$mExamId] ?? null) : null;
+                            ?>
+                                <label class="exam-check-item">
+                                    <input type="checkbox" name="upload_ids[]" value="<?= $m['id'] ?>" <?= $mChecked ? 'checked' : '' ?>>
+                                    <span class="exam-check-text">
+                                        <strong><?= htmlspecialchars($m['judul']) ?></strong>
+                                        <small><?= htmlspecialchars($m['nama_file'] ?: (!empty($m['link_url']) ? 'Tautan Online' : 'Berkas')) ?> &bull; <?= date('d M Y', strtotime($m['created_at'])) ?></small>
+                                    </span>
+                                    <?php if ($mOtherLabel): ?>
+                                        <span class="badge badge-gray" style="font-size: 0.68rem; flex-shrink: 0;">Sebelumnya <?= $mOtherLabel ?></span>
+                                    <?php endif; ?>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                    <small style="color: var(--text-muted); font-size: 0.75rem; display: block; margin-top: 0.35rem;">
+                        Centang materi yang keluar di <?= $blkLabel ?>. Materi yang belum dicentang otomatis dikeluarkan dari paket ini.
+                    </small>
+                </div>
+
+                <div class="form-group" style="margin-top: 1.25rem;">
+                    <label style="display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.5rem;">
+                        <span class="badge" style="background: <?= $blk['color'] ?>; color: #fff; border: none; font-size: 0.7rem;"><?= $blkLabel ?></span>
+                        Soal Latihan (<?= count($studyQuestions) ?>)
+                    </label>
+
+                    <?php if (empty($studyQuestions)): ?>
+                        <p style="font-size: 0.84rem; color: var(--text-muted); margin: 0;">Belum ada soal. Buat soal baru lewat tombol <strong>+ Soal Latihan</strong> di kartu paket, atau di tab <strong>Soal &amp; Jawaban</strong>.</p>
+                    <?php else: ?>
+                        <div class="exam-check-list">
+                            <?php foreach ($studyQuestions as $sq):
+                                $qExamId = (int)($sq['exam_id'] ?? 0);
+                                $qChecked = ($qExamId === $blkExId);
+                                $qOtherLabel = ($qExamId > 0 && $qExamId !== $blkExId) ? ($examLabelById[$qExamId] ?? null) : null;
+                                $qJudul = !empty($sq['judul']) ? $sq['judul'] : mb_strimwidth(strip_tags($sq['pertanyaan'] ?? ''), 0, 60, '...');
+                            ?>
+                                <label class="exam-check-item">
+                                    <input type="checkbox" name="question_ids[]" value="<?= $sq['id'] ?>" <?= $qChecked ? 'checked' : '' ?>>
+                                    <span class="exam-check-text">
+                                        <strong><?= htmlspecialchars($qJudul ?: 'Soal Tanpa Judul') ?></strong>
+                                        <small><?= ucfirst($sq['tingkat_kesulitan'] ?? 'sedang') ?> &bull; <?= date('d M Y', strtotime($sq['created_at'])) ?></small>
+                                    </span>
+                                    <?php if ($qOtherLabel): ?>
+                                        <span class="badge badge-gray" style="font-size: 0.68rem; flex-shrink: 0;">Sebelumnya <?= $qOtherLabel ?></span>
+                                    <?php endif; ?>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                    <small style="color: var(--text-muted); font-size: 0.75rem; display: block; margin-top: 0.35rem;">
+                        Centang soal latihan untuk <?= $blkLabel ?>. Soal yang berpindah otomatis dilepas dari paket lain.
+                    </small>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('examLinksModal_<?= $blkExId ?>')">Batal</button>
+                <button type="submit" class="btn btn-primary">Simpan Isi Paket</button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
+<?php endforeach; ?>
+
 <script>
-// Filter Tab Materi (Semua, Terkait Tugas, Materi Umum)
+// Filter Tab Materi (Semua, Terkait Tugas, Materi Umum, Paket UTS/UAS)
 function filterMateri(type, btn) {
     document.querySelectorAll('.materi-filter-tabs .tab').forEach(t => t.classList.remove('active'));
     if (btn) btn.classList.add('active');
     document.querySelectorAll('.materi-card-item').forEach(card => {
-        if (type === 'all' || card.getAttribute('data-materi-type') === type) {
-            card.style.display = '';
+        const dataType = card.getAttribute('data-materi-type');
+        const dataExam = card.getAttribute('data-materi-exam') || '';
+        let show = false;
+        if (type === 'all') {
+            show = true;
+        } else if (type === 'uts' || type === 'uas') {
+            show = (dataExam === type);
         } else {
-            card.style.display = 'none';
+            show = (dataType === type);
         }
+        card.style.display = show ? '' : 'none';
     });
 }
 
-// Filter Tab Soal (Semua, Terkait Tugas, Latihan Mandiri)
+// Filter Tab Soal (Semua, Terkait Tugas, Latihan Mandiri, Latihan UTS/UAS)
 function filterQuestions(type, btn) {
     document.querySelectorAll('.question-filter-tabs .tab').forEach(t => t.classList.remove('active'));
     if (btn) btn.classList.add('active');
     document.querySelectorAll('.question-card-item').forEach(card => {
-        if (type === 'all' || card.getAttribute('data-question-type') === type) {
-            card.style.display = '';
+        const dataType = card.getAttribute('data-question-type');
+        const dataExam = card.getAttribute('data-question-exam') || '';
+        let show = false;
+        if (type === 'all') {
+            show = true;
+        } else if (type === 'uts' || type === 'uas') {
+            show = (dataExam === type);
         } else {
-            card.style.display = 'none';
+            show = (dataType === type);
         }
+        card.style.display = show ? '' : 'none';
     });
+}
+
+// Buka modal Buat Soal dari kartu paket, paket UTS/UAS-nya sudah terpilih
+function prefillExamQuestion(examId, tipe) {
+    openExamQuestionPicker(examId);
+}
+
+// Buka modal Buat Soal (opsional: isi select paket ujian)
+function openExamQuestionPicker(examId) {
+    const sel = document.getElementById('q_exam_id');
+    if (sel) {
+        sel.value = examId ? String(examId) : '';
+    }
+    setQuestionModalReturn(examId ? 'ujian' : 'files');
+    openModal('addCourseQuestionModal');
+}
+
+// Sesuaikan URL kembali setelah simpan soal dengan tab yang sedang dibuka
+function setQuestionModalReturn(tab) {
+    const target = '/kuliah/detail?id=<?= $courseId ?>&tab=' + tab;
+    const addRet = document.querySelector('#addCourseQuestionModal input[name="return"]');
+    if (addRet) addRet.value = target;
+    const editRet = document.querySelector('#editCourseQuestionModal input[name="return"]');
+    if (editRet) editRet.value = target;
 }
 
 function openLinkMateriModal(id, currentTaskId, title) {
@@ -1369,6 +1969,14 @@ function openEditCourseQuestionModal(btn) {
             taskSelect.value = (q.task_type === 'course' || !q.task_type) ? tId : '';
         }
 
+        const examSelect = document.getElementById('edit_q_exam_id');
+        if (examSelect) {
+            examSelect.value = q.exam_id ? String(q.exam_id) : '';
+        }
+
+        const currentTab = new URLSearchParams(window.location.search).get('tab') || 'tugas';
+        setQuestionModalReturn(currentTab);
+
         const fSoalInfo = document.getElementById('edit_q_file_soal_info');
         if (fSoalInfo) {
             if (q.file_soal) {
@@ -1379,11 +1987,11 @@ function openEditCourseQuestionModal(btn) {
         }
 
         const fJawabanInfo = document.getElementById('edit_q_file_jawaban_info');
-        if (fZawabanInfo) {
+        if (fJawabanInfo) {
             if (q.file_jawaban) {
-                fZawabanInfo.innerHTML = '<div style="font-size:0.75rem; color:#10b981; margin-bottom:0.4rem; background:rgba(16,185,129,0.08); padding:4px 8px; border-radius:6px;">📄 File Jawaban: <strong>' + (q.nama_file_jawaban || 'File') + '</strong> <label style="margin-left:0.6rem; color:var(--danger); cursor:pointer;"><input type="checkbox" name="hapus_file_jawaban" value="1"> Hapus file ini</label></div>';
+                fJawabanInfo.innerHTML = '<div style="font-size:0.75rem; color:#10b981; margin-bottom:0.4rem; background:rgba(16,185,129,0.08); padding:4px 8px; border-radius:6px;">📄 File Jawaban: <strong>' + (q.nama_file_jawaban || 'File') + '</strong> <label style="margin-left:0.6rem; color:var(--danger); cursor:pointer;"><input type="checkbox" name="hapus_file_jawaban" value="1"> Hapus file ini</label></div>';
             } else {
-                fZawabanInfo.innerHTML = '';
+                fJawabanInfo.innerHTML = '';
             }
         }
 

@@ -8,8 +8,10 @@ $viewMode = $_GET['view'] ?? 'card'; // 'card' or 'timetable'
 
 if (isset($_GET['delete'])) {
     $id = (int)$_GET['delete'];
+    $conn->query("UPDATE uploads SET exam_id = NULL WHERE course_id = $id AND user_id = $userId");
     $conn->query("UPDATE uploads SET course_id = NULL WHERE course_id = $id AND user_id = $userId");
     $conn->query("DELETE FROM study_questions WHERE course_id = $id AND user_id = $userId");
+    $conn->query("DELETE FROM course_exams WHERE course_id = $id AND user_id = $userId");
     $conn->query("DELETE FROM courses WHERE id = $id AND user_id = $userId");
     flash('success', 'Mata kuliah berhasil dihapus.');
     redirect('/kuliah/');

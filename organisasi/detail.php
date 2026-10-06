@@ -5,7 +5,7 @@ requireLogin();
 
 $userId = $_SESSION['user_id'];
 $orgId = (int)($_GET['id'] ?? ($_GET['amp;id'] ?? 0));
-$activeTab = $_GET['tab'] ?? 'tugas'; // tugas | materi
+$activeTab = $_GET['tab'] ?? 'tugas'; // tugas | materi | agenda
 
 $org = $conn->query("SELECT * FROM organisations WHERE id = $orgId AND user_id = $userId")->fetch_assoc();
 if (!$org) {
@@ -126,6 +126,27 @@ if ($allTasksRes) {
     $allOrgTasks = $allTasksRes->fetch_all(MYSQLI_ASSOC);
 }
 
+// ── Agenda Organisasi (rapat / kegiatan / deadline) ──
+$agendaFilter = $_GET['agenda_filter'] ?? 'all';
+$agendaWhere = '';
+if ($agendaFilter === 'upcoming') {
+    $agendaWhere = "AND status = 'direncanakan'";
+} elseif ($agendaFilter === 'done') {
+    $agendaWhere = "AND status = 'selesai'";
+}
+$agendaRes = @$conn->query("SELECT * FROM org_agendas WHERE org_id = $orgId AND user_id = $userId $agendaWhere ORDER BY FIELD(status, 'direncanakan', 'selesai'), tanggal ASC, jam_mulai ASC, id ASC");
+$agendas = $agendaRes ? $agendaRes->fetch_all(MYSQLI_ASSOC) : [];
+
+$agendaTotalRes = @$conn->query("SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'selesai' THEN 1 ELSE 0 END) AS selesai FROM org_agendas WHERE org_id = $orgId AND user_id = $userId");
+$agendaTotalRow = ($agendaTotalRes && ($ar = $agendaTotalRes->fetch_assoc())) ? $ar : ['total' => 0, 'selesai' => 0];
+$agendaTotal = (int)($agendaTotalRow['total'] ?? 0);
+$agendaSelesai = (int)($agendaTotalRow['selesai'] ?? 0);
+$agendaUpcoming = max(0, $agendaTotal - $agendaSelesai);
+$todayStr = date('Y-m-d');
+
+$tipeAgendaLabel = ['rapat' => 'Rapat', 'kegiatan' => 'Kegiatan', 'deadline' => 'Deadline', 'lainnya' => 'Lainnya'];
+$tipeAgendaClass = ['rapat' => 'badge-purple', 'kegiatan' => 'badge-blue', 'deadline' => 'badge-red', 'lainnya' => 'badge-gray'];
+
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
@@ -162,6 +183,10 @@ require_once __DIR__ . '/../includes/header.php';
     <a href="?id=<?= $orgId ?>&tab=materi" class="detail-tab <?= $activeTab === 'materi' ? 'active' : '' ?>">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
         Materi &amp; Notulensi Rapat <span class="detail-tab-count"><?= $totalMaterialsCount ?></span>
+    </a>
+    <a href="?id=<?= $orgId ?>&tab=agenda" class="detail-tab <?= $activeTab === 'agenda' ? 'active' : '' ?>">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        Agenda &amp; Jadwal <span class="detail-tab-count"><?= $agendaTotal ?></span>
     </a>
 </div>
 
@@ -427,6 +452,137 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 <?php endif; ?>
 
+<!-- ==================== TAB 3: AGENDA & JADWAL ==================== -->
+<?php elseif ($activeTab === 'agenda'): ?>
+
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem;">
+    <div>
+        <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">Agenda &amp; Jadwal Organisasi</h3>
+        <p style="font-size: 0.86rem; color: var(--text-secondary); margin: 0;">
+            Rapat, kegiatan, dan deadline organisasi. Semua agenda ini juga otomatis muncul di halaman <a href="<?= BASE_URL ?>/kalender/" style="color: var(--accent);">Kalender</a>.
+        </p>
+    </div>
+    <button type="button" class="btn btn-primary" onclick="openModal('addAgendaModal')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Tambah Agenda
+    </button>
+</div>
+
+<div class="filter-bar">
+    <div class="tabs">
+        <a href="?id=<?= $orgId ?>&tab=agenda&agenda_filter=all" class="tab <?= $agendaFilter === 'all' ? 'active' : '' ?>">
+            Semua (<?= $agendaTotal ?>)
+        </a>
+        <a href="?id=<?= $orgId ?>&tab=agenda&agenda_filter=upcoming" class="tab <?= $agendaFilter === 'upcoming' ? 'active' : '' ?>">
+            Akan Datang (<?= $agendaUpcoming ?>)
+        </a>
+        <a href="?id=<?= $orgId ?>&tab=agenda&agenda_filter=done" class="tab <?= $agendaFilter === 'done' ? 'active' : '' ?>">
+            Selesai (<?= $agendaSelesai ?>)
+        </a>
+    </div>
+</div>
+
+<?php if (empty($agendas)): ?>
+    <div class="empty-state">
+        <div class="empty-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        </div>
+        <h3>Belum Ada Agenda</h3>
+        <p>
+            <?= $agendaFilter === 'all'
+                ? 'Catat jadwal rapat, kegiatan, atau deadline organisasi agar tidak terlewat.'
+                : 'Tidak ada agenda pada filter ini.' ?>
+        </p>
+        <?php if ($agendaFilter === 'all'): ?>
+            <div class="dash-empty-actions" style="display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap;">
+                <button type="button" class="btn btn-primary btn-sm" onclick="openModal('addAgendaModal')">+ Tambah Agenda</button>
+            </div>
+        <?php else: ?>
+            <div class="dash-empty-actions" style="display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap;">
+                <a href="?id=<?= $orgId ?>&tab=agenda" class="btn btn-secondary btn-sm" style="text-decoration: none;">Lihat Semua Agenda</a>
+            </div>
+        <?php endif; ?>
+    </div>
+<?php else: ?>
+    <div style="display: grid; gap: 0.75rem;">
+        <?php foreach ($agendas as $ag):
+            $agId = (int)$ag['id'];
+            $agDone = ($ag['status'] ?? '') === 'selesai';
+            $agToday = ($ag['tanggal'] ?? '') === $todayStr;
+            $agPast = !$agDone && !empty($ag['tanggal']) && $ag['tanggal'] < $todayStr;
+            $agTipe = $ag['tipe'] ?? 'kegiatan';
+            $agTipeLabel = $tipeAgendaLabel[$agTipe] ?? 'Lainnya';
+            $agTipeClass = $tipeAgendaClass[$agTipe] ?? 'badge-gray';
+            $agColor = ['rapat' => '#8b5cf6', 'kegiatan' => '#0284c7', 'deadline' => '#ef4444', 'lainnya' => '#64748b'][$agTipe] ?? '#0284c7';
+            $agTime = '';
+            if (!empty($ag['jam_mulai'])) {
+                $agTime = substr($ag['jam_mulai'], 0, 5) . (!empty($ag['jam_selesai']) ? ' - ' . substr($ag['jam_selesai'], 0, 5) : '') . ' WIB';
+            }
+        ?>
+            <div class="agenda-card" style="position: relative; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid <?= $agColor ?>; border-radius: var(--radius-md, 12px); padding: 1rem 1.1rem; <?= $agDone ? 'opacity: 0.72;' : '' ?>">
+                <div style="display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 240px;">
+                        <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.4rem;">
+                            <span class="badge <?= $agTipeClass ?>" style="font-size: 0.7rem;"><?= $agTipeLabel ?></span>
+                            <?php if ($agToday): ?>
+                                <span class="badge badge-green" style="font-size: 0.7rem;">Hari Ini</span>
+                            <?php elseif ($agPast): ?>
+                                <span class="badge badge-red" style="font-size: 0.7rem;">Lewat Jadwal</span>
+                            <?php endif; ?>
+                            <?php if ($agDone): ?>
+                                <span class="badge badge-gray" style="font-size: 0.7rem;">&#10003; Selesai</span>
+                            <?php endif; ?>
+                        </div>
+
+                        <h4 style="margin: 0 0 0.3rem 0; font-size: 1rem; font-weight: 700; color: var(--text-primary); <?= $agDone ? 'text-decoration: line-through;' : '' ?>">
+                            <?= htmlspecialchars($ag['judul']) ?>
+                        </h4>
+
+                        <div style="display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap; font-size: 0.82rem; color: var(--text-secondary);">
+                            <span style="display: inline-flex; align-items: center; gap: 0.3rem;">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                                <?= date('D, d M Y', strtotime($ag['tanggal'])) ?>
+                            </span>
+                            <?php if ($agTime): ?>
+                                <span style="display: inline-flex; align-items: center; gap: 0.3rem;">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                                    <?= $agTime ?>
+                                </span>
+                            <?php endif; ?>
+                            <?php if (!empty($ag['tempat'])): ?>
+                                <span style="display: inline-flex; align-items: center; gap: 0.3rem;" title="<?= htmlspecialchars($ag['tempat']) ?>">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                                    <?= htmlspecialchars(mb_strimwidth($ag['tempat'], 0, 40, '...')) ?>
+                                </span>
+                            <?php endif; ?>
+                        </div>
+
+                        <?php if (!empty($ag['deskripsi'])): ?>
+                            <p style="margin: 0.55rem 0 0; font-size: 0.84rem; color: var(--text-muted); line-height: 1.55;">
+                                <?= nl2br(htmlspecialchars($ag['deskripsi'])) ?>
+                            </p>
+                        <?php endif; ?>
+                    </div>
+
+                    <div style="display: flex; gap: 0.3rem; align-items: center; flex-wrap: wrap;">
+                        <a href="<?= BASE_URL ?>/proses?action=toggle_org_agenda&id=<?= $agId ?>&return=<?= urlencode('/organisasi/detail?id=' . $orgId . '&tab=agenda&agenda_filter=' . $agendaFilter) ?>"
+                           class="btn <?= $agDone ? 'btn-ghost' : 'btn-secondary' ?> btn-sm"
+                           title="<?= $agDone ? 'Kembalikan ke direncanakan' : 'Tandai selesai' ?>">
+                            <?= $agDone ? 'Aktifkan Lagi' : 'Tandai Selesai' ?>
+                        </a>
+                        <button type="button" class="btn btn-ghost btn-sm"
+                                data-agenda="<?= htmlspecialchars(json_encode($ag), ENT_QUOTES, 'UTF-8') ?>"
+                                onclick="openEditAgendaModal(this)" title="Edit Agenda">Edit</button>
+                        <a href="<?= BASE_URL ?>/proses?action=delete_org_agenda&id=<?= $agId ?>&org_id=<?= $orgId ?>&return=<?= urlencode('/organisasi/detail?id=' . $orgId . '&tab=agenda&agenda_filter=' . $agendaFilter) ?>"
+                           class="btn btn-danger-ghost btn-sm"
+                           data-confirm="Hapus agenda &quot;<?= htmlspecialchars(addslashes($ag['judul']), ENT_QUOTES) ?>&quot; secara permanen?">Hapus</a>
+                    </div>
+                </div>
+            </div>
+        <?php endforeach; ?>
+    </div>
+<?php endif; ?>
+
 <?php endif; ?>
 
 <!-- ==================== MODALS ==================== -->
@@ -668,7 +824,154 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
+<!-- ==================== MODAL AGENDA (TAMBAH & EDIT) ==================== -->
+
+<!-- Modal Tambah Agenda -->
+<div class="modal-overlay" id="addAgendaModal">
+    <div class="modal" style="max-width: 600px;">
+        <div class="modal-header">
+            <h2>Tambah Agenda Organisasi</h2>
+            <button class="modal-close" onclick="closeModal('addAgendaModal')">&times;</button>
+        </div>
+        <form method="POST" action="<?= BASE_URL ?>/proses">
+            <input type="hidden" name="action" value="add_org_agenda">
+            <input type="hidden" name="org_id" value="<?= $orgId ?>">
+            <input type="hidden" name="return" value="<?= htmlspecialchars('/organisasi/detail?id=' . $orgId . '&tab=agenda') ?>">
+
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="agenda_judul">Judul Agenda <span style="color: var(--danger);">*</span></label>
+                    <input type="text" id="agenda_judul" name="judul" class="form-control" required placeholder="Contoh: Rapat Koordinasi Bulanan / Deadline Laporan Kegiatan">
+                </div>
+
+                <div class="grid-2-responsive">
+                    <div class="form-group">
+                        <label for="agenda_tanggal">Tanggal</label>
+                        <input type="date" id="agenda_tanggal" name="tanggal" class="form-control" value="<?= $todayStr ?>">
+                    </div>
+                    <div class="form-group">
+                        <label for="agenda_tipe">Jenis Agenda</label>
+                        <select id="agenda_tipe" name="tipe" class="form-control">
+                            <option value="rapat">Rapat</option>
+                            <option value="kegiatan" selected>Kegiatan</option>
+                            <option value="deadline">Deadline</option>
+                            <option value="lainnya">Lainnya</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid-2-responsive">
+                    <div class="form-group">
+                        <label for="agenda_jam_mulai">Jam Mulai</label>
+                        <input type="time" id="agenda_jam_mulai" name="jam_mulai" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label for="agenda_jam_selesai">Jam Selesai</label>
+                        <input type="time" id="agenda_jam_selesai" name="jam_selesai" class="form-control">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="agenda_tempat">Tempat / Link Zoom</label>
+                    <input type="text" id="agenda_tempat" name="tempat" class="form-control" placeholder="Contoh: Ruang Rapat BEM / https://zoom.us/j/...">
+                </div>
+
+                <div class="form-group">
+                    <label for="agenda_deskripsi">Catatan (Opsional)</label>
+                    <textarea id="agenda_deskripsi" name="deskripsi" class="form-control" rows="3" placeholder="Agenda pembahasan, bahan yang harus dibawa, tautan dokumen, dll."></textarea>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('addAgendaModal')">Batal</button>
+                <button type="submit" class="btn btn-primary">Simpan Agenda</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Edit Agenda -->
+<div class="modal-overlay" id="editAgendaModal">
+    <div class="modal" style="max-width: 600px;">
+        <div class="modal-header">
+            <h2>Edit Agenda</h2>
+            <button class="modal-close" onclick="closeModal('editAgendaModal')">&times;</button>
+        </div>
+        <form method="POST" action="<?= BASE_URL ?>/proses">
+            <input type="hidden" name="action" value="edit_org_agenda">
+            <input type="hidden" name="id" id="edit_agenda_id">
+            <input type="hidden" name="return" value="<?= htmlspecialchars('/organisasi/detail?id=' . $orgId . '&tab=agenda&agenda_filter=' . $agendaFilter) ?>">
+
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="edit_agenda_judul">Judul Agenda <span style="color: var(--danger);">*</span></label>
+                    <input type="text" id="edit_agenda_judul" name="judul" class="form-control" required>
+                </div>
+
+                <div class="grid-2-responsive">
+                    <div class="form-group">
+                        <label for="edit_agenda_tanggal">Tanggal</label>
+                        <input type="date" id="edit_agenda_tanggal" name="tanggal" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_agenda_tipe">Jenis Agenda</label>
+                        <select id="edit_agenda_tipe" name="tipe" class="form-control">
+                            <option value="rapat">Rapat</option>
+                            <option value="kegiatan">Kegiatan</option>
+                            <option value="deadline">Deadline</option>
+                            <option value="lainnya">Lainnya</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid-2-responsive">
+                    <div class="form-group">
+                        <label for="edit_agenda_jam_mulai">Jam Mulai</label>
+                        <input type="time" id="edit_agenda_jam_mulai" name="jam_mulai" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_agenda_jam_selesai">Jam Selesai</label>
+                        <input type="time" id="edit_agenda_jam_selesai" name="jam_selesai" class="form-control">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="edit_agenda_tempat">Tempat / Link Zoom</label>
+                    <input type="text" id="edit_agenda_tempat" name="tempat" class="form-control">
+                </div>
+
+                <div class="form-group">
+                    <label for="edit_agenda_deskripsi">Catatan</label>
+                    <textarea id="edit_agenda_deskripsi" name="deskripsi" class="form-control" rows="3"></textarea>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('editAgendaModal')">Batal</button>
+                <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
+function openEditAgendaModal(btn) {
+    try {
+        const a = JSON.parse(btn.getAttribute('data-agenda'));
+        document.getElementById('edit_agenda_id').value = a.id;
+        document.getElementById('edit_agenda_judul').value = a.judul || '';
+        document.getElementById('edit_agenda_tanggal').value = a.tanggal || '';
+        document.getElementById('edit_agenda_jam_mulai').value = a.jam_mulai ? String(a.jam_mulai).substring(0, 5) : '';
+        document.getElementById('edit_agenda_jam_selesai').value = a.jam_selesai ? String(a.jam_selesai).substring(0, 5) : '';
+        document.getElementById('edit_agenda_tempat').value = a.tempat || '';
+        document.getElementById('edit_agenda_tipe').value = a.tipe || 'kegiatan';
+        document.getElementById('edit_agenda_deskripsi').value = a.deskripsi || '';
+        openModal('editAgendaModal');
+    } catch (e) {
+        console.error('Gagal membuka modal edit agenda', e);
+    }
+}
+
 function openEditOrgTaskModal(btn) {
     try {
         const data = JSON.parse(btn.getAttribute('data-task'));

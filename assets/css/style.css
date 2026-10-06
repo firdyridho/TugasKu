@@ -1665,6 +1665,18 @@ textarea.form-control {
     border-left: 2px solid #a855f7;
 }
 
+.calendar-event.agenda {
+    background: rgba(139, 92, 246, 0.13);
+    color: #7c3aed;
+    border-left: 2px solid #8b5cf6;
+}
+
+.calendar-event.ujian {
+    background: rgba(239, 68, 68, 0.13);
+    color: #dc2626;
+    border-left: 2px solid #ef4444;
+}
+
 /* ==========================================================================
    MODAL
    ========================================================================== */
@@ -7747,3 +7759,175 @@ html, body {
 
 
 
+
+
+/* ===================== PAKET UJIAN: UTS & UAS ===================== */
+.exam-packet-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    gap: 1rem;
+}
+
+.exam-packet-card {
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--exam-color, #0284c7);
+    border-radius: var(--radius-md, 14px);
+    padding: 1.15rem 1.15rem 1rem;
+    box-shadow: var(--shadow-sm, 0 1px 3px rgba(15, 23, 42, 0.06));
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.exam-packet-card:hover {
+    box-shadow: var(--shadow-md, 0 8px 24px rgba(15, 23, 42, 0.09));
+    transform: translateY(-2px);
+}
+
+.exam-packet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.exam-packet-badge {
+    display: inline-flex;
+    align-items: center;
+    background: var(--exam-color, #0284c7);
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    padding: 3px 9px;
+    border-radius: 999px;
+}
+
+.exam-packet-title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.35;
+}
+
+.exam-packet-date {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.exam-packet-desc {
+    margin: 0;
+    font-size: 0.83rem;
+    line-height: 1.55;
+    color: var(--text-muted);
+}
+
+.exam-packet-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+}
+
+.exam-stat {
+    background: var(--bg-hover, rgba(15, 23, 42, 0.04));
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.55rem 0.7rem;
+    text-align: center;
+}
+
+.exam-stat strong {
+    display: block;
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--exam-color, var(--text-primary));
+    line-height: 1.2;
+}
+
+.exam-stat span {
+    display: block;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-top: 2px;
+}
+
+.exam-packet-actions {
+    display: flex;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    margin-top: auto;
+    padding-top: 0.5rem;
+}
+
+/* Checklist kelola isi paket ujian */
+.exam-check-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    max-height: 320px;
+    overflow-y: auto;
+    padding: 0.25rem;
+    background: var(--bg-hover, rgba(15, 23, 42, 0.03));
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.exam-check-item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem 0.6rem;
+    background: var(--surface);
+    border: 1px solid transparent;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.exam-check-item:hover {
+    border-color: var(--accent);
+}
+
+.exam-check-item input[type="checkbox"] {
+    flex-shrink: 0;
+    accent-color: var(--accent);
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+}
+
+.exam-check-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+
+.exam-check-text strong {
+    font-size: 0.85rem;
+    color: var(--text-primary);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.exam-check-text small {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}

@@ -699,6 +699,24 @@ switch ($action) {
             $taskId = (int)$_POST['course_task_id'];
         }
 
+        // Paket ujian (UTS / UAS) yang dipilih pengguna
+        $examId = !empty($_POST['exam_id']) ? (int)$_POST['exam_id'] : 0;
+        $examCourseId = 0;
+        if ($examId > 0) {
+            $examRow = $conn->query("SELECT course_id FROM course_exams WHERE id = $examId AND user_id = $userId")->fetch_assoc();
+            if ($examRow) {
+                $examCourseId = (int)$examRow['course_id'];
+                if (empty($courseId)) {
+                    $courseId = $examCourseId;
+                }
+            } else {
+                $examId = 0;
+            }
+        }
+        if (empty($examId)) {
+            $examId = null;
+        }
+
         $pertanyaan = sanitize($_POST['pertanyaan'] ?? '');
         $jawaban = sanitize($_POST['jawaban'] ?? '');
         $catatan = sanitize($_POST['catatan'] ?? ($_POST['sumber'] ?? ''));
@@ -755,13 +773,13 @@ switch ($action) {
         }
 
         $stmt = $conn->prepare("INSERT INTO study_questions 
-            (user_id, course_id, org_id, task_type, task_id, judul, pertanyaan, file_soal, nama_file_soal, link_soal, jawaban, file_jawaban, nama_file_jawaban, link_jawaban, catatan, tingkat_kesulitan) 
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-        $stmt->bind_param('iiisssssssssssss', 
+            (user_id, course_id, org_id, task_type, task_id, judul, pertanyaan, file_soal, nama_file_soal, link_soal, jawaban, file_jawaban, nama_file_jawaban, link_jawaban, catatan, tingkat_kesulitan, exam_id) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param('iiisssssssssssssi', 
             $userId, $courseId, $orgId, $taskType, $taskId, $judul, $pertanyaan, 
             $fileSoalName, $origFileSoal, $linkSoal, 
             $jawaban, $fileJawabanName, $origFileJawaban, $linkJawaban, 
-            $catatan, $tingkat);
+            $catatan, $tingkat, $examId);
         if ($stmt->execute()) {
             flash('success', 'Soal & jawaban berhasil disimpan.');
         } else {
@@ -889,6 +907,24 @@ switch ($action) {
                 $jawaban, $fileJawabanName, $origFileJawaban, $linkJawaban, 
                 $catatan, $tingkat, 
                 $id, $userId);
+        }
+
+        // Perbarui paket ujian (UTS / UAS) jika field-nya dikirim dari modal
+        if (isset($_POST['exam_id'])) {
+            $examId = (int)$_POST['exam_id'];
+            if ($examId > 0) {
+                $examRow = $conn->query("SELECT course_id FROM course_exams WHERE id = $examId AND user_id = $userId")->fetch_assoc();
+                if ($examRow) {
+                    $examCourseId = (int)$examRow['course_id'];
+                    $updExam = $conn->prepare("UPDATE study_questions SET exam_id = ?, course_id = COALESCE(course_id, ?) WHERE id = ? AND user_id = ?");
+                    $updExam->bind_param('iiii', $examId, $examCourseId, $id, $userId);
+                    $updExam->execute();
+                }
+            } else {
+                $updExam = $conn->prepare("UPDATE study_questions SET exam_id = NULL WHERE id = ? AND user_id = ?");
+                $updExam->bind_param('ii', $id, $userId);
+                $updExam->execute();
+            }
         }
 
         $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') || isset($_POST['ajax']) || isset($_GET['ajax']);
@@ -1122,6 +1158,31 @@ switch ($action) {
         }
 
         $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') || isset($_POST['ajax']) || isset($_GET['ajax']);
+        // Paket ujian (UTS / UAS) untuk materi kuliah
+        if (isset($_POST['exam_id'])) {
+            $examId = (int)$_POST['exam_id'];
+            $examCourseId = 0;
+            if ($examId > 0) {
+                $examRow = $conn->query("SELECT course_id FROM course_exams WHERE id = $examId AND user_id = $userId")->fetch_assoc();
+                if ($examRow) {
+                    $examCourseId = (int)$examRow['course_id'];
+                } else {
+                    $examId = 0;
+                }
+            }
+            $existingCourseId = (int)($existing['course_id'] ?? 0);
+            $isOrgMateri = !empty($existing['org_id']);
+            if ($examId > 0 && $examCourseId > 0 && !$isOrgMateri && ($existingCourseId === 0 || $existingCourseId === $examCourseId)) {
+                $updExam = $conn->prepare("UPDATE uploads SET exam_id = ?, course_id = COALESCE(course_id, ?) WHERE id = ? AND user_id = ?");
+                $updExam->bind_param('iiii', $examId, $examCourseId, $id, $userId);
+                $updExam->execute();
+            } else {
+                $updExam = $conn->prepare("UPDATE uploads SET exam_id = NULL WHERE id = ? AND user_id = ?");
+                $updExam->bind_param('ii', $id, $userId);
+                $updExam->execute();
+            }
+        }
+
         $targetRedirect = !empty($returnUrl) ? $returnUrl : '/materi/detail?id=' . $id;
 
         if ($isAjax) {
@@ -1448,6 +1509,220 @@ switch ($action) {
         } else {
             redirect('/organisasi/detail?id=' . $orgId . '&tab=materi');
         }
+        break;
+
+    case 'save_exam':
+        $courseId = (int)($_POST['course_id'] ?? 0);
+        $examId = (int)($_POST['id'] ?? 0);
+        $tipe = in_array($_POST['tipe'] ?? '', ['uts', 'uas']) ? $_POST['tipe'] : 'uts';
+        $judul = sanitize($_POST['judul'] ?? '');
+        $deskripsi = sanitize($_POST['deskripsi'] ?? '');
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
+        $targetReturn = !empty($returnUrl) && str_starts_with($returnUrl, '/')
+            ? $returnUrl
+            : '/kuliah/detail?id=' . $courseId . '&tab=ujian';
+
+        $courseCheck = $conn->query("SELECT id FROM courses WHERE id = $courseId AND user_id = $userId")->fetch_assoc();
+        if (!$courseCheck || empty($judul)) {
+            flash('error', 'Judul paket ujian wajib diisi.');
+            redirect($targetReturn);
+            break;
+        }
+
+        $tanggal = trim($_POST['tanggal'] ?? '');
+        if (!empty($tanggal)) {
+            $tanggal = str_replace('T', ' ', $tanggal);
+            if (strlen($tanggal) === 16) {
+                $tanggal .= ':00';
+            }
+            if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $tanggal)) {
+                $tanggal = null;
+            }
+        } else {
+            $tanggal = null;
+        }
+
+        if ($examId > 0) {
+            $stmt = $conn->prepare("UPDATE course_exams SET judul = ?, tanggal = ?, deskripsi = ? WHERE id = ? AND course_id = ? AND user_id = ?");
+            $stmt->bind_param('sssiii', $judul, $tanggal, $deskripsi, $examId, $courseId, $userId);
+        } else {
+            // UNIQUE (course_id, tipe) menjamin hanya 1 paket UTS & 1 paket UAS per kuliah
+            $stmt = $conn->prepare("INSERT INTO course_exams (course_id, user_id, tipe, judul, tanggal, deskripsi) VALUES (?, ?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE judul = VALUES(judul), tanggal = VALUES(tanggal), deskripsi = VALUES(deskripsi)");
+            $stmt->bind_param('iissss', $courseId, $userId, $tipe, $judul, $tanggal, $deskripsi);
+        }
+
+        if ($stmt && $stmt->execute()) {
+            flash('success', 'Paket ' . strtoupper($tipe) . ' berhasil disimpan.');
+        } else {
+            flash('error', 'Gagal menyimpan paket ujian: ' . ($conn->error ?: ($stmt ? $stmt->error : 'Database error')));
+        }
+        redirect($targetReturn);
+        break;
+
+    case 'save_exam_links':
+        $courseId = (int)($_POST['course_id'] ?? 0);
+        $examId = (int)($_POST['exam_id'] ?? 0);
+        $uploadIds = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['upload_ids'] ?? [])))));
+        $questionIds = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['question_ids'] ?? [])))));
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
+        $targetReturn = !empty($returnUrl) && str_starts_with($returnUrl, '/')
+            ? $returnUrl
+            : '/kuliah/detail?id=' . $courseId . '&tab=ujian';
+
+        $examCheck = $conn->query("SELECT id, tipe FROM course_exams WHERE id = $examId AND course_id = $courseId AND user_id = $userId")->fetch_assoc();
+        if (!$examCheck) {
+            flash('error', 'Paket ujian tidak ditemukan. Buat paketnya terlebih dahulu.');
+            redirect($targetReturn);
+            break;
+        }
+
+        // Lepaskan semua item yang sebelumnya berada di paket ini, lalu pasang kembali yang dicentang
+        $conn->query("UPDATE uploads SET exam_id = NULL WHERE exam_id = $examId AND user_id = $userId");
+        $conn->query("UPDATE study_questions SET exam_id = NULL WHERE exam_id = $examId AND user_id = $userId");
+
+        $ok = true;
+        if (!empty($uploadIds)) {
+            $inList = implode(',', $uploadIds);
+            $ok = $ok && (bool)$conn->query("UPDATE uploads SET exam_id = $examId, course_id = COALESCE(course_id, $courseId) WHERE user_id = $userId AND id IN ($inList)");
+        }
+        if (!empty($questionIds)) {
+            $inList = implode(',', $questionIds);
+            $ok = $ok && (bool)$conn->query("UPDATE study_questions SET exam_id = $examId, course_id = COALESCE(course_id, $courseId) WHERE user_id = $userId AND id IN ($inList)");
+        }
+
+        if ($ok) {
+            $jmlMat = count($uploadIds);
+            $jmlSoal = count($questionIds);
+            flash('success', 'Isi paket ' . strtoupper($examCheck['tipe']) . ' diperbarui: ' . $jmlMat . ' materi & ' . $jmlSoal . ' soal latihan.');
+        } else {
+            flash('error', 'Gagal memperbarui isi paket ujian.');
+        }
+        redirect($targetReturn);
+        break;
+
+    case 'unlink_exam_item':
+        $type = ($_GET['type'] ?? ($_POST['type'] ?? 'upload')) === 'question' ? 'question' : 'upload';
+        $id = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
+        $returnUrl = cleanReturnUrl($_GET['return'] ?? ($_POST['return'] ?? ''));
+        $targetReturn = !empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/';
+
+        if ($id > 0) {
+            if ($type === 'question') {
+                $stmt = $conn->prepare("UPDATE study_questions SET exam_id = NULL WHERE id = ? AND user_id = ?");
+            } else {
+                $stmt = $conn->prepare("UPDATE uploads SET exam_id = NULL WHERE id = ? AND user_id = ?");
+            }
+            $stmt->bind_param('ii', $id, $userId);
+            if ($stmt->execute()) {
+                flash('success', 'Berhasil dilepas dari paket ujian.');
+            } else {
+                flash('error', 'Gagal melepas tautan paket ujian.');
+            }
+        }
+        redirect($targetReturn);
+        break;
+
+    case 'add_org_agenda':
+        $orgId = (int)($_POST['org_id'] ?? 0);
+        $judul = sanitize($_POST['judul'] ?? '');
+        $deskripsi = sanitize($_POST['deskripsi'] ?? '');
+        $tanggal = !empty($_POST['tanggal']) ? sanitize($_POST['tanggal']) : date('Y-m-d');
+        $jamMulai = !empty($_POST['jam_mulai']) ? sanitize($_POST['jam_mulai']) : null;
+        $jamSelesai = !empty($_POST['jam_selesai']) ? sanitize($_POST['jam_selesai']) : null;
+        $tempat = sanitize($_POST['tempat'] ?? '');
+        $tipe = in_array($_POST['tipe'] ?? '', ['rapat', 'kegiatan', 'deadline', 'lainnya']) ? $_POST['tipe'] : 'kegiatan';
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
+        $targetReturn = !empty($returnUrl) && str_starts_with($returnUrl, '/')
+            ? $returnUrl
+            : '/organisasi/detail?id=' . $orgId . '&tab=agenda';
+
+        $orgCheck = $conn->query("SELECT id FROM organisations WHERE id = $orgId AND user_id = $userId")->fetch_assoc();
+        if (!$orgCheck || empty($judul)) {
+            flash('error', 'Judul agenda wajib diisi.');
+            redirect($targetReturn);
+            break;
+        }
+
+        $stmt = $conn->prepare("INSERT INTO org_agendas (org_id, user_id, judul, deskripsi, tanggal, jam_mulai, jam_selesai, tempat, tipe) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param('iisssssss', $orgId, $userId, $judul, $deskripsi, $tanggal, $jamMulai, $jamSelesai, $tempat, $tipe);
+        if ($stmt->execute()) {
+            flash('success', 'Agenda organisasi berhasil ditambahkan.');
+        } else {
+            flash('error', 'Gagal menyimpan agenda: ' . $conn->error);
+        }
+        redirect($targetReturn);
+        break;
+
+    case 'edit_org_agenda':
+        $id = (int)($_POST['id'] ?? 0);
+        $judul = sanitize($_POST['judul'] ?? '');
+        $deskripsi = sanitize($_POST['deskripsi'] ?? '');
+        $tanggal = !empty($_POST['tanggal']) ? sanitize($_POST['tanggal']) : date('Y-m-d');
+        $jamMulai = !empty($_POST['jam_mulai']) ? sanitize($_POST['jam_mulai']) : null;
+        $jamSelesai = !empty($_POST['jam_selesai']) ? sanitize($_POST['jam_selesai']) : null;
+        $tempat = sanitize($_POST['tempat'] ?? '');
+        $tipe = in_array($_POST['tipe'] ?? '', ['rapat', 'kegiatan', 'deadline', 'lainnya']) ? $_POST['tipe'] : 'kegiatan';
+        $returnUrl = cleanReturnUrl($_POST['return'] ?? '');
+
+        if ($id <= 0 || empty($judul)) {
+            flash('error', 'Data agenda tidak valid.');
+            redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
+            break;
+        }
+
+        $stmt = $conn->prepare("UPDATE org_agendas SET judul = ?, deskripsi = ?, tanggal = ?, jam_mulai = ?, jam_selesai = ?, tempat = ?, tipe = ? WHERE id = ? AND user_id = ?");
+        $stmt->bind_param('sssssssii', $judul, $deskripsi, $tanggal, $jamMulai, $jamSelesai, $tempat, $tipe, $id, $userId);
+        if ($stmt->execute()) {
+            flash('success', 'Agenda berhasil diperbarui.');
+        } else {
+            flash('error', 'Gagal memperbarui agenda.');
+        }
+        redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
+        break;
+
+    case 'delete_org_agenda':
+        $id = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
+        $orgId = (int)($_GET['org_id'] ?? ($_POST['org_id'] ?? 0));
+        $returnUrl = cleanReturnUrl($_GET['return'] ?? ($_POST['return'] ?? ''));
+
+        if ($id > 0) {
+            $checkAg = $conn->query("SELECT id, org_id FROM org_agendas WHERE id = $id AND user_id = $userId")->fetch_assoc();
+            if ($checkAg) {
+                if (!$orgId) $orgId = (int)$checkAg['org_id'];
+                $conn->query("DELETE FROM org_agendas WHERE id = $id AND user_id = $userId");
+                flash('success', 'Agenda berhasil dihapus.');
+            } else {
+                flash('error', 'Agenda tidak ditemukan atau sudah dihapus.');
+            }
+        }
+        if (!empty($returnUrl) && str_starts_with($returnUrl, '/')) {
+            redirect($returnUrl);
+        } else {
+            redirect('/organisasi/detail?id=' . $orgId . '&tab=agenda');
+        }
+        break;
+
+    case 'toggle_org_agenda':
+        $id = (int)($_GET['id'] ?? ($_POST['id'] ?? 0));
+        $returnUrl = cleanReturnUrl($_GET['return'] ?? ($_POST['return'] ?? ''));
+
+        if ($id > 0) {
+            $checkAg = $conn->query("SELECT id, org_id, status FROM org_agendas WHERE id = $id AND user_id = $userId")->fetch_assoc();
+            if ($checkAg) {
+                $newStatus = $checkAg['status'] === 'selesai' ? 'direncanakan' : 'selesai';
+                $stmt = $conn->prepare("UPDATE org_agendas SET status = ? WHERE id = ? AND user_id = ?");
+                $stmt->bind_param('sii', $newStatus, $id, $userId);
+                if ($stmt->execute()) {
+                    flash('success', $newStatus === 'selesai' ? 'Agenda ditandai selesai.' : 'Agenda dikembalikan ke direncanakan.');
+                } else {
+                    flash('error', 'Gagal memperbarui status agenda.');
+                }
+            } else {
+                flash('error', 'Agenda tidak ditemukan.');
+            }
+        }
+        redirect(!empty($returnUrl) && str_starts_with($returnUrl, '/') ? $returnUrl : '/dashboard/');
         break;
 
     default:

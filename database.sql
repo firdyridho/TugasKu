@@ -103,6 +103,7 @@ CREATE TABLE uploads (
     course_id INT NULL,
     org_id INT NULL,
     org_task_id INT NULL,
+    exam_id INT NULL,
     user_id INT NOT NULL,
     tipe ENUM('soal', 'materi', 'jawaban', 'lainnya') DEFAULT 'materi',
     judul VARCHAR(255) NOT NULL,
@@ -116,6 +117,7 @@ CREATE TABLE uploads (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_course (course_id),
     INDEX idx_user (user_id),
+    INDEX idx_exam (exam_id),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
@@ -126,6 +128,7 @@ CREATE TABLE study_questions (
     org_id INT NULL,
     task_type ENUM('course', 'org', 'none') DEFAULT 'none',
     task_id INT NULL,
+    exam_id INT NULL,
     judul VARCHAR(255) NOT NULL,
     pertanyaan LONGTEXT NULL,
     file_soal VARCHAR(255) NULL,
@@ -141,7 +144,42 @@ CREATE TABLE study_questions (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_user (user_id),
     INDEX idx_course (course_id),
-    INDEX idx_task (task_type, task_id)
+    INDEX idx_task (task_type, task_id),
+    INDEX idx_exam (exam_id)
+);
+
+CREATE TABLE course_exams (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    course_id INT NOT NULL,
+    user_id INT NOT NULL,
+    tipe ENUM('uts','uas') NOT NULL DEFAULT 'uts',
+    judul VARCHAR(150) NOT NULL,
+    tanggal DATETIME NULL,
+    deskripsi TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_course_tipe (course_id, tipe),
+    INDEX idx_user (user_id),
+    FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE org_agendas (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    org_id INT NOT NULL,
+    user_id INT NOT NULL,
+    judul VARCHAR(200) NOT NULL,
+    deskripsi TEXT NULL,
+    tanggal DATE NOT NULL,
+    jam_mulai TIME NULL,
+    jam_selesai TIME NULL,
+    tempat VARCHAR(200) NULL,
+    tipe ENUM('rapat','kegiatan','deadline','lainnya') DEFAULT 'kegiatan',
+    status ENUM('direncanakan','selesai') DEFAULT 'direncanakan',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_org (org_id),
+    INDEX idx_user_date (user_id, tanggal),
+    FOREIGN KEY (org_id) REFERENCES organisations(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 CREATE TABLE org_materials (
@@ -163,3 +201,9 @@ CREATE TABLE org_materials (
     INDEX idx_task (org_task_id)
 );
 
+
+-- -- Migration untuk instalasi lama (otomatis juga dijalankan oleh config.php) --
+-- ALTER TABLE uploads ADD COLUMN exam_id INT NULL AFTER org_task_id;
+-- ALTER TABLE study_questions ADD COLUMN exam_id INT NULL AFTER task_id;
+-- CREATE TABLE IF NOT EXISTS course_exams (...);
+-- CREATE TABLE IF NOT EXISTS org_agendas (...);

@@ -19,6 +19,16 @@ $modeUpload   = sanitize($_POST['mode_upload'] ?? 'file'); // 'file' atau 'link'
 $linkUrl      = trim($_POST['link_url'] ?? '');
 $customReturn = cleanReturnUrl($_POST['return_url'] ?? ($_POST['return'] ?? ''));
 
+// Paket ujian (UTS / UAS) — hanya relevan untuk materi kuliah
+$examId = 0;
+if ($tipe === 'materi' && !empty($_POST['exam_id'])) {
+    $examCheck = $conn->query("SELECT id FROM course_exams WHERE id = " . (int)$_POST['exam_id'] . " AND user_id = $userId")->fetch_assoc();
+    if ($examCheck) {
+        $examId = (int)$_POST['exam_id'];
+    }
+}
+$examIdDb = $examId > 0 ? $examId : null;
+
 // Tentukan default returnUrl
 if (!empty($customReturn) && str_starts_with($customReturn, '/')) {
     $returnUrl = $customReturn;
@@ -93,9 +103,9 @@ if (!empty($linkUrl) && (!$hasFile || $modeUpload === 'link')) {
     $mimeType = 'url';
     $emptyPath = '';
 
-    $stmt = $conn->prepare('INSERT INTO uploads (course_task_id, course_id, org_task_id, org_id, user_id, tipe, judul, catatan, nama_file, path_file, link_url, ukuran_file, mime_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    $stmt = $conn->prepare('INSERT INTO uploads (course_task_id, course_id, org_task_id, org_id, user_id, tipe, judul, catatan, nama_file, path_file, link_url, ukuran_file, mime_type, exam_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     if ($stmt) {
-        $stmt->bind_param('iiiiissssssis', $taskId, $courseId, $orgTaskId, $orgId, $userId, $tipe, $judul, $catatan, $linkName, $emptyPath, $linkUrl, $zeroSize, $mimeType);
+        $stmt->bind_param('iiiiissssssisi', $taskId, $courseId, $orgTaskId, $orgId, $userId, $tipe, $judul, $catatan, $linkName, $emptyPath, $linkUrl, $zeroSize, $mimeType, $examIdDb);
         if ($stmt->execute()) {
             $typeLabels = ['soal' => 'Soal / Instruksi', 'materi' => 'Materi', 'jawaban' => 'Hasil / Jawaban Video', 'notulensi' => 'Notulensi'];
             flash('success', ($typeLabels[$tipe] ?? 'Tautan') . ' "' . htmlspecialchars($judul) . '" berhasil disimpan.');
@@ -193,9 +203,9 @@ if (!move_uploaded_file($tmpPath, $destPath)) {
 }
 
 // Save to DB
-$stmt = $conn->prepare('INSERT INTO uploads (course_task_id, course_id, org_task_id, org_id, user_id, tipe, judul, catatan, nama_file, path_file, link_url, ukuran_file, mime_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+$stmt = $conn->prepare('INSERT INTO uploads (course_task_id, course_id, org_task_id, org_id, user_id, tipe, judul, catatan, nama_file, path_file, link_url, ukuran_file, mime_type, exam_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
 if ($stmt) {
-    $stmt->bind_param('iiiiissssssis', $taskId, $courseId, $orgTaskId, $orgId, $userId, $tipe, $judul, $catatan, $origName, $uniqueName, $linkUrl, $size, $realMime);
+    $stmt->bind_param('iiiiissssssisi', $taskId, $courseId, $orgTaskId, $orgId, $userId, $tipe, $judul, $catatan, $origName, $uniqueName, $linkUrl, $size, $realMime, $examIdDb);
     if ($stmt->execute()) {
         $typeLabels = ['soal' => 'Soal', 'materi' => 'Materi', 'jawaban' => 'Jawaban', 'notulensi' => 'Notulensi'];
         flash('success', ($typeLabels[$tipe] ?? 'Berkas') . ' "' . htmlspecialchars($judul) . '" berhasil diunggah.');

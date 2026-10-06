@@ -16,7 +16,7 @@ if (session_status() === PHP_SESSION_NONE) {
 date_default_timezone_set('Asia/Jakarta');
 
 // Versioning for static asset cache-busting
-if (!defined('APP_VERSION')) define('APP_VERSION', '2.9.8');
+if (!defined('APP_VERSION')) define('APP_VERSION', '2.10.0');
 
 // Load local/hosting configuration if present (e.g. on live web server)
 if (file_exists(__DIR__ . '/config_local.php')) {
@@ -168,6 +168,54 @@ try {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     @$conn->query("ALTER TABLE org_materials ADD COLUMN org_task_id INT NULL AFTER user_id");
     @$conn->query("ALTER TABLE org_materials ADD COLUMN file_url TEXT NULL AFTER link_url");
+
+    // Paket Ujian (UTS & UAS) per mata kuliah: 1 paket UTS + 1 paket UAS
+    @$conn->query("CREATE TABLE IF NOT EXISTS course_exams (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        course_id INT NOT NULL,
+        user_id INT NOT NULL,
+        tipe ENUM('uts','uas') NOT NULL DEFAULT 'uts',
+        judul VARCHAR(150) NOT NULL,
+        tanggal DATETIME NULL,
+        deskripsi TEXT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uniq_course_tipe (course_id, tipe),
+        INDEX idx_user (user_id),
+        FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    // Relasi materi & soal ke paket ujian (UTS / UAS)
+    $checkUpExam = @$conn->query("SHOW COLUMNS FROM uploads LIKE 'exam_id'");
+    if ($checkUpExam && $checkUpExam->num_rows === 0) {
+        @$conn->query("ALTER TABLE uploads ADD COLUMN exam_id INT NULL AFTER org_task_id");
+        @$conn->query("ALTER TABLE uploads ADD INDEX idx_exam (exam_id)");
+    }
+    $checkSqExam = @$conn->query("SHOW COLUMNS FROM study_questions LIKE 'exam_id'");
+    if ($checkSqExam && $checkSqExam->num_rows === 0) {
+        @$conn->query("ALTER TABLE study_questions ADD COLUMN exam_id INT NULL AFTER task_id");
+        @$conn->query("ALTER TABLE study_questions ADD INDEX idx_exam (exam_id)");
+    }
+
+    // Jadwal / Agenda kegiatan organisasi
+    @$conn->query("CREATE TABLE IF NOT EXISTS org_agendas (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        org_id INT NOT NULL,
+        user_id INT NOT NULL,
+        judul VARCHAR(200) NOT NULL,
+        deskripsi TEXT NULL,
+        tanggal DATE NOT NULL,
+        jam_mulai TIME NULL,
+        jam_selesai TIME NULL,
+        tempat VARCHAR(200) NULL,
+        tipe ENUM('rapat','kegiatan','deadline','lainnya') DEFAULT 'kegiatan',
+        status ENUM('direncanakan','selesai') DEFAULT 'direncanakan',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_org (org_id),
+        INDEX idx_user_date (user_id, tanggal),
+        FOREIGN KEY (org_id) REFERENCES organisations(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
     // Auto-login from Remember Me cookie if session is not active
     if (!isset($_SESSION['user_id']) && !empty($_COOKIE['tugasku_remember'])) {

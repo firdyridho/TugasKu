@@ -115,6 +115,50 @@ foreach ($todos as $t) {
     ];
 }
 
+// Agenda organisasi (rapat / kegiatan / deadline)
+$orgAgendas = $conn->query("
+    SELECT oa.judul, oa.tanggal, oa.jam_mulai, oa.jam_selesai, oa.tempat, oa.tipe, oa.status,
+           o.nama as source, 'agenda' as type
+    FROM org_agendas oa
+    JOIN organisations o ON oa.org_id = o.id
+    WHERE oa.user_id = $userId AND MONTH(oa.tanggal) = $month AND YEAR(oa.tanggal) = $year
+")->fetch_all(MYSQLI_ASSOC);
+foreach ($orgAgendas as $a) {
+    $dayNum = (int)date('j', strtotime($a['tanggal']));
+    $agendaTime = 'Agenda';
+    if (!empty($a['jam_mulai'])) {
+        $agendaTime = substr($a['jam_mulai'], 0, 5) . (!empty($a['jam_selesai']) ? ' - ' . substr($a['jam_selesai'], 0, 5) : '');
+    }
+    $events[$dayNum][] = [
+        'judul'    => $a['judul'],
+        'deadline' => $a['tanggal'],
+        'source'   => $a['source'] . (!empty($a['tempat']) ? ' | ' . $a['tempat'] : '') . ' | ' . ucfirst($a['tipe'] ?? 'kegiatan'),
+        'type'     => 'agenda',
+        'time'     => $agendaTime,
+        'status'   => $a['status'] ?? 'direncanakan',
+    ];
+}
+
+// Jadwal paket ujian UTS & UAS
+$examEvents = $conn->query("
+    SELECT ce.judul, ce.tanggal, ce.tipe, c.nama_mk as source, 'ujian' as type
+    FROM course_exams ce
+    JOIN courses c ON ce.course_id = c.id
+    WHERE ce.user_id = $userId AND ce.tanggal IS NOT NULL
+    AND MONTH(ce.tanggal) = $month AND YEAR(ce.tanggal) = $year
+")->fetch_all(MYSQLI_ASSOC);
+foreach ($examEvents as $ex) {
+    $dayNum = (int)date('j', strtotime($ex['tanggal']));
+    $events[$dayNum][] = [
+        'judul'    => '[' . strtoupper($ex['tipe']) . '] ' . $ex['judul'],
+        'deadline' => $ex['tanggal'],
+        'source'   => $ex['source'],
+        'type'     => 'ujian',
+        'time'     => date('H:i', strtotime($ex['tanggal'])),
+        'status'   => 'ujian',
+    ];
+}
+
 // For week mode: calculate week based on offset from today
 $todayTs   = mktime(0, 0, 0, $currentMonthReal, $currentDayReal, $currentYearReal);
 $dayOfWeek = (int)date('w', $todayTs); // 0=Sun
@@ -205,6 +249,41 @@ foreach ($weekDays as $wd) {
             'status' => $t['is_completed'] ? 'selesai' : 'belum',
         ];
     }
+
+    // Agenda organisasi pada tanggal ini
+    $resAgenda = $conn->query("
+        SELECT oa.judul, oa.tanggal, oa.jam_mulai, oa.jam_selesai, oa.tempat, oa.tipe, oa.status,
+               o.nama as source, 'agenda' as type
+        FROM org_agendas oa JOIN organisations o ON oa.org_id = o.id
+        WHERE oa.user_id = $userId AND oa.tanggal = '{$wdKey}'
+    ");
+    if ($resAgenda) foreach ($resAgenda->fetch_all(MYSQLI_ASSOC) as $a) {
+        $weekEvents[$wdKey][] = [
+            'judul'  => $a['judul'],
+            'source' => $a['source'] . (!empty($a['tempat']) ? ' | ' . $a['tempat'] : '') . ' | ' . ucfirst($a['tipe'] ?? 'kegiatan'),
+            'type'   => 'agenda',
+            'time'   => !empty($a['jam_mulai'])
+                ? substr($a['jam_mulai'], 0, 5) . (!empty($a['jam_selesai']) ? ' - ' . substr($a['jam_selesai'], 0, 5) : '')
+                : 'Agenda',
+            'status' => $a['status'] ?? 'direncanakan',
+        ];
+    }
+
+    // Jadwal paket ujian UTS & UAS pada tanggal ini
+    $resExam = $conn->query("
+        SELECT ce.judul, ce.tanggal, ce.tipe, c.nama_mk as source, 'ujian' as type
+        FROM course_exams ce JOIN courses c ON ce.course_id = c.id
+        WHERE ce.user_id = $userId AND ce.tanggal IS NOT NULL AND DATE(ce.tanggal) = '{$wdKey}'
+    ");
+    if ($resExam) foreach ($resExam->fetch_all(MYSQLI_ASSOC) as $ex) {
+        $weekEvents[$wdKey][] = [
+            'judul'  => '[' . strtoupper($ex['tipe']) . '] ' . $ex['judul'],
+            'source' => $ex['source'],
+            'type'   => 'ujian',
+            'time'   => date('H:i', strtotime($ex['tanggal'])),
+            'status' => 'ujian',
+        ];
+    }
 }
 
 // Week navigation params
@@ -241,6 +320,8 @@ require_once __DIR__ . '/../includes/header.php';
         <button type="button" class="tab cal-filter-btn" data-filter="kuliah">Kuliah</button>
         <button type="button" class="tab cal-filter-btn" data-filter="tugas">Tugas Kuliah</button>
         <button type="button" class="tab cal-filter-btn" data-filter="org">Organisasi</button>
+        <button type="button" class="tab cal-filter-btn" data-filter="agenda" title="Rapat &amp; kegiatan organisasi">Agenda Org</button>
+        <button type="button" class="tab cal-filter-btn" data-filter="ujian" title="Jadwal paket UTS &amp; UAS">UTS &amp; UAS</button>
         <button type="button" class="tab cal-filter-btn" data-filter="jadwal">Jadwal Mandiri</button>
         <button type="button" class="tab cal-filter-btn" data-filter="todo">To-Do List</button>
     </div>
@@ -323,8 +404,10 @@ require_once __DIR__ . '/../includes/header.php';
 <div style="margin-top: 1.5rem; display: flex; gap: 1.5rem; flex-wrap: wrap; background: var(--bg-secondary); padding: 0.85rem 1.5rem; border-radius: var(--radius); border: 1px solid var(--border);">
     <?php foreach ([
         ['color' => 'var(--accent)', 'label' => 'Tugas Organisasi'],
+        ['color' => '#8b5cf6', 'label' => 'Agenda Organisasi'],
         ['color' => 'var(--info)', 'label' => 'Jadwal Kuliah'],
         ['color' => 'var(--warning)', 'label' => 'Tugas Mata Kuliah'],
+        ['color' => '#ef4444', 'label' => 'UTS & UAS'],
         ['color' => 'var(--success)', 'label' => 'Jadwal Mandiri'],
         ['color' => '#a855f7', 'label' => 'To-Do List'],
     ] as $l): ?>
@@ -418,7 +501,7 @@ if (empty($agendaDays)):
     <div class="cal-agenda-wrapper">
         <?php foreach ($agendaDays as $day => $info):
             $isToday = ($day == $currentDayReal && $month == $currentMonthReal && $year == $currentYearReal);
-            $typeColors = ['org' => '#6366f1', 'kuliah' => '#0284c7', 'tugas' => '#d97706', 'jadwal' => '#10b981', 'todo' => '#a855f7'];
+            $typeColors = ['org' => '#6366f1', 'agenda' => '#8b5cf6', 'kuliah' => '#0284c7', 'tugas' => '#d97706', 'ujian' => '#ef4444', 'jadwal' => '#10b981', 'todo' => '#a855f7'];
         ?>
             <div class="cal-agenda-day">
                 <div class="cal-agenda-day-header">
@@ -510,9 +593,9 @@ function showDayDetails(dateLabel, eventsJson) {
     if (!events || events.length === 0) {
         list.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--text-muted);font-size:0.92rem;">Tidak ada agenda pada hari ini.</div>';
     } else {
-        const typeLabels = { org: 'Tugas Organisasi', kuliah: 'Jadwal Kuliah', tugas: 'Tugas Kuliah', jadwal: 'Jadwal Mandiri', todo: 'To-Do List' };
-        const typeColors = { org: '#6366f1', kuliah: '#0284c7', tugas: '#d97706', jadwal: '#10b981', todo: '#a855f7' };
-        const typeBgClass = { org: 'badge-purple', kuliah: 'badge-blue', tugas: 'badge-yellow', jadwal: 'badge-green', todo: 'badge-purple' };
+        const typeLabels = { org: 'Tugas Organisasi', agenda: 'Agenda Organisasi', kuliah: 'Jadwal Kuliah', tugas: 'Tugas Kuliah', ujian: 'UTS & UAS', jadwal: 'Jadwal Mandiri', todo: 'To-Do List' };
+        const typeColors = { org: '#6366f1', agenda: '#8b5cf6', kuliah: '#0284c7', tugas: '#d97706', ujian: '#ef4444', jadwal: '#10b981', todo: '#a855f7' };
+        const typeBgClass = { org: 'badge-purple', agenda: 'badge-purple', kuliah: 'badge-blue', tugas: 'badge-yellow', ujian: 'badge-red', jadwal: 'badge-green', todo: 'badge-purple' };
         
         list.innerHTML = events.map(ev => `
             <div style="display:flex;align-items:flex-start;gap:0.85rem;padding:0.85rem 0;border-bottom:1px solid var(--border);">

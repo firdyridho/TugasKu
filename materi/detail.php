@@ -48,6 +48,23 @@ $linkedTaskDeadline = $linkedCourseTaskId ? $materi['course_task_deadline'] : ($
 $linkedTaskStatus   = $linkedCourseTaskId ? $materi['course_task_status'] : ($linkedOrgTaskId ? $materi['org_task_status'] : 'belum');
 $linkedTaskUrl      = $linkedCourseTaskId ? BASE_URL . '/tugas/detail?type=course&id=' . $linkedCourseTaskId : ($linkedOrgTaskId ? BASE_URL . '/tugas/detail?type=org&id=' . $linkedOrgTaskId : '#');
 
+// Paket ujian (UTS/UAS) tempat materi ini keluar + daftar paket yang tersedia
+$examInfo = null;
+$availableExams = [];
+if ($isCourse) {
+    $cidExam = (int)$materi['course_id'];
+    $eRes = @$conn->query("SELECT * FROM course_exams WHERE course_id = $cidExam AND user_id = $userId ORDER BY FIELD(tipe, 'uts', 'uas')");
+    if ($eRes) $availableExams = $eRes->fetch_all(MYSQLI_ASSOC);
+    $linkedExamId = !empty($materi['exam_id']) ? (int)$materi['exam_id'] : 0;
+    foreach ($availableExams as $exRow) {
+        if ((int)$exRow['id'] === $linkedExamId) {
+            $examInfo = $exRow;
+            break;
+        }
+    }
+}
+$examIsUts = $examInfo && ($examInfo['tipe'] ?? '') === 'uts';
+
 // Available Tasks in this parent for linking/switching
 $availableTasks = [];
 if ($isCourse) {
@@ -138,6 +155,16 @@ require_once __DIR__ . '/../includes/header.php';
                 </a>
             <?php else: ?>
                 <span class="badge badge-gray">Materi Umum</span>
+            <?php endif; ?>
+
+            <?php if ($examInfo): ?>
+                <a href="<?= BASE_URL ?>/kuliah/detail?id=<?= (int)$materi['course_id'] ?>&tab=ujian"
+                   class="badge <?= $examIsUts ? 'badge-red' : 'badge-yellow' ?>"
+                   style="text-decoration: none;"
+                   title="Materi ini keluar pada paket <?= strtoupper($examInfo['tipe']) ?> — buka tab UTS &amp; UAS">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                    Keluar di <?= strtoupper($examInfo['tipe']) ?>
+                </a>
             <?php endif; ?>
         </div>
         <p style="margin-top: 0.35rem; color: var(--text-secondary); font-size: 0.86rem;">
@@ -418,7 +445,60 @@ require_once __DIR__ . '/../includes/header.php';
             <?php endif; ?>
         </div>
 
-        <!-- 2. Informasi Kuliah / Organisasi -->
+        <!-- 2. Paket Ujian (UTS & UAS) -->
+        <?php if ($isCourse): ?>
+        <div class="task-card-box">
+            <div class="task-card-box-header" style="justify-content: space-between; align-items: center;">
+                <h3 class="task-card-box-title">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="<?= $examIsUts ? '#ef4444' : 'var(--accent)' ?>" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+                    Paket Ujian
+                </h3>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="openEditMateriModal('ujian')" style="font-size: 0.76rem;">
+                    Ubah
+                </button>
+            </div>
+
+            <?php if ($examInfo): ?>
+                <div style="background: <?= $examIsUts ? 'rgba(239, 68, 68, 0.06)' : 'rgba(245, 158, 11, 0.07)' ?>; border: 1px solid <?= $examIsUts ? 'rgba(239, 68, 68, 0.22)' : 'rgba(245, 158, 11, 0.28)' ?>; border-radius: 10px; padding: 1rem;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.4rem;">
+                        <span class="badge <?= $examIsUts ? 'badge-red' : 'badge-yellow' ?>" style="font-size: 0.7rem;"><?= strtoupper($examInfo['tipe']) ?></span>
+                        <?php if (!empty($examInfo['tanggal'])): ?>
+                            <span style="font-size: 0.74rem; color: var(--text-secondary); font-weight: 600;">
+                                <?= date('d M Y, H:i', strtotime($examInfo['tanggal'])) ?> WIB
+                            </span>
+                        <?php endif; ?>
+                    </div>
+
+                    <h4 style="margin: 0.3rem 0; font-size: 0.95rem; font-weight: 700; color: var(--text-primary);">
+                        <?= htmlspecialchars($examInfo['judul']) ?>
+                    </h4>
+
+                    <?php if (!empty($examInfo['deskripsi'])): ?>
+                        <p style="margin: 0.35rem 0 0; font-size: 0.8rem; color: var(--text-muted); line-height: 1.5;">
+                            <?= nl2br(htmlspecialchars($examInfo['deskripsi'])) ?>
+                        </p>
+                    <?php endif; ?>
+
+                    <div style="margin-top: 0.85rem;">
+                        <a href="<?= BASE_URL ?>/kuliah/detail?id=<?= (int)$materi['course_id'] ?>&tab=ujian" class="btn btn-primary btn-sm" style="width: 100%; justify-content: center; font-size: 0.78rem;">
+                            Buka Tab UTS &amp; UAS &rarr;
+                        </a>
+                    </div>
+                </div>
+            <?php else: ?>
+                <div style="background: var(--bg-hover); border: 1px dashed var(--border); border-radius: 10px; padding: 1rem; text-align: center;">
+                    <p style="margin: 0; font-size: 0.84rem; color: var(--text-muted);">
+                        Belum dimasukkan ke paket UTS / UAS.
+                    </p>
+                    <button type="button" class="btn btn-secondary btn-sm" style="margin-top: 0.65rem; font-size: 0.78rem;" onclick="openEditMateriModal('ujian')">
+                        ★ Masukkan ke Paket Ujian
+                    </button>
+                </div>
+            <?php endif; ?>
+        </div>
+        <?php endif; ?>
+
+        <!-- 3. Informasi Kuliah / Organisasi -->
         <div class="task-card-box">
             <div class="task-card-box-header">
                 <h3 class="task-card-box-title">
@@ -526,6 +606,27 @@ require_once __DIR__ . '/../includes/header.php';
                     </small>
                 </div>
 
+                <!-- Masukkan ke Paket UTS / UAS (khusus materi kuliah) -->
+                <?php if ($isCourse): ?>
+                <div class="form-group" id="group_ujian">
+                    <label for="modal_exam_id">Masukkan ke Paket UTS / UAS</label>
+                    <select id="modal_exam_id" name="exam_id" class="form-control">
+                        <option value="">-- Bukan Materi Ujian (Hanya Materi Biasa) --</option>
+                        <?php foreach ($availableExams as $exOpt): ?>
+                            <option value="<?= $exOpt['id'] ?>" <?= ($materi['exam_id'] ?? '') == $exOpt['id'] ? 'selected' : '' ?>>
+                                ★ <?= strtoupper($exOpt['tipe']) ?>: <?= htmlspecialchars($exOpt['judul']) ?><?= !empty($exOpt['tanggal']) ? ' (' . date('d M Y', strtotime($exOpt['tanggal'])) . ')' : '' ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small style="color: var(--text-muted); font-size: 0.76rem; display: block; margin-top: 3px;">
+                        Materi yang dipilih akan keluar pada paket ujian tersebut dan tampil di tab <strong>UTS &amp; UAS</strong> mata kuliah ini.
+                        <?php if (empty($availableExams)): ?>
+                            <br><strong style="color: var(--danger);">Belum ada paket ujian.</strong> Buat dulu di tab UTS &amp; UAS mata kuliah.
+                        <?php endif; ?>
+                    </small>
+                </div>
+                <?php endif; ?>
+
                 <!-- Berkas Fisik (Upload Pengganti atau Hapus) -->
                 <div class="form-group">
                     <label for="modal_file">Berkas Dokumen / File</label>
@@ -587,6 +688,11 @@ function openEditMateriModal(focusField) {
     } else if (focusField === 'links') {
         setTimeout(() => {
             const el = document.getElementById('modal_extra_links');
+            if (el) { el.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        }, 150);
+    } else if (focusField === 'ujian') {
+        setTimeout(() => {
+            const el = document.getElementById('modal_exam_id');
             if (el) { el.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
         }, 150);
     }
