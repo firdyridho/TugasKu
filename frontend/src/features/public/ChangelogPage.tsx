@@ -29,28 +29,27 @@ const RELEASES: ReleaseEntry[] = [
   },
   {
     version: 'v1.1.0-sprint2',
-    date: 'Terjadwal',
-    status: 'Tahap Berikutnya',
-    title: 'Kategori, Agenda, dan Manajemen Tugas Akademik & Organisasi',
+    date: '2026-12-29',
+    status: 'Dirilis',
+    title: 'Categories, My Inbox, Tasks & Work Sessions',
     summary:
-      'Modul inti untuk mencatat tugas kuliah, tenggat organisasi, subtugas bersarang, filter status, dan tampilan Kanban/daftar terstruktur.',
+      'Ruang kerja harian terstruktur: kategori bidang hidup, penangkap cepat Inbox, daftar tugas kompak dengan strip 7 hari, detail tugas, dan penjadwal blok kerja.',
     highlights: [
-      'Starter categories otomatis saat pendaftaran dan manajemen kategori kustom.',
-      'CRUD Tugas dengan prioritas, tanggal tenggat, dan subtugas interaktif.',
-      'Pencarian cepat dan pengelompokan agenda lintas konteks.',
+      'Migrasi 002_categories_tasks.sql (categories, tasks, task_work_sessions, task_checklist_items) beserta constraint deadline & partial unique index.',
+      'Auto-seed 4 starter categories (Kuliah, Organisasi, Personal, Self-Dev), preset opsional Spiritual (#94576D), arsip kategori, dan soft-delete ke Uncategorized.',
+      'Header Catat Cepat (+), drawer My Inbox, strip mingguan 7 hari & progress bar harian (optimistic UI), serta halaman Detail Tugas (/tasks/:id) dengan portal pengumpulan dan work sessions.',
     ],
   },
   {
     version: 'v1.2.0-sprint3',
     date: 'Terjadwal',
     status: 'Tahap Berikutnya',
-    title: 'Timetable Kuliah, Target Jangka Panjang, dan Habit Harian',
+    title: 'Ruang Kuliah, Organisasi & Upload Berkas 25 MB',
     summary:
-      'Jadwal mingguan mata kuliah, pelacak konsistensi kebiasaan harian, serta tonggak target semester dalam satu tampilan kalender.',
+      'Jadwal mata kuliah & timetable 7 hari, paket UTS/UAS, bank soal & kunci jawaban, notulensi organisasi, serta preview streaming dokumen terotorisasi.',
     highlights: [
-      'Grid jadwal kuliah mingguan dengan kode mata kuliah, ruangan, dan dosen.',
-      'Pelacak habit harian dengan log penyelesaian dan ringkasan konsistensi.',
-      'Target akademik dan milestone terukur.',
+      'Migrasi 003_courses_orgs_uploads.sql beserta Foreign Key tasks ke courses & organisations.',
+      'Detail Mata Kuliah 5 tab, Organisasi 3 tab, upload 25 MB dengan auto-label tautan platform, dan panel Bank Soal & Berkas di Detail Tugas.',
     ],
   },
 ];

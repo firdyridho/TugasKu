@@ -9,6 +9,9 @@ import { PrivacyPage } from '@/features/public/PrivacyPage';
 import { AuthPage } from '@/features/auth/AuthPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { DashboardSprint1Placeholder } from '@/features/settings/DashboardSprint1Placeholder';
+import { TasksPage } from '@/features/tasks/TasksPage';
+import { TaskDetailPage } from '@/features/tasks/TaskDetailPage';
+import { PlannerPage } from '@/features/tasks/PlannerPage';
 
 function AuthLoadingScreen() {
   return (
@@ -55,6 +58,9 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { path: '/dashboard', element: <DashboardSprint1Placeholder /> },
+          { path: '/tasks', element: <TasksPage /> },
+          { path: '/tasks/:id', element: <TaskDetailPage /> },
+          { path: '/planner', element: <PlannerPage /> },
           { path: '/settings', element: <SettingsPage /> },
         ],
       },

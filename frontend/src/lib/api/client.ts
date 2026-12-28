@@ -79,10 +79,10 @@ export async function ensureCsrfToken(): Promise<string> {
   return csrfPromise;
 }
 
-export async function apiRequest<T>(
+async function executeFetch<T>(
   path: string,
   options: RequestInit = {},
-): Promise<T> {
+): Promise<DataEnvelope<T>> {
   const method = (options.method ?? 'GET').toUpperCase();
   const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(method);
 
@@ -109,7 +109,7 @@ export async function apiRequest<T>(
     });
 
     if (response.status === 204) {
-      return undefined as T;
+      return { data: undefined as T };
     }
 
     const text = await response.text();
@@ -123,10 +123,29 @@ export async function apiRequest<T>(
       throw new ApiError(response.status, errBody);
     }
 
-    return (parsed as DataEnvelope<T>).data;
+    return parsed as DataEnvelope<T>;
   } finally {
     if (isMutation) {
       topProgressTracker.done();
     }
   }
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const envelope = await executeFetch<T>(path, options);
+  return envelope.data;
+}
+
+export async function apiRequestWithMeta<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<{ data: T; meta: ApiMeta }> {
+  const envelope = await executeFetch<T>(path, options);
+  return {
+    data: envelope.data,
+    meta: envelope.meta ?? { page: 1, per_page: 20, total: 0, total_pages: 0 },
+  };
 }

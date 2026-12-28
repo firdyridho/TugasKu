@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/firdyridho/pleriva/backend/internal/db/sqlc"
+	"github.com/firdyridho/pleriva/backend/internal/modules/categories"
 	"github.com/firdyridho/pleriva/backend/internal/shared/middleware"
 	"github.com/firdyridho/pleriva/backend/internal/shared/response"
 	uuidutil "github.com/firdyridho/pleriva/backend/internal/shared/uuid"
@@ -175,6 +176,10 @@ func (s *Service) Register(ctx context.Context, req RegisterRequest) (*SessionRe
 		return nil, err
 	}
 
+	if err := categories.SeedStarterCategoriesTx(ctx, qtx, user.ID); err != nil {
+		return nil, err
+	}
+
 	_, err = qtx.CreateUserSession(ctx, sqlc.CreateUserSessionParams{
 		ID:           sessionID,
 		UserID:       user.ID,
@@ -296,6 +301,10 @@ func (s *Service) provisionDemoUser(ctx context.Context) (sqlc.User, error) {
 		ShowAcademicSpace: true,
 		ShowOrgSpace:      true,
 	}); err != nil {
+		return sqlc.User{}, err
+	}
+
+	if err := categories.SeedStarterCategoriesTx(ctx, qtx, user.ID); err != nil {
 		return sqlc.User{}, err
 	}
 

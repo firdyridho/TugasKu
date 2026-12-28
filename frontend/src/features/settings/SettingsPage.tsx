@@ -1,9 +1,10 @@
 import * as React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Eye, EyeOff, Lock, LogOut, Save, SlidersHorizontal, User } from 'lucide-react';
+import { Eye, EyeOff, Lock, LogOut, Save, SlidersHorizontal, Tag, User } from 'lucide-react';
+import { CategoryManager } from '@/features/settings/CategoryManager';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -74,6 +75,12 @@ export function SettingsPage() {
   const logout = useLogout();
   const { setTheme } = useTheme();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const activeTab =
+    requestedTab === 'password' || requestedTab === 'preferences' || requestedTab === 'categories'
+      ? requestedTab
+      : 'profile';
 
   const user = data?.user;
   const prefs = data?.preferences;
@@ -245,8 +252,12 @@ export function SettingsPage() {
         </div>
 
         {/* Right Tabs Area */}
-        <Tabs defaultValue="profile" className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
+        <Tabs
+          value={activeTab}
+          onValueChange={(val) => setSearchParams({ tab: val }, { replace: true })}
+          className="w-full"
+        >
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="profile">
               <User className="h-4 w-4" strokeWidth={1.75} />
               <span className="hidden sm:inline">Edit Profil</span>
@@ -261,6 +272,10 @@ export function SettingsPage() {
               <SlidersHorizontal className="h-4 w-4" strokeWidth={1.75} />
               <span className="hidden sm:inline">Preferensi</span>
               <span className="sm:hidden">Tema</span>
+            </TabsTrigger>
+            <TabsTrigger value="categories">
+              <Tag className="h-4 w-4" strokeWidth={1.75} />
+              <span>Kategori</span>
             </TabsTrigger>
           </TabsList>
 
@@ -600,6 +615,11 @@ export function SettingsPage() {
                 </form>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          {/* Tab 4: Kategori */}
+          <TabsContent value="categories">
+            <CategoryManager />
           </TabsContent>
         </Tabs>
       </div>
