@@ -81,4 +81,4 @@ jobs:
 
           scp backend/bin/pleriva-server "${DEPLOY_HOST}:/srv/apps/pleriva/pleriva-server.new"
           scp backend/migrations/*.sql "${DEPLOY_HOST}:/srv/apps/pleriva/migrations/"
-          ssh "${DEPLOY_HOST}" "chmod +x /srv/apps/pleriva/pleriva-server.new && mv /srv/apps/pleriva/pleriva-server.new /srv/apps/pleriva/pleriva-server && sudo /bin/systemctl restart pleriva && sudo /bin/systemctl is-active pleriva"
+          ssh "${DEPLOY_HOST}" "chmod +x /srv/apps/pleriva/pleriva-server.new && mv /srv/apps/pleriva/pleriva-server.new /srv/apps/pleriva/pleriva-server && (sudo -n /bin/systemctl restart pleriva 2>/dev/null || sudo -n /usr/bin/systemctl restart pleriva) && systemctl is-active pleriva"
