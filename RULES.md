@@ -2,9 +2,7 @@
 
 Aturan ini berlaku mutlak bagi **Antigravity AI Agent** dan seluruh asisten AI yang bekerja di repositori ini. Baca bersama `docs/Pleriva_PRD_v1.0.md` dan `docs/ERD.md` sebelum menulis kode apa pun.
 
-## 1. Aturan Git & Branching (KRITIS)
-
-1. **DILARANG KERAS `commit` atau `push` ke branch `main`.** Branch `main` adalah produksi live.
+## 1. Aturan Git & Branching (KRITIS) 
 
 2. **Seluruh pekerjaan wajib dilakukan dan di-push ke branch `staging`** (atau feature branch turunan `staging` yang di-merge ke `staging`).
 
