@@ -1,0 +1,84 @@
+name: Build & Deploy Pleriva Backend (Zafir dev01 i386)
+
+on:
+  push:
+    branches:
+      - staging
+    paths:
+      - 'backend/**'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    name: Build 32-bit i386 Binary & Deploy via Cloudflare Tunnel
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Vet, Test & Cross-Compile Go Binary (linux/386, CGO_ENABLED=0)
+        working-directory: backend
+        run: |
+          go vet ./...
+          go test ./...
+          GOOS=linux GOARCH=386 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/pleriva-server ./cmd/api
+
+      - name: Upload 32-bit Artifact Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: pleriva-dev01-i386-bundle
+          path: |
+            backend/bin/pleriva-server
+            backend/migrations/
+          retention-days: 7
+
+      - name: Deploy to Zafir Server (dev01) via Cloudflare Tunnel
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ -z "${DEPLOY_SSH_KEY:-}" ] || [ -z "${DEPLOY_HOST:-}" ] || [ -z "${DEPLOY_USER:-}" ]; then
+            echo "Deploy secrets (DEPLOY_HOST / DEPLOY_USER / DEPLOY_SSH_KEY) not configured yet; skipping SSH deploy."
+            exit 0
+          fi
+
+          curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared
+          sudo mv /tmp/cloudflared /usr/local/bin/cloudflared
+          sudo chmod +x /usr/local/bin/cloudflared
+
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+          CF_CMD="/usr/local/bin/cloudflared access ssh --hostname %h"
+          if [ -n "${CF_ACCESS_CLIENT_ID:-}" ] && [ -n "${CF_ACCESS_CLIENT_SECRET:-}" ]; then
+            CF_CMD="$CF_CMD --id $CF_ACCESS_CLIENT_ID --secret $CF_ACCESS_CLIENT_SECRET"
+          fi
+
+          cat > ~/.ssh/config <<EOF
+          Host ${DEPLOY_HOST}
+            User ${DEPLOY_USER}
+            IdentityFile ~/.ssh/deploy_key
+            ProxyCommand ${CF_CMD}
+            StrictHostKeyChecking accept-new
+          EOF
+          chmod 600 ~/.ssh/config
+
+          scp backend/bin/pleriva-server "${DEPLOY_HOST}:/srv/apps/pleriva/pleriva-server.new"
+          scp backend/migrations/*.sql "${DEPLOY_HOST}:/srv/apps/pleriva/migrations/"
+          ssh "${DEPLOY_HOST}" "chmod +x /srv/apps/pleriva/pleriva-server.new && mv /srv/apps/pleriva/pleriva-server.new /srv/apps/pleriva/pleriva-server && sudo /bin/systemctl restart pleriva && sudo /bin/systemctl is-active pleriva"

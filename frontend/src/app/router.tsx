@@ -1,0 +1,64 @@
+import { Navigate, Outlet, createBrowserRouter } from 'react-router-dom';
+import { useAuthMe } from '@/lib/api/auth';
+import { Skeleton } from '@/components/ui/skeleton';
+import { AppShell } from '@/app/AppShell';
+import { LandingPage } from '@/features/public/LandingPage';
+import { StatusPage } from '@/features/public/StatusPage';
+import { ChangelogPage } from '@/features/public/ChangelogPage';
+import { PrivacyPage } from '@/features/public/PrivacyPage';
+import { AuthPage } from '@/features/auth/AuthPage';
+import { SettingsPage } from '@/features/settings/SettingsPage';
+import { DashboardSprint1Placeholder } from '@/features/settings/DashboardSprint1Placeholder';
+
+function AuthLoadingScreen() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-canvas p-6">
+      <div className="w-full max-w-sm space-y-3">
+        <Skeleton className="h-8 w-32" />
+        <Skeleton className="h-24 w-full" />
+      </div>
+    </div>
+  );
+}
+
+function ProtectedRoute() {
+  const { data, isLoading } = useAuthMe();
+  if (isLoading) return <AuthLoadingScreen />;
+  if (!data?.user) return <Navigate to="/auth" replace />;
+  return <Outlet />;
+}
+
+function PublicOnlyRoute() {
+  const { data, isLoading } = useAuthMe();
+  if (isLoading) return <AuthLoadingScreen />;
+  if (data?.user) return <Navigate to="/dashboard" replace />;
+  return <Outlet />;
+}
+
+export const router = createBrowserRouter([
+  { path: '/', element: <LandingPage /> },
+  { path: '/status', element: <StatusPage /> },
+  { path: '/changelog', element: <ChangelogPage /> },
+  { path: '/privacy', element: <PrivacyPage /> },
+  {
+    element: <PublicOnlyRoute />,
+    children: [
+      { path: '/auth', element: <AuthPage /> },
+      { path: '/login', element: <AuthPage /> },
+      { path: '/register', element: <Navigate to="/auth?mode=register" replace /> },
+    ],
+  },
+  {
+    element: <ProtectedRoute />,
+    children: [
+      {
+        element: <AppShell />,
+        children: [
+          { path: '/dashboard', element: <DashboardSprint1Placeholder /> },
+          { path: '/settings', element: <SettingsPage /> },
+        ],
+      },
+    ],
+  },
+  { path: '*', element: <Navigate to="/" replace /> },
+]);
