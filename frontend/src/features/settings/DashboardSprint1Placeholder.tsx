@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Settings, ShieldCheck } from 'lucide-react';
+import { ArrowRight, CheckSquare, Compass, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuthMe } from '@/lib/api/auth';
+import { useInboxCount } from '@/lib/api/tasks';
 
 function getGreeting(): string {
   const hour = new Date().getHours();
@@ -14,6 +15,7 @@ function getGreeting(): string {
 
 export function DashboardSprint1Placeholder() {
   const { data } = useAuthMe();
+  const { data: inboxData } = useInboxCount();
   const firstName = data?.user?.full_name?.split(' ')[0] ?? 'Mahasiswa';
 
   return (
@@ -27,38 +29,54 @@ export function DashboardSprint1Placeholder() {
             </h1>
             <p className="max-w-xl text-sm leading-relaxed text-ink-secondary">
               Masa depanmu layak diperjuangkan, tetapi dirimu juga layak mendapatkan waktu untuk
-              beristirahat. Fondasi akun dan sesi Pleriva Anda aktif.
+              beristirahat. Ruang Tugas, Inbox, dan Work Sessions Anda sudah aktif.
             </p>
           </div>
-          <Button asChild>
-            <Link to="/settings">
-              <Settings className="h-4 w-4" strokeWidth={1.75} />
-              <span>Pengaturan Akun</span>
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild>
+              <Link to="/tasks">
+                <CheckSquare className="h-4 w-4" strokeWidth={1.75} />
+                <span>Buka Ruang Tugas</span>
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/planner">
+                <Compass className="h-4 w-4" strokeWidth={1.75} />
+                <span>Planner</span>
+              </Link>
+            </Button>
+          </div>
         </div>
       </section>
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ShieldCheck className="h-4 w-4 text-success" strokeWidth={1.75} />
-              <span>Sesi Terautentikasi</span>
+            <CardTitle className="flex items-center justify-between text-base">
+              <span>Tugas, Inbox & Work Sessions</span>
+              <span className="font-mono text-xs tabular-nums text-burgundy">
+                {inboxData?.count ?? 0} di Inbox
+              </span>
             </CardTitle>
             <CardDescription>
-              Autentikasi cookie HttpOnly, token CSRF, profil mahasiswa, dan preferensi tema sudah
-              siap digunakan.
+              Kelola daftar tugas harian, strip 7 hari, subtask checklist, portal pengumpulan,
+              serta penjadwal blok kerja dari satu tempat.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between pt-2 text-sm">
-            <span className="text-ink-secondary">{data?.user?.email}</span>
             <Link
-              to="/settings"
+              to="/tasks"
               className="inline-flex items-center gap-1 font-semibold text-burgundy hover:underline"
             >
-              <span>Kelola Profil</span>
+              <span>Kelola Tugas</span>
               <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </Link>
+            <Link
+              to="/settings?tab=categories"
+              className="inline-flex items-center gap-1 text-xs text-ink-secondary hover:text-ink"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <span>Atur Kategori</span>
             </Link>
           </CardContent>
         </Card>
@@ -67,13 +85,13 @@ export function DashboardSprint1Placeholder() {
           <CardHeader>
             <CardTitle className="text-base">Tahap Pembangunan Berikutnya</CardTitle>
             <CardDescription>
-              Modul Tasks & Inbox (Sprint 2), Ruang Kuliah & Organisasi (Sprint 3), Habit & Goals
-              (Sprint 4), dan Kalender + Grafik Dashboard (Sprint 5) akan ditambahkan bertahap.
+              Ruang Kuliah & Organisasi + Upload 25 MB (Sprint 3), Habit & Goals (Sprint 4), serta
+              Kalender + Grafik Dashboard (Sprint 5) akan ditambahkan bertahap.
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-2">
             <span className="font-mono text-xs tabular-nums text-ink-secondary">
-              Fondasi Sprint 1 aktif — v1.0.0
+              Sprint 2 aktif — Categories, Inbox, Tasks & Work Sessions
             </span>
           </CardContent>
         </Card>

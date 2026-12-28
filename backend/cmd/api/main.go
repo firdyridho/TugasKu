@@ -15,7 +15,9 @@ import (
 	"github.com/firdyridho/pleriva/backend/internal/db"
 	"github.com/firdyridho/pleriva/backend/internal/db/sqlc"
 	"github.com/firdyridho/pleriva/backend/internal/modules/auth"
+	"github.com/firdyridho/pleriva/backend/internal/modules/categories"
 	"github.com/firdyridho/pleriva/backend/internal/modules/health"
+	"github.com/firdyridho/pleriva/backend/internal/modules/tasks"
 	"github.com/firdyridho/pleriva/backend/internal/modules/users"
 	"github.com/firdyridho/pleriva/backend/internal/shared/middleware"
 	"github.com/go-chi/chi/v5"
@@ -51,6 +53,10 @@ func main() {
 	authHandler := auth.NewHandlerWithSameSite(authService, cfg.CookieSecure, cfg.CookieSameSite)
 	usersService := users.NewService(queries)
 	usersHandler := users.NewHandler(usersService)
+	categoriesService := categories.NewService(pool, queries)
+	categoriesHandler := categories.NewHandler(categoriesService)
+	tasksService := tasks.NewService(pool, queries)
+	tasksHandler := tasks.NewHandler(tasksService)
 
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
@@ -84,6 +90,30 @@ func main() {
 			r.Patch("/users/password", usersHandler.ChangePassword)
 			r.Get("/users/preferences", usersHandler.GetPreferences)
 			r.Patch("/users/preferences", usersHandler.UpdatePreferences)
+
+			r.Get("/categories", categoriesHandler.List)
+			r.Post("/categories", categoriesHandler.Create)
+			r.Patch("/categories/{id}", categoriesHandler.Update)
+			r.Patch("/categories/{id}/archive", categoriesHandler.Archive)
+			r.Delete("/categories/{id}", categoriesHandler.Delete)
+
+			r.Get("/tasks", tasksHandler.List)
+			r.Get("/tasks/inbox-count", tasksHandler.InboxCount)
+			r.Get("/tasks/week-summary", tasksHandler.WeekSummary)
+			r.Post("/tasks", tasksHandler.Create)
+			r.Get("/tasks/{id}", tasksHandler.Get)
+			r.Patch("/tasks/{id}", tasksHandler.Update)
+			r.Patch("/tasks/{id}/archive", tasksHandler.Archive)
+			r.Delete("/tasks/{id}", tasksHandler.Delete)
+			r.Post("/tasks/{id}/complete", tasksHandler.Complete)
+			r.Post("/tasks/{id}/reopen", tasksHandler.Reopen)
+			r.Get("/tasks/{id}/sessions", tasksHandler.ListSessions)
+			r.Post("/tasks/{id}/sessions", tasksHandler.CreateSession)
+			r.Patch("/work-sessions/{id}", tasksHandler.UpdateSession)
+			r.Delete("/work-sessions/{id}", tasksHandler.DeleteSession)
+			r.Post("/tasks/{id}/checklists", tasksHandler.CreateChecklistItem)
+			r.Patch("/task-checklists/{id}", tasksHandler.UpdateChecklistItem)
+			r.Delete("/task-checklists/{id}", tasksHandler.DeleteChecklistItem)
 		})
 	})
 

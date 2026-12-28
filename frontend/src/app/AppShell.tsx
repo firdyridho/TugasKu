@@ -1,33 +1,50 @@
 import * as React from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard,
-  Settings,
-  LogOut,
   BookOpen,
-  Users,
   Calendar,
+  CheckSquare,
   Compass,
+  Inbox,
+  LayoutDashboard,
+  LogOut,
+  Plus,
+  Settings,
+  Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Button } from '@/components/ui/button';
+import { QuickAddDialog } from '@/features/tasks/QuickAddDialog';
+import { InboxDrawer } from '@/features/tasks/InboxDrawer';
 import { useAuthMe, useLogout } from '@/lib/api/auth';
+import { useInboxCount } from '@/lib/api/tasks';
 import { useUpdatePreferences } from '@/lib/api/users';
 import type { ThemeMode } from '@/components/common/ThemeProvider';
 
 export function AppShell() {
   const { data } = useAuthMe();
+  const { data: inboxData } = useInboxCount();
   const logout = useLogout();
   const updatePrefs = useUpdatePreferences();
   const navigate = useNavigate();
+
   const [logoutOpen, setLogoutOpen] = React.useState(false);
+  const [quickAddOpen, setQuickAddOpen] = React.useState(false);
+  const [quickAddDefaultMode, setQuickAddDefaultMode] = React.useState<'inbox' | 'todo'>('inbox');
+  const [inboxOpen, setInboxOpen] = React.useState(false);
 
   const user = data?.user;
   const prefs = data?.preferences;
   const initial = (user?.full_name?.[0] ?? 'P').toUpperCase();
+  const inboxCount = inboxData?.count ?? 0;
+
+  const openQuickAdd = (mode: 'inbox' | 'todo' = 'inbox') => {
+    setQuickAddDefaultMode(mode);
+    setQuickAddOpen(true);
+  };
 
   const handleThemePersist = (mode: ThemeMode) => {
     if (!prefs) return;
@@ -82,6 +99,34 @@ export function AppShell() {
               <span>Dashboard</span>
             </NavLink>
 
+            <NavLink
+              to="/tasks"
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
+                  isActive
+                    ? 'bg-burgundy text-[#FFFDF9]'
+                    : 'text-ink-secondary hover:bg-canvas hover:text-ink'
+                }`
+              }
+            >
+              <CheckSquare className="h-4 w-4" strokeWidth={1.75} />
+              <span>Tasks</span>
+            </NavLink>
+
+            <NavLink
+              to="/planner"
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
+                  isActive
+                    ? 'bg-burgundy text-[#FFFDF9]'
+                    : 'text-ink-secondary hover:bg-canvas hover:text-ink'
+                }`
+              }
+            >
+              <Compass className="h-4 w-4" strokeWidth={1.75} />
+              <span>Planner</span>
+            </NavLink>
+
             {prefs?.show_academic_space !== false && (
               <div className="flex items-center justify-between rounded-md px-3 py-2.5 text-sm font-medium text-ink-secondary/60">
                 <span className="flex items-center gap-3">
@@ -101,14 +146,6 @@ export function AppShell() {
                 <span className="font-mono text-[11px] tabular-nums">Sprint 3</span>
               </div>
             )}
-
-            <div className="flex items-center justify-between rounded-md px-3 py-2.5 text-sm font-medium text-ink-secondary/60">
-              <span className="flex items-center gap-3">
-                <Compass className="h-4 w-4" strokeWidth={1.75} />
-                <span>Planner</span>
-              </span>
-              <span className="font-mono text-[11px] tabular-nums">Sprint 2</span>
-            </div>
 
             <div className="flex items-center justify-between rounded-md px-3 py-2.5 text-sm font-medium text-ink-secondary/60">
               <span className="flex items-center gap-3">
@@ -178,7 +215,40 @@ export function AppShell() {
           </div>
 
           <div className="flex items-center gap-2">
-            <ThemeToggle onSelectMode={handleThemePersist} />
+            {/* Quick Add (+) */}
+            <Button
+              type="button"
+              size="sm"
+              className="h-9 gap-1.5 px-3"
+              aria-label="Catat cepat"
+              onClick={() => openQuickAdd('inbox')}
+            >
+              <Plus className="h-4 w-4" strokeWidth={1.75} />
+              <span className="hidden sm:inline">Catat Cepat</span>
+            </Button>
+
+            {/* Inbox Button + Live Count Badge */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="relative h-9 gap-1.5 px-3"
+              aria-label={`Buka Inbox (${inboxCount} item)`}
+              onClick={() => setInboxOpen(true)}
+            >
+              <Inbox className="h-4 w-4" strokeWidth={1.75} />
+              <span className="hidden sm:inline">Inbox</span>
+              {inboxCount > 0 && (
+                <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-burgundy px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums leading-none text-[#FFFDF9]">
+                  {inboxCount}
+                </span>
+              )}
+            </Button>
+
+            <div className="hidden md:block">
+              <ThemeToggle onSelectMode={handleThemePersist} />
+            </div>
+
             <Link
               to="/settings"
               aria-label="Pengaturan profil"
@@ -186,32 +256,23 @@ export function AppShell() {
             >
               {initial}
             </Link>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="md:hidden"
-              onClick={() => setLogoutOpen(true)}
-            >
-              <LogOut className="h-4 w-4" strokeWidth={1.75} />
-            </Button>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-20 md:px-8 md:py-8 md:pb-10">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-24 md:px-8 md:py-8 md:pb-10">
           <Outlet />
         </main>
       </div>
 
-      {/* Mobile Compact Bottom Bar (Sprint 1: Dashboard & Pengaturan) */}
+      {/* Mobile Compact Bottom Bar */}
       <nav
         aria-label="Navigasi seluler"
-        className="fixed bottom-0 left-0 right-0 z-30 flex h-16 items-center justify-around border-t border-subtle bg-surface px-4 md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 flex h-16 items-center justify-around border-t border-subtle bg-surface px-2 md:hidden"
       >
         <NavLink
           to="/dashboard"
           className={({ isActive }) =>
-            `flex flex-col items-center gap-1 text-xs font-medium ${
+            `flex flex-col items-center gap-1 px-2 text-xs font-medium ${
               isActive ? 'text-burgundy' : 'text-ink-secondary'
             }`
           }
@@ -220,17 +281,51 @@ export function AppShell() {
           <span>Home</span>
         </NavLink>
         <NavLink
+          to="/tasks"
+          className={({ isActive }) =>
+            `flex flex-col items-center gap-1 px-2 text-xs font-medium ${
+              isActive ? 'text-burgundy' : 'text-ink-secondary'
+            }`
+          }
+        >
+          <CheckSquare className="h-5 w-5" strokeWidth={1.75} />
+          <span>Tasks</span>
+        </NavLink>
+        <NavLink
+          to="/planner"
+          className={({ isActive }) =>
+            `flex flex-col items-center gap-1 px-2 text-xs font-medium ${
+              isActive ? 'text-burgundy' : 'text-ink-secondary'
+            }`
+          }
+        >
+          <Compass className="h-5 w-5" strokeWidth={1.75} />
+          <span>Planner</span>
+        </NavLink>
+        <NavLink
           to="/settings"
           className={({ isActive }) =>
-            `flex flex-col items-center gap-1 text-xs font-medium ${
+            `flex flex-col items-center gap-1 px-2 text-xs font-medium ${
               isActive ? 'text-burgundy' : 'text-ink-secondary'
             }`
           }
         >
           <Settings className="h-5 w-5" strokeWidth={1.75} />
-          <span>Pengaturan</span>
+          <span>Setelan</span>
         </NavLink>
       </nav>
+
+      <QuickAddDialog
+        open={quickAddOpen}
+        onOpenChange={setQuickAddOpen}
+        defaultMode={quickAddDefaultMode}
+      />
+
+      <InboxDrawer
+        open={inboxOpen}
+        onOpenChange={setInboxOpen}
+        onOpenQuickAddInbox={() => openQuickAdd('inbox')}
+      />
 
       <ConfirmDialog
         open={logoutOpen}
