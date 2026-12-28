@@ -2,12 +2,12 @@ name: Backend CI (Go)
 
 on:
   push:
-    branches: [staging]
+    branches: [staging, main]
     paths:
       - 'backend/**'
       - '.github/workflows/backend-ci.yml'
   pull_request:
-    branches: [staging]
+    branches: [staging, main]
     paths:
       - 'backend/**'
 
