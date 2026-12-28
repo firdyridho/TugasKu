@@ -2,12 +2,12 @@ name: Frontend CI (React + TypeScript)
 
 on:
   push:
-    branches: [staging]
+    branches: [staging, main]
     paths:
       - 'frontend/**'
       - '.github/workflows/frontend-ci.yml'
   pull_request:
-    branches: [staging]
+    branches: [staging, main]
     paths:
       - 'frontend/**'
 
