@@ -1,0 +1,132 @@
+import { topProgressTracker } from '@/components/common/TopProgressLine';
+
+export interface FieldError {
+  field: string;
+  message: string;
+}
+
+export interface ApiErrorBody {
+  code: string;
+  message: string;
+  details?: FieldError[];
+}
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  details: FieldError[];
+
+  constructor(status: number, body: ApiErrorBody) {
+    super(body.message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = body.code;
+    this.details = body.details ?? [];
+  }
+}
+
+export interface ApiMeta {
+  page: number;
+  per_page: number;
+  total: number;
+  total_pages: number;
+}
+
+interface DataEnvelope<T> {
+  data: T;
+  meta?: ApiMeta;
+}
+
+interface ErrorEnvelope {
+  error: ApiErrorBody;
+}
+
+function getCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie
+    .split('; ')
+    .find((row) => row.startsWith(`${name}=`));
+  return match ? decodeURIComponent(match.split('=')[1] ?? '') : null;
+}
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').replace(/\/$/, '');
+
+let csrfPromise: Promise<string> | null = null;
+let cachedCsrfToken: string | null = null;
+
+export async function ensureCsrfToken(): Promise<string> {
+  const existing = getCookie('pleriva_csrf') ?? cachedCsrfToken;
+  if (existing) return existing;
+
+  if (!csrfPromise) {
+    csrfPromise = fetch(`${API_BASE}/auth/csrf`, {
+      method: 'GET',
+      credentials: 'include',
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error('Gagal mengambil token CSRF.');
+        }
+        const json = (await res.json()) as DataEnvelope<{ csrf_token: string }>;
+        cachedCsrfToken = json.data.csrf_token;
+        return json.data.csrf_token;
+      })
+      .finally(() => {
+        csrfPromise = null;
+      });
+  }
+
+  return csrfPromise;
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const method = (options.method ?? 'GET').toUpperCase();
+  const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(method);
+
+  if (isMutation) {
+    topProgressTracker.start();
+  }
+
+  try {
+    const headers = new Headers(options.headers);
+    if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
+    }
+
+    if (isMutation) {
+      const csrfToken = await ensureCsrfToken();
+      headers.set('X-CSRF-Token', csrfToken);
+    }
+
+    const response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      method,
+      headers,
+      credentials: 'include',
+    });
+
+    if (response.status === 204) {
+      return undefined as T;
+    }
+
+    const text = await response.text();
+    const parsed = text ? JSON.parse(text) : null;
+
+    if (!response.ok) {
+      const errBody: ApiErrorBody = (parsed as ErrorEnvelope | null)?.error ?? {
+        code: 'HTTP_ERROR',
+        message: 'Terjadi kesalahan pada server.',
+      };
+      throw new ApiError(response.status, errBody);
+    }
+
+    return (parsed as DataEnvelope<T>).data;
+  } finally {
+    if (isMutation) {
+      topProgressTracker.done();
+    }
+  }
+}

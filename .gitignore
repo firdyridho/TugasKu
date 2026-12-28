@@ -1,17 +1,30 @@
-# Uploads (user-generated files)
-uploads/*
-!uploads/.htaccess
+# Environment files
+.env
+.env.local
+.env.*.local
 
-# Config secrets
-config_local.php
-
-# OS files
-Thumbs.db
-Desktop.ini
+# OS & Editors
 .DS_Store
-
-# IDE
+Thumbs.db
 .vscode/
 .idea/
 *.swp
 *.swo
+
+# Design skill scratch
+.taste-skill/
+
+# Backend (Go)
+backend/bin/
+backend/tmp/
+backend/storage/uploads/*
+!backend/storage/uploads/.gitkeep
+*.exe
+*.test
+*.out
+
+# Frontend (Node / Vite)
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/*.local

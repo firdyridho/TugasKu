@@ -1,0 +1,141 @@
+import { PublicLayout } from '@/features/public/PublicLayout';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Check, Layers, Shield, Sparkles } from 'lucide-react';
+
+interface ReleaseEntry {
+  version: string;
+  date: string;
+  status: 'Dirilis' | 'Tahap Berikutnya';
+  title: string;
+  summary: string;
+  highlights: string[];
+}
+
+const RELEASES: ReleaseEntry[] = [
+  {
+    version: 'v1.0.0-sprint1',
+    date: '2026-12-28',
+    status: 'Dirilis',
+    title: 'Fondasi Pleriva: Monorepo, Identitas, dan Sistem Desain Tenang',
+    summary:
+      'Pembangunan ulang total dari arsitektur lama menuju Go Modular Monolith dan React + TypeScript dengan standar keamanan sesi penuh dan palet hangat akademik.',
+    highlights: [
+      'Migrasi skema 001_auth_users.sql (users, user_sessions, user_preferences) berbasis PostgreSQL 16 + Goose + SQLC.',
+      'Backend Go (Chi + pgx/v5) dengan cookie HttpOnly, opsi Remember Me 30 hari, proteksi Double-Submit CSRF, serta pembaruan profil, kata sandi, dan preferensi tema.',
+      'Sistem token Light Mode (#F7F2EA / #5B2633) & Dark Mode (#181315 / #A34B60) dengan tipografi Instrument Serif, Plus Jakarta Sans, dan penomoran tabular presisi.',
+      'Empat halaman publik transparan: Beranda Produk, Status Layanan (/status), Catatan Rilis (/changelog), dan Kebijakan Privasi (/privacy).',
+    ],
+  },
+  {
+    version: 'v1.1.0-sprint2',
+    date: 'Terjadwal',
+    status: 'Tahap Berikutnya',
+    title: 'Kategori, Agenda, dan Manajemen Tugas Akademik & Organisasi',
+    summary:
+      'Modul inti untuk mencatat tugas kuliah, tenggat organisasi, subtugas bersarang, filter status, dan tampilan Kanban/daftar terstruktur.',
+    highlights: [
+      'Starter categories otomatis saat pendaftaran dan manajemen kategori kustom.',
+      'CRUD Tugas dengan prioritas, tanggal tenggat, dan subtugas interaktif.',
+      'Pencarian cepat dan pengelompokan agenda lintas konteks.',
+    ],
+  },
+  {
+    version: 'v1.2.0-sprint3',
+    date: 'Terjadwal',
+    status: 'Tahap Berikutnya',
+    title: 'Timetable Kuliah, Target Jangka Panjang, dan Habit Harian',
+    summary:
+      'Jadwal mingguan mata kuliah, pelacak konsistensi kebiasaan harian, serta tonggak target semester dalam satu tampilan kalender.',
+    highlights: [
+      'Grid jadwal kuliah mingguan dengan kode mata kuliah, ruangan, dan dosen.',
+      'Pelacak habit harian dengan log penyelesaian dan ringkasan konsistensi.',
+      'Target akademik dan milestone terukur.',
+    ],
+  },
+];
+
+export function ChangelogPage() {
+  return (
+    <PublicLayout>
+      <section className="mx-auto max-w-4xl px-4 py-14 sm:px-6 lg:py-20">
+        <div className="space-y-3 pb-6">
+          <h1 className="font-display text-4xl tracking-tight text-foreground sm:text-5xl">
+            Catatan Rilis
+          </h1>
+          <p className="max-w-2xl text-base text-muted-foreground">
+            Rekam jejak pengembangan Pleriva dari fondasi keamanan hingga modul produktivitas harian mahasiswa.
+          </p>
+        </div>
+
+        <div className="mt-10 space-y-6">
+          {RELEASES.map((release) => {
+            const isReleased = release.status === 'Dirilis';
+            return (
+              <Card key={release.version} className={isReleased ? 'border-primary/30' : 'opacity-90'}>
+                <CardHeader>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Badge variant={isReleased ? 'default' : 'outline'} className="font-mono tabular-nums"> {/* taste-skill-ignore */}
+                        {release.version}
+                      </Badge>
+                      <span className="font-mono text-xs tabular-nums text-muted-foreground"> {/* taste-skill-ignore */}
+                        {release.date}
+                      </span>
+                    </div>
+                    <Badge variant={isReleased ? 'success' : 'gold'}>
+                      {release.status}
+                    </Badge>
+                  </div>
+                  <CardTitle className="pt-2 text-xl">{release.title}</CardTitle>
+                  <CardDescription className="text-sm leading-relaxed">
+                    {release.summary}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ul className="space-y-2.5">
+                    {release.highlights.map((item) => (
+                      <li key={item} className="flex items-start gap-2.5 text-sm text-foreground/90">
+                        {isReleased ? (
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                        ) : (
+                          <Layers className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                        )}
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+
+        <div className="mt-10 grid gap-4 sm:grid-cols-2">
+          <Card className="bg-surface">
+            <CardContent className="flex items-start gap-3 p-5">
+              <Shield className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+              <div>
+                <p className="text-sm font-semibold text-foreground">Migrasi Terkontrol</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  Setiap perubahan skema basis data dicatat lewat file migrasi Goose bernomor urut dengan rollback yang jelas.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="bg-surface">
+            <CardContent className="flex items-start gap-3 p-5">
+              <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+              <div>
+                <p className="text-sm font-semibold text-foreground">Fokus pada Kejelasan</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  Antarmuka bebas elemen berisik agar jadwal kuliah, tugas, dan agenda organisasi selalu terbaca cepat.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+    </PublicLayout>
+  );
+}
