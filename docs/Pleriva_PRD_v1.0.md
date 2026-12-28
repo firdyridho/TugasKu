@@ -176,7 +176,7 @@ Berlaku untuk **seluruh form pembuatan item** di Pleriva:
 
 | Fase Rilis | Modul & Ruang Lingkup |
 |---|---|
-| **MVP v1.0** | Auth (`HttpOnly` Session + Remember Me 30 hari + Double-Submit CSRF), Profil Mahasiswa, 4 Halaman Publik (`/`, `/status`, `/changelog`, `/privacy`), UX Global (Toast, Confirm Modal, Upload Progress Modal, Spotlight Tour 6 langkah), Dashboard Ringkas (Statistik + Bar/Donut Chart + Jadwal Hari Ini + Deadline), Categories (Life Areas + warna default + custom warna), My Inbox (Header) & Tasks Terpadu + Subtask Checklist + Work Sessions, Ruang Kuliah (Card/Timetable, 5 Tab: Tugas, Materi, UTS/UAS, Bank Soal, Riwayat), Ruang Organisasi (3 Tab: Tugas, Notulensi/Materi, Agenda), Upload Berkas 25 MB + Streaming Preview PDF/Gambar/YouTube, Habit Tracker (Binary/Measurable, Rest/Skip Day, Streak, Retroactive 30 hari), Weekly Routines (`+ Jadikan Task Hari Ini`), Goals Workspace (2 tingkat, 3 mode progres), Monthly Planning (Lazy Creation, Sections, Checklist-Task Link, Carry Forward), Kalender Pleriva (Unified + Category, Day/Week/Month, Daily Detail + Return Context), Ekspor CSV (UTF-8 BOM + ringkasan record), dan **Pleriva AI** (Floating widget + PostgreSQL context + fallback berlapis). |
+| **MVP v1.0** | Auth (`HttpOnly` Session + Remember Me 30 hari + Double-Submit CSRF), Profil Mahasiswa, 4 Halaman Publik (`/`, `/status`, `/changelog`, `/privacy`), UX Global (Toast, Confirm Modal, Upload Progress Modal, Top Progress Line, Spotlight Tour 6 langkah), Dashboard Ringkas (Statistik + Bar/Donut Chart + Jadwal Hari Ini + Deadline), Categories (Life Areas + warna default + custom warna), My Inbox (Header) & Tasks Terpadu + 7-Day Week Strip & Progress Bar Harian + Subtask Checklist + Work Sessions + Detail Tugas (`/tasks/:id`), Ruang Kuliah (Card/Timetable, 5 Tab: Tugas, Materi, UTS/UAS, Bank Soal, Riwayat), Ruang Organisasi (3 Tab: Tugas, Notulensi/Materi, Agenda), Upload Berkas 25 MB + Streaming Preview PDF/Gambar/YouTube, Habit Tracker (Binary/Measurable, Rest/Skip Day, Streak, Retroactive 30 hari), Weekly Routines (`+ Jadikan Task Hari Ini`), Goals Workspace (2 tingkat, 3 mode progres), Monthly Planning (Lazy Creation, Sections, Checklist-Task Link, Carry Forward), Kalender Pleriva (Unified + Category, Day/Week/Month, Daily Detail + Return Context), Ekspor CSV (UTF-8 BOM + 8 kolom standar + ringkasan record), dan **Pleriva AI** (Floating widget + PostgreSQL context + arsitektur fallback 4-lapis). |
 | **Phase 2** | **Reflection (My Growth — SSCC)** + custom template + auto-save, **Personal Notes (My Growth)** lightweight block editor (`JSONB`), **Recurring Tasks & Calendar Recurrence** (series + exception), **Notifications & Reminders** (aktifkan **Redis + Asynq**), Tampilan Task Kanban & Timeline. |
 | **Phase 3** | **Workload Awareness**, **Schedule Recovery**, **Weekly Reset**, **Insights Lanjutan**, Google OAuth, PWA/Offline, Email/Push Reminder. |
 
@@ -198,7 +198,7 @@ pleriva/
 │       ├── backend-ci.yml      # Test, vet & build khusus Go (trigger: backend/**)
 │       ├── frontend-ci.yml     # Lint, typecheck & build React (trigger: frontend/**)
 │       └── deploy.yml          # Pipeline deploy produksi
-├── docs/                       # Dokumentasi produk (Pleriva_PRD_v1.0.md, ERD, ADR, dll.)
+├── docs/                       # Dokumentasi produk (Pleriva_PRD_v1.0.md, ERD.md, ADR, dll.)
 ├── backend/                    # Go Modular Monolith
 │   ├── cmd/api/
 │   ├── internal/
@@ -218,6 +218,7 @@ pleriva/
 │   ├── Dockerfile              # Container React
 │   └── package.json
 ├── docker-compose.yml          # Orkestrasi lokal (postgres + backend + frontend)
+├── RULES.md                    # Aturan keras AI Coding Agent
 └── .env.example                # Template environment variables (DB, CSRF, LLM API key)
 ```
 
@@ -242,14 +243,22 @@ pleriva/
 * Validasi password **seragam minimal 8 karakter** saat registrasi & ubah password (wajib verifikasi `old_password`). Logout memakai modal konfirmasi kustom + animasi overlay.
 * Profil menyimpan `student_id` (NIM), `major` (Jurusan), `cohort_year` (Angkatan), `email` (*read-only* di pengaturan), `timezone` (default `Asia/Jakarta`), `week_start` (default `monday`), dan toggle sembunyikan Ruang Kuliah & Organisasi.
 
-### 7.2 Tasks, My Inbox & Work Sessions
+### 7.2 Tasks, My Inbox, Work Sessions & Halaman Detail Tugas
 * **Inbox:** Disimpan di `tasks` dengan `status = 'inbox'`. Mendukung *Convert to Goal* (buat `goals`, lalu arsip/soft-delete item inbox).
 * **Satu Tabel Tugas Terpadu:** Mencakup tugas personal, tugas kuliah (`course_id`), dan tugas organisasi (`org_id`) dengan `CHECK (NOT (course_id IS NOT NULL AND org_id IS NOT NULL))`. Dilengkapi `notes` dan `submission_location`.
 * **Auto-Assign Kategori (`BARU v1.0`):** Membuat Task dari dalam menu **Kuliah** otomatis mengisi `category_id` dengan kategori `Kuliah` milik user; dari menu **Organisasi** otomatis mengisi kategori `Organisasi` (tetap bisa diubah manual).
-* **Status & Reopen:** `inbox`, `todo`, `in_progress`, `completed`, `cancelled`. Reopen mengembalikan status ke `todo`/`in_progress` dan mereset `completed_at = NULL`.
+* **Status, Quick-Cycle & Reopen:** `inbox`, `todo`, `in_progress`, `completed`, `cancelled`. Mendukung **quick-cycle status** (`todo` → `in_progress` → `completed` → `todo`). Reopen mengembalikan status ke `todo`/`in_progress` dan mereset `completed_at = NULL`.
 * **Deadline Saling Eksklusif:** `CHECK (NOT (due_date IS NOT NULL AND due_at IS NOT NULL))`.
 * **Work Sessions:** Banyak sesi per task (`CHECK (end_at > start_at)`). Overlap menampilkan *warning* non-blocking tapi tetap bisa disimpan. Saat task `completed`, transaksi PostgreSQL otomatis mengubah sesi masa depan `planned` → `cancelled`.
 * **Subtask Checklist:** Sederhana (`task_checklist_items`), tidak otomatis menyelesaikan task induk. Tampilan Task v1.0 fokus **Compact List View**.
+* **7-Day Week Strip & Progress Bar Harian (Tab *Today* di Planner/Tasks):**
+  * Menampilkan **strip 7 hari** (Senin–Minggu) dengan navigasi *Minggu Lalu / Minggu Depan* serta indikator titik status progres harian (belum tuntas vs semua selesai) untuk memilih tanggal cepat.
+  * Menampilkan **Progress Bar penyelesaian harian** real-time (dengan *optimistic UI*) saat tugas dicentang selesai.
+* **Halaman Detail Tugas (`/tasks/:id`):**
+  * Menampilkan breadcrumb & info parent (MK/Organisasi, dosen, kelas), tombol **quick-cycle status**, tombol edit & hapus tugas, deskripsi instruksi, form catatan pribadi pengerjaan (`notes`), checklist subtask, dan penjadwal *Work Sessions*.
+  * **Kartu Deadline & Urgensi:** Badge urgensi otomatis (*Terlewat*, *Hari Ini (HH:MM)*, *Besok (HH:MM)*, *N hari lagi*).
+  * **Kartu Portal Pengumpulan (`submission_location`):** Deteksi tautan otomatis disertai tombol **Buka Tautan** dan **Salin**.
+  * **Panel Bank Soal & Berkas Tertaut:** Menambah soal baru terkait tugas, menautkan/melepas soal latihan mandiri (`link-task`), toggle kunci jawaban, mengunggah berkas baru, atau menautkan materi umum MK yang sudah ada.
 
 ### 7.3 Habit Tracker & Weekly Routines
 * **Habit:** Binary & Measurable (agregasi banyak log/hari, simpan aktual meski >100%). 3 mode *rest day* (Fixed, Custom weekdays, One-time exception).
@@ -271,13 +280,32 @@ pleriva/
 * **Kalender Unified & Per Kategori:** Agregator tanpa duplikasi data dari Tasks (sesi + deadline), Habits (terjadwal saja), Weekly Routines, Goals (milestone/target date), Kuliah (kelas & UTS/UAS), Agenda Organisasi, dan Personal Events. Masing-masing mendukung **Day, Week, Month** (Mobile default `Month` dot grid; Desktop default `Week`).
 * **Full-Page Daily Detail & Filter:** Tap tanggal membuka halaman detail harian penuh dengan tombol kembali yang **mengembalikan konteks kalender asal** (umum vs kategori, view, tanggal, filter). Filter multi-select memakai logika **OR dalam satu grup, AND antargrup**, tersimpan per pengguna di `user_calendar_preferences`.
 
-### 7.6 Ruang Kuliah, Organisasi, Berkas, CSV, AI & Halaman Publik (100% Paritas TugasKu)
-* **Kuliah:** Card View & Timetable 7-Hari + Live Search. Detail MK 5 Tab: **Tugas**, **Materi** (drag & drop upload 25 MB / URL + tautkan materi umum ke tugas), **UTS & UAS** (maks 1 UTS & 1 UAS per MK, bulk assign/unlink materi & soal), **Bank Soal & Kunci Jawaban** (`easy`/`medium`/`hard`, lampiran file/link soal & jawaban, accordion kunci jawaban, tautkan soal mandiri ke tugas), dan **Riwayat**.
+### 7.6 Ruang Kuliah, Organisasi, Berkas, CSV, Pleriva AI & Halaman Publik (100% Paritas TugasKu)
+* **Kuliah:** Card View & Timetable 7-Hari + Live Search. Detail MK 5 Tab:
+  1. **Tab Tugas:** Filter status, live search, quick-cycle status, badge jumlah Soal & Berkas, badge urgensi deadline, link portal pengumpulan.
+  2. **Tab Materi:** Drag & drop upload 25 MB atau tautan URL + tautkan materi umum ke tugas. Dilengkapi **5 sub-filter**: *Semua*, *Terkait Tugas*, *Materi Umum*, *Paket UTS*, *Paket UAS*.
+  3. **Tab UTS & UAS:** Maksimal 1 UTS & 1 UAS per MK, hitung mundur, cakupan ujian, modal *Kelola Isi Paket* (checkbox massal *bulk assign/unlink* materi & soal).
+  4. **Tab Bank Soal & Kunci Jawaban:** Tingkat kesulitan (`easy`/`medium`/`hard`), lampiran file/link untuk soal & jawaban, accordion kunci jawaban, tautkan soal mandiri ke tugas, serta **5 sub-filter**: *Semua*, *Terkait Tugas*, *Latihan Mandiri*, *Paket UTS*, *Paket UAS*.
+  5. **Tab Riwayat:** Daftar kronologis seluruh unggahan pada MK tersebut.
 * **Organisasi:** Daftar Org (`ukm`/`ormawa`/`community`/`other`). Detail Org 3 Tab: **Tugas**, **Materi & Notulensi Rapat** (teks, link, & opsional lampiran file via `uploads`), dan **Agenda & Jadwal** (`meeting`/`event`/`deadline`/`other`, sinkron Kalender).
-* **Upload & Detail Materi:** Maks 25 MB, validasi 16 ekstensi + real MIME type di Go, YouTube embed 16:9, `extra_links` (`JSONB`), streaming download & preview inline PDF/gambar terotorisasi di Go, serta *Unified Edit Modal*.
-* **Ekspor CSV:** UTF-8 BOM, menampilkan **ringkasan jumlah record per kategori** sebelum unduh, filter per scope.
-* **Pleriva AI (`POST /api/v1/ai/chat`):** Floating chat widget, 5 saran cepat, menyertakan **6 turn riwayat percakapan**, tombol *Salin per blok kode* & *Salin seluruh pesan*, DB context injection real-time dari PostgreSQL, fallback 3 lapis (Primary LLM → Secondary LLM → DB-Aware Rule Engine lokal di Go), hapus tag `<think>...</think>`.
-* **Halaman Publik & UX Global:** Landing Page (Interactive Hero Mockup 4 tab, Bento Grid, Live Uptime & Latency, Scroll Progress Bar, Floating Scroll-to-Top), Status Sistem (`/status` — live `SELECT 1` PostgreSQL + grafik uptime 90 hari + latensi realtime), Changelog (`/changelog` dengan tag kategori), Privacy (`/privacy`), Flash Alert/Toast, Universal Confirm Modal, Upload Progress Modal, & Spotlight Onboarding Tour 6 langkah (`Panduan`).
+* **Upload & Detail Materi (`/materials/:id`):**
+  * Maks 25 MB, validasi 16 ekstensi (`pdf`, `doc`, `docx`, `ppt`, `pptx`, `xls`, `xlsx`, `jpg`, `jpeg`, `png`, `gif`, `webp`, `mp4`, `mov`, `zip`, `txt`) + real MIME type di Go.
+  * **Auto-Label Platform Tautan:** Deteksi otomatis dan beri label untuk *Video YouTube*, *Google Drive*, *Video Loom*, *Google Docs*, *Proyek Canva*, *Desain Figma*, *Repositori GitHub*, atau *Link `<host>`*.
+  * YouTube embed 16:9, `extra_links` (`JSONB`), streaming download & preview inline PDF/gambar terotorisasi di Go, serta *Unified Edit Modal*.
+* **Ekspor CSV (`GET /api/v1/export/csv` & `/summary`):**
+  * UTF-8 BOM (`\xEF\xBB\xBF`), menampilkan **ringkasan jumlah record per kategori** sebelum unduh.
+  * **8 Kolom Standar:** `Kategori`, `Judul`, `Sumber`, `Hari / Deadline`, `Jam`, `Tempat / Ruang`, `Status`, `Keterangan`.
+  * **Nilai `scope` Valid:** `all`, `tasks`, `courses`, `course_tasks`, `org_tasks`, `org_agendas`, `weekly_routines`, `habits`.
+* **Pleriva AI (`POST /api/v1/ai/chat`):**
+  * Floating chat widget di kanan bawah, 5 saran cepat (*Jadwal Hari Ini*, *Jadwal Besok*, *Prioritas Deadline*, *Bagi Waktu Organisasi*, *Tanya Apapun / Coding*), menyertakan **6 turn riwayat percakapan**, Markdown renderer (heading, list, blockquote, tabel, code block) + tombol *Salin per blok kode* & *Salin seluruh pesan*.
+  * **DB Context Injection:** Mengambil konteks real-time dari PostgreSQL (waktu sistem, profil, jadwal MK, tugas aktif, organisasi & agenda, rutinitas, habit hari ini, goal aktif).
+  * **Arsitektur Model & Fallback 4-Lapis (Adaptasi Penuh TugasKu AI):**
+    1. **Tier 1 (NVIDIA NIM Primary):** `meta/llama-3.2-11b-vision-instruct` via `https://integrate.api.nvidia.com/v1/chat/completions` (`NVIDIA_API_KEY` dari env variable, `temperature: 0.65`, `top_p: 0.9`, `max_tokens: 1800`, timeout 7 detik).
+    2. **Tier 2 (NVIDIA NIM Secondary Fallback):** `openai/gpt-oss-20b` jika Tier 1 gagal (non-200 namun server dapat dijangkau).
+    3. **Tier 3A (DB-Aware Rule Engine lokal di Go):** Jika API NVIDIA gagal dan prompt mengandung keyword jadwal/tugas/kuliah/organisasi/hari, backend Go menyusun jawaban terstruktur langsung dari PostgreSQL.
+    4. **Tier 3B (Client-Side AI Fallback):** Untuk pertanyaan umum (coding, esai, konsep materi) saat server LLM timeout/tidak terjangkau, backend mengembalikan `need_client_ai: true` beserta `system_prompt` sehingga browser memanggil `https://text.pollinations.ai/` (model `openai`).
+  * Post-processing menghapus tag `<think>...</think>` di server & klien.
+* **Halaman Publik & UX Global:** Landing Page (Interactive Hero Mockup 4 tab, Bento Grid, Live Uptime & Latency, Scroll Progress Bar, Floating Scroll-to-Top), Status Sistem (`/status` — live `SELECT 1` PostgreSQL + grafik uptime 90 hari + latensi realtime), Changelog (`/changelog` dengan tag kategori), Privacy (`/privacy`), Flash Alert/Toast, Universal Confirm Modal, **Upload Progress Modal** (untuk berkas) + **Top Progress Line** (untuk aksi non-file), & Spotlight Onboarding Tour 6 langkah (`Panduan`).
 
 ---
 
@@ -305,6 +333,7 @@ Pecah menjadi **5 file migrasi Goose** di `backend/migrations/`:
 * **`uploads`** *(dibuat sebelum `org_materials`)*: `id UUID PK`, `user_id UUID FK`, `course_id UUID FK -> courses(id) ON DELETE SET NULL`, `org_id UUID FK -> organisations(id) ON DELETE SET NULL`, `task_id UUID FK -> tasks(id) ON DELETE SET NULL`, `exam_id UUID FK -> course_exams(id) ON DELETE SET NULL`, `upload_type VARCHAR(20) CHECK (upload_type IN ('material','question','answer','other')) DEFAULT 'material'`, `title VARCHAR(255) NOT NULL`, `original_filename VARCHAR(255)`, `storage_path VARCHAR(255)`, `link_url TEXT`, `notes TEXT`, `extra_links JSONB DEFAULT '[]'::jsonb`, `file_size BIGINT DEFAULT 0`, `mime_type VARCHAR(120)`, `created_at TIMESTAMPTZ`, `updated_at TIMESTAMPTZ`, `deleted_at TIMESTAMPTZ`.
 * **`org_materials`**: `id UUID PK`, `org_id UUID FK -> organisations(id) ON DELETE CASCADE`, `user_id UUID FK`, `task_id UUID FK -> tasks(id) ON DELETE SET NULL`, `upload_id UUID FK -> uploads(id) ON DELETE SET NULL`, `title VARCHAR(255) NOT NULL`, `material_type VARCHAR(20) CHECK (material_type IN ('minutes','material','guide','document','other')) DEFAULT 'minutes'`, `material_date DATE`, `content TEXT`, `link_url TEXT`, `created_at TIMESTAMPTZ`, `updated_at TIMESTAMPTZ`, `deleted_at TIMESTAMPTZ`.
 * **`study_questions`**: `id UUID PK`, `user_id UUID FK`, `course_id UUID FK -> courses(id) ON DELETE CASCADE`, `org_id UUID FK -> organisations(id) ON DELETE CASCADE`, `task_id UUID FK -> tasks(id) ON DELETE SET NULL`, `exam_id UUID FK -> course_exams(id) ON DELETE SET NULL`, `title VARCHAR(255) NOT NULL`, `question_text TEXT`, `question_file_path VARCHAR(255)`, `question_file_name VARCHAR(255)`, `question_link TEXT`, `answer_text TEXT`, `answer_file_path VARCHAR(255)`, `answer_file_name VARCHAR(255)`, `answer_link TEXT`, `notes TEXT`, `source_ref VARCHAR(255)`, `difficulty VARCHAR(10) CHECK (difficulty IN ('easy','medium','hard')) DEFAULT 'medium'`, `created_at TIMESTAMPTZ`, `updated_at TIMESTAMPTZ`, `deleted_at TIMESTAMPTZ`. *(Constraint: `CHECK (NOT (course_id IS NOT NULL AND org_id IS NOT NULL))`)*.
+* **Di akhir `003_courses_orgs_uploads.sql`:** Jalankan `ALTER TABLE tasks` untuk menambahkan Foreign Key `tasks.course_id -> courses(id) ON DELETE CASCADE` dan `tasks.org_id -> organisations(id) ON DELETE CASCADE`.
 
 ### `004_habits_goals_monthly.sql`
 * **`habits`**: `id UUID PK`, `user_id UUID FK`, `category_id UUID FK -> categories(id) ON DELETE SET NULL`, `title VARCHAR(200) NOT NULL`, `habit_type VARCHAR(20) CHECK (habit_type IN ('binary','measurable')) NOT NULL`, `schedule_type VARCHAR(20) CHECK (schedule_type IN ('daily','selected_days','weekly_quota')) NOT NULL`, `target_value NUMERIC(10,2)`, `unit VARCHAR(40)`, `weekly_quota INT`, `notes TEXT`, `archived_at TIMESTAMPTZ`, `created_at TIMESTAMPTZ`, `updated_at TIMESTAMPTZ`, `deleted_at TIMESTAMPTZ`.
@@ -318,13 +347,13 @@ Pecah menjadi **5 file migrasi Goose** di `backend/migrations/`:
 * **`monthly_plan_sections`**: `id UUID PK`, `monthly_plan_id UUID FK -> monthly_plans(id) ON DELETE CASCADE`, `title VARCHAR(120) NOT NULL`, `position INT DEFAULT 0`.
 * **`monthly_goals`**: `id UUID PK`, `monthly_plan_id UUID FK -> monthly_plans(id) ON DELETE CASCADE`, `section_id UUID FK -> monthly_plan_sections(id) ON DELETE SET NULL`, `user_id UUID FK`, `global_goal_id UUID FK -> goals(id) ON DELETE SET NULL`, `origin_monthly_goal_id UUID FK -> monthly_goals(id) ON DELETE SET NULL`, `title VARCHAR(200) NOT NULL`, `notes TEXT`, `target_date DATE`, `status VARCHAR(20) CHECK (status IN ('active','completed','archived','cancelled')) DEFAULT 'active'`, `created_at TIMESTAMPTZ`, `updated_at TIMESTAMPTZ`, `deleted_at TIMESTAMPTZ`.
 * **`monthly_checklist_items`**: `id UUID PK`, `monthly_goal_id UUID FK -> monthly_goals(id) ON DELETE CASCADE`, `user_id UUID FK`, `linked_task_id UUID FK -> tasks(id) ON DELETE SET NULL`, `title VARCHAR(255) NOT NULL`, `status VARCHAR(20) CHECK (status IN ('pending','in_progress','completed','cancelled','archived')) DEFAULT 'pending'`, `unlinked_reason VARCHAR(40)`, `position INT DEFAULT 0`, `created_at TIMESTAMPTZ`, `updated_at TIMESTAMPTZ`.
+* **Di akhir `004_habits_goals_monthly.sql`:** Jalankan `ALTER TABLE tasks` untuk menambahkan Foreign Key `tasks.goal_id -> goals(id) ON DELETE SET NULL` dan `tasks.milestone_id -> goal_milestones(id) ON DELETE SET NULL`.
 
 ### `005_calendar_preferences.sql`
 * **`personal_events`**: `id UUID PK`, `user_id UUID FK`, `category_id UUID FK -> categories(id) ON DELETE SET NULL`, `title VARCHAR(200) NOT NULL`, `description TEXT`, `location VARCHAR(200)`, `is_all_day BOOLEAN DEFAULT FALSE`, `event_date DATE`, `start_at TIMESTAMPTZ`, `end_at TIMESTAMPTZ`, `created_at TIMESTAMPTZ`, `updated_at TIMESTAMPTZ`, `deleted_at TIMESTAMPTZ`.
   * *Constraint:* `CHECK ((is_all_day = TRUE AND event_date IS NOT NULL AND start_at IS NULL AND end_at IS NULL) OR (is_all_day = FALSE AND start_at IS NOT NULL AND end_at IS NOT NULL AND end_at > start_at))`.
 * **`user_calendar_preferences`**: `user_id UUID PK FK -> users(id) ON DELETE CASCADE`, `default_view_mobile VARCHAR(10) DEFAULT 'month'`, `default_view_desktop VARCHAR(10) DEFAULT 'week'`, `saved_filters JSONB DEFAULT '{}'::jsonb`, `updated_at TIMESTAMPTZ`.
-
-*(Tambahkan Foreign Key `tasks.course_id`, `tasks.org_id`, `tasks.goal_id`, `tasks.milestone_id` setelah tabel target terbentuk, serta indeks komposit `(user_id, due_date)` dan `(user_id, start_at, end_at)`).*
+* **Indeks Komposit Kalender:** Tambahkan indeks `(user_id, due_date)` pada `tasks`, `(user_id, start_at, end_at)` pada `task_work_sessions` dan `personal_events`, serta `(user_id, agenda_date)` pada `org_agendas`.
 
 ---
 
@@ -345,15 +374,15 @@ Pecah menjadi **5 file migrasi Goose** di `backend/migrations/`:
 
 ## 10. Urutan Build Bertahap (*Sprint Plan 1–6*) untuk Antigravity
 
-1. **Sprint 1 — Fondasi, Auth & Halaman Publik:** Setup monorepo (`docs/`, `backend/sqlc.yaml`, `docker-compose.yml`, `.github/workflows/{backend-ci.yml, frontend-ci.yml, deploy.yml}`), PostgreSQL + Goose (`001_auth_users.sql`) + SQLC, React + Vite Proxy (`/api` → `:8080`) + Tailwind (*Elegant Editorial* Light & Dark Mode tokens + Tipografi `Instrument Serif`, `Plus Jakarta Sans`, `JetBrains Mono`), Auth (`HttpOnly` Session + Remember Me + Double-Submit CSRF + Dual-panel UI + Strength Meter), Profil/Password, UX Global (Toast, Confirm Modal, *Soft Incomplete Badge*), dan 4 Halaman Publik (`/`, `/status`, `/changelog`, `/privacy`).
-2. **Sprint 2 — Categories, Inbox, Tasks & Work Sessions:** Migrasi `002`, starter categories + warna default + custom warna, Header Quick Add & Inbox, Tasks Terpadu (auto-assign kategori), Subtask Checklist, dan Work Sessions + overlap warning + auto-cancel saat complete.
-3. **Sprint 3 — Ruang Kuliah, Organisasi & Upload 25 MB:** Migrasi `003` (`uploads` sebelum `org_materials`), Daftar MK (Card/Timetable), Detail MK 5 Tab (Tugas, Materi, UTS/UAS, Bank Soal, Riwayat), Organisasi 3 Tab, Upload 25 MB + Streaming Preview PDF/Gambar/YouTube (termasuk lampiran Bank Soal).
-4. **Sprint 4 — Habit Tracker, Weekly Routines, Goals & Monthly Planning:** Migrasi `004`, Habit (Binary/Measurable, Rest/Skip, Streak, Retroaktif 30 hari, hapus exception), Weekly Routines (`Copy to Task`), Goals 2 tingkat + 3 mode progres, Monthly Planning (Lazy Creation, Sections, `main_focus`, Checklist-Task Link, Carry Forward).
+1. **Sprint 1 — Fondasi, Auth & Halaman Publik:** Setup monorepo (`docs/`, `RULES.md`, `backend/sqlc.yaml`, `docker-compose.yml`, `.github/workflows/{backend-ci.yml, frontend-ci.yml, deploy.yml}`), PostgreSQL + Goose (`001_auth_users.sql`) + SQLC, React + Vite Proxy (`/api` → `:8080`) + Tailwind (*Elegant Editorial* Light & Dark Mode tokens + Tipografi `Instrument Serif`, `Plus Jakarta Sans`, `JetBrains Mono`), Auth (`HttpOnly` Session + Remember Me + Double-Submit CSRF + Dual-panel UI + Strength Meter), Profil/Password, UX Global (Toast, Confirm Modal, Top Progress Line, *Soft Incomplete Badge*), dan 4 Halaman Publik (`/`, `/status`, `/changelog`, `/privacy`).
+2. **Sprint 2 — Categories, Inbox, Tasks & Work Sessions:** Migrasi `002`, starter categories + warna default + custom warna, Header Quick Add & Inbox, Tasks Terpadu (auto-assign kategori, 7-Day Week Strip & Progress Bar Harian), Subtask Checklist, Detail Tugas (`/tasks/:id` lengkap dengan badge urgensi & portal), dan Work Sessions + overlap warning + auto-cancel saat complete.
+3. **Sprint 3 — Ruang Kuliah, Organisasi & Upload 25 MB:** Migrasi `003` (`uploads` sebelum `org_materials` + `ALTER TABLE tasks` FK `course_id`/`org_id`), Daftar MK (Card/Timetable), Detail MK 5 Tab (Tugas, Materi + 5 sub-filter + auto-label platform, UTS/UAS, Bank Soal + 5 sub-filter, Riwayat), Organisasi 3 Tab, Upload 25 MB + Streaming Preview PDF/Gambar/YouTube (termasuk lampiran Bank Soal) + panel Bank Soal & Berkas di `/tasks/:id`.
+4. **Sprint 4 — Habit Tracker, Weekly Routines, Goals & Monthly Planning:** Migrasi `004` (+ `ALTER TABLE tasks` FK `goal_id`/`milestone_id`), Habit (Binary/Measurable, Rest/Skip, Streak, Retroaktif 30 hari, hapus exception), Weekly Routines (`Copy to Task`), Goals 2 tingkat + 3 mode progres, Monthly Planning (Lazy Creation, Sections, `main_focus`, Checklist-Task Link, Carry Forward).
 5. **Sprint 5 — Kalender Pleriva, Navigasi Mobile/Desktop & Dashboard:** Migrasi `005`, Unified + Category Calendar (Day/Week/Month, Mobile default `Month` dot grid, Desktop default `Week`), Full-Page Daily Detail + Return Context, 5 Tab Footer Mobile (`Home`, `Kuliah`, `[⊞ Fitur]`, `Kalender`, `Planner`), dan Dashboard Ringkas (4 Kartu + Bar Chart 7 Hari + Donut Chart Kategori + Jadwal Hari Ini + Deadline).
-6. **Sprint 6 — Ekspor CSV, Pleriva AI, Spotlight Tour, Animasi Polish & Audit:** Ekspor CSV UTF-8 BOM + ringkasan record, Widget `Pleriva AI` + PostgreSQL context + fallback berlapis, Spotlight Onboarding Tour 6 langkah (`Panduan`), **Animasi Polish selektif (GSAP + Lenis di Landing Page, micro-interactions, transisi modal/drawer, hormati `prefers-reduced-motion`)**, serta pengujian end-to-end.
+6. **Sprint 6 — Ekspor CSV, Pleriva AI, Spotlight Tour, Animasi Polish & Audit:** Ekspor CSV UTF-8 BOM (8 kolom standar + 8 scope + ringkasan record), Widget `Pleriva AI` + PostgreSQL context + arsitektur model & fallback 4-lapis (NVIDIA NIM Llama 3.2 11B → GPT-OSS 20B → DB Rule Engine → Pollinations Client Fallback), Spotlight Onboarding Tour 6 langkah (`Panduan`), **Animasi Polish selektif (GSAP + Lenis di Landing Page, micro-interactions, transisi modal/drawer, hormati `prefers-reduced-motion`)**, serta pengujian end-to-end.
 
 ---
 
 ## 11. Change Log
 * **v0.1 – v0.9:** Fondasi Pleriva, migrasi PostgreSQL, batas MVP, standar teknis, Poin 1–6, Global UX Rule, penyeragaman DB/API Inggris `snake_case`, adopsi penuh TugasKu, skema PostgreSQL, peta API, dan Sprint Plan 1–6.
-* **v1.0 (Final Locked — Saat Ini):** Penambahan lengkap Kontrak Teknis untuk menutup seluruh celah AI: Palet Warna **Dark Mode** (*Elegant Editorial*), **Sistem Tipografi Final (`Instrument Serif` + `Plus Jakarta Sans` + `JetBrains Mono` lengkap dengan bobot, token Tailwind, skala ukuran, dan aturan pakai)**, format respons JSON sukses & pagination seragam, pola **Double-Submit CSRF** + Vite dev proxy, penutupan 5 celah SQL/API, definisi pasti **Bar Chart 7 Hari & Donut Chart Kategori** di Dashboard, batas pemicu *Soft Incomplete Badge* + 5 warna default kategori + auto-assign kategori, struktur monorepo lengkap (`docs/`, `backend/sqlc.yaml`, `docker-compose.yml`, `.github/workflows/*.yml`), peta route React, kebijakan **Animasi Polish di Sprint 6**, serta perbaikan referensi nomor bab Sprint Plan (Bagian 10).
+* **v1.0 (Final Locked — Saat Ini):** Penambahan lengkap Kontrak Teknis untuk menutup seluruh celah AI: Palet Warna **Dark Mode** (*Elegant Editorial*), **Sistem Tipografi Final (`Instrument Serif` + `Plus Jakarta Sans` + `JetBrains Mono`)**, format respons JSON sukses & pagination seragam, pola **Double-Submit CSRF** + Vite dev proxy, penutupan 5 celah SQL/API, definisi pasti **Bar Chart 7 Hari & Donut Chart Kategori** di Dashboard, batas pemicu *Soft Incomplete Badge* + 5 warna default kategori + auto-assign kategori, struktur monorepo lengkap (`docs/`, `RULES.md`, `backend/sqlc.yaml`, `docker-compose.yml`, `.github/workflows/*.yml`), peta route React, kebijakan **Animasi Polish di Sprint 6**, serta **paritas penuh 100% detail TugasKu** (Detail Tugas `/tasks/:id`, 7-Day Week Strip & Progress Bar harian, 5 sub-filter MK & auto-label tautan, 8 kolom & scope CSV, arsitektur model AI & fallback 4-lapis, Top Progress Line, serta `ALTER TABLE` FK `tasks` pada migrasi `003` & `004`).
