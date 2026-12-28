@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"net/http"
+	"runtime"
 	"time"
 
 	"github.com/firdyridho/pleriva/backend/internal/shared/response"
@@ -45,6 +46,8 @@ func (h *Handler) Check(w http.ResponseWriter, r *http.Request) {
 			"connected":  dbConnected,
 			"latency_ms": latencyMs,
 		},
+		"service":        "pleriva-api",
+		"arch":           runtime.GOARCH,
 		"version":        "1.0.0",
 		"uptime_seconds": int64(time.Since(h.startedAt).Seconds()),
 		"timestamp":      time.Now().UTC().Format(time.RFC3339),
