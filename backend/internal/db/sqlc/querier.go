@@ -13,6 +13,8 @@ type Querier interface {
 	ArchiveGoal(ctx context.Context, arg ArchiveGoalParams) (Goal, error)
 	ArchiveHabit(ctx context.Context, arg ArchiveHabitParams) (Habit, error)
 	ArchiveOrganisation(ctx context.Context, arg ArchiveOrganisationParams) (Organisation, error)
+	ArchiveReflectionEntry(ctx context.Context, arg ArchiveReflectionEntryParams) (ReflectionEntry, error)
+	ArchiveReflectionTemplate(ctx context.Context, arg ArchiveReflectionTemplateParams) (ReflectionTemplate, error)
 	ArchiveTask(ctx context.Context, arg ArchiveTaskParams) (Task, error)
 	AutoUnlinkMonthlyChecklistsByTask(ctx context.Context, arg AutoUnlinkMonthlyChecklistsByTaskParams) error
 	CancelFuturePlannedWorkSessionsByTask(ctx context.Context, arg CancelFuturePlannedWorkSessionsByTaskParams) (int64, error)
@@ -20,6 +22,7 @@ type Querier interface {
 	CompleteTask(ctx context.Context, arg CompleteTaskParams) (Task, error)
 	CountAllCategoriesByUser(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountInboxTasksByUser(ctx context.Context, userID uuid.UUID) (int64, error)
+	CountReflectionEntriesByUser(ctx context.Context, arg CountReflectionEntriesByUserParams) (int64, error)
 	CountStudyQuestionsByUser(ctx context.Context, arg CountStudyQuestionsByUserParams) (int64, error)
 	CountTasksByUser(ctx context.Context, arg CountTasksByUserParams) (int64, error)
 	CountUploadsByUser(ctx context.Context, arg CountUploadsByUserParams) (int64, error)
@@ -171,4 +174,14 @@ type Querier interface {
 	UpsertHabitScheduleDay(ctx context.Context, arg UpsertHabitScheduleDayParams) error
 	UpsertMonthlyPlan(ctx context.Context, arg UpsertMonthlyPlanParams) (MonthlyPlan, error)
 	UpsertUserCalendarPreferences(ctx context.Context, arg UpsertUserCalendarPreferencesParams) (UserCalendarPreference, error)
+	CreateReflectionEntry(ctx context.Context, arg CreateReflectionEntryParams) (ReflectionEntry, error)
+	CreateReflectionTemplate(ctx context.Context, arg CreateReflectionTemplateParams) (ReflectionTemplate, error)
+	GetReflectionEntryByID(ctx context.Context, arg GetReflectionEntryByIDParams) (GetReflectionEntryByIDRow, error)
+	GetReflectionTemplateByID(ctx context.Context, arg GetReflectionTemplateByIDParams) (ReflectionTemplate, error)
+	ListReflectionEntriesByUser(ctx context.Context, arg ListReflectionEntriesByUserParams) ([]ListReflectionEntriesByUserRow, error)
+	ListReflectionTemplatesByUser(ctx context.Context, arg ListReflectionTemplatesByUserParams) ([]ReflectionTemplate, error)
+	SoftDeleteReflectionEntry(ctx context.Context, arg SoftDeleteReflectionEntryParams) (int64, error)
+	SoftDeleteReflectionTemplate(ctx context.Context, arg SoftDeleteReflectionTemplateParams) (int64, error)
+	UpdateReflectionEntry(ctx context.Context, arg UpdateReflectionEntryParams) (ReflectionEntry, error)
+	UpdateReflectionTemplate(ctx context.Context, arg UpdateReflectionTemplateParams) (ReflectionTemplate, error)
 }

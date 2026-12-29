@@ -380,3 +380,32 @@ type UserCalendarPreference struct {
 	SavedFilters       []byte    `json:"saved_filters"`
 	UpdatedAt          time.Time `json:"updated_at"`
 }
+
+type ReflectionTemplate struct {
+	ID          uuid.UUID     `json:"id"`
+	UserID      uuid.NullUUID `json:"user_id"`
+	Title       string        `json:"title"`
+	Slug        *string       `json:"slug"`
+	Description *string       `json:"description"`
+	Prompts     []byte        `json:"prompts"`
+	IsSystem    bool          `json:"is_system"`
+	ArchivedAt  *time.Time    `json:"archived_at"`
+	CreatedAt   time.Time     `json:"created_at"`
+	UpdatedAt   time.Time     `json:"updated_at"`
+	DeletedAt   *time.Time    `json:"deleted_at"`
+}
+
+type ReflectionEntry struct {
+	ID         uuid.UUID     `json:"id"`
+	UserID     uuid.UUID     `json:"user_id"`
+	TemplateID uuid.NullUUID `json:"template_id"`
+	Title      string        `json:"title"`
+	EntryDate  pgtype.Date   `json:"entry_date"`
+	PeriodType string        `json:"period_type"`
+	Responses  []byte        `json:"responses"`
+	IsDraft    bool          `json:"is_draft"`
+	ArchivedAt *time.Time    `json:"archived_at"`
+	CreatedAt  time.Time     `json:"created_at"`
+	UpdatedAt  time.Time     `json:"updated_at"`
+	DeletedAt  *time.Time    `json:"deleted_at"`
+}

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  BookMarked,
   BookOpen,
   Calendar,
   CalendarClock,
@@ -135,6 +136,14 @@ export function AppHubPage() {
         to: '/planner',
         icon: Compass,
         keywords: 'planner tab terpadu',
+      },
+      {
+        id: 'reflections',
+        title: 'Refleksi (My Growth)',
+        description: 'Evaluasi tenang dengan metode SSCC, template kustom, dan simpan otomatis.',
+        to: '/growth/reflections',
+        icon: BookMarked,
+        keywords: 'refleksi reflection sscc my growth jurnal evaluasi',
       },
       {
         id: 'settings',
