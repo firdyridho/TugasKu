@@ -343,7 +343,7 @@ export function TasksPage({ embedded = false }: TasksPageProps) {
       {/* Filters & Search */}
       <div className="space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-1.5">
+          <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
             {[
               { id: 'active_all' as const, label: 'Semua Aktif' },
               { id: 'todo' as const, label: 'Belum Mulai' },
@@ -356,7 +356,7 @@ export function TasksPage({ embedded = false }: TasksPageProps) {
                 type="button"
                 onClick={() => setFilterTab(tab.id)}
                 className={cn(
-                  'rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                  'shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
                   filterTab === tab.id
                     ? 'bg-burgundy text-[#FFFDF9]'
                     : 'border border-subtle bg-surface text-ink-secondary hover:text-ink',
@@ -390,12 +390,12 @@ export function TasksPage({ embedded = false }: TasksPageProps) {
         </div>
 
         {/* Category Filter Strip */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
           <button
             type="button"
             onClick={() => setCategoryFilter('')}
             className={cn(
-              'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+              'shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors',
               categoryFilter === ''
                 ? 'border-ink bg-ink text-canvas'
                 : 'border-subtle bg-surface text-ink-secondary hover:text-ink',
@@ -409,7 +409,7 @@ export function TasksPage({ embedded = false }: TasksPageProps) {
               type="button"
               onClick={() => setCategoryFilter((cur) => (cur === cat.id ? '' : cat.id))}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors',
                 categoryFilter === cat.id
                   ? 'border-burgundy bg-burgundy/10 text-burgundy'
                   : 'border-subtle bg-surface text-ink-secondary hover:text-ink',
@@ -428,7 +428,7 @@ export function TasksPage({ embedded = false }: TasksPageProps) {
               setCategoryFilter((cur) => (cur === 'uncategorized' ? '' : 'uncategorized'))
             }
             className={cn(
-              'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+              'shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors',
               categoryFilter === 'uncategorized'
                 ? 'border-burgundy bg-burgundy/10 text-burgundy'
                 : 'border-subtle bg-surface text-ink-secondary hover:text-ink',

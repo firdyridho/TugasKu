@@ -75,7 +75,7 @@ export function GoalDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4 px-4 py-6 sm:px-6">
+      <div className="space-y-4">
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-36 w-full rounded-xl" />
         <Skeleton className="h-56 w-full rounded-xl" />
@@ -192,7 +192,7 @@ export function GoalDetailPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
+    <div className="space-y-6">
       {/* Breadcrumb */}
       <div className="flex flex-wrap items-center gap-2 text-sm text-ink-secondary">
         <Link to="/goals" className="inline-flex items-center gap-1 hover:text-ink">

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
+import { ArrowUp, Menu, X } from 'lucide-react';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { Button } from '@/components/ui/button';
@@ -14,9 +14,47 @@ export function PublicLayout({ children }: PublicLayoutProps) {
   const { data } = useAuthMe();
   const isLoggedIn = Boolean(data?.user);
   const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const [scrollProgress, setScrollProgress] = React.useState(0);
+  const [showScrollTop, setShowScrollTop] = React.useState(false);
+
+  React.useEffect(() => {
+    const handleScroll = () => {
+      const doc = document.documentElement;
+      const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+      const y = window.scrollY || doc.scrollTop || 0;
+      setScrollProgress(Math.min(1, Math.max(0, y / maxScroll)));
+      setShowScrollTop(y > 320);
+    };
+
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleScroll);
+    };
+  }, []);
+
+  const handleScrollTop = () => {
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+  };
 
   return (
     <div className="flex min-h-svh flex-col bg-canvas text-ink">
+      {/* Scroll Progress Bar */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed left-0 top-0 z-50 h-[3px] w-full bg-transparent"
+      >
+        <div
+          className="h-full origin-left bg-burgundy transition-transform duration-75 motion-reduce:transition-none"
+          style={{ transform: `scaleX(${scrollProgress})` }}
+        />
+      </div>
+
       {/* Clean editorial header — no glassmorphism bar clutter */}
       <header className="bg-surface">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 md:px-8">
@@ -220,6 +258,18 @@ export function PublicLayout({ children }: PublicLayoutProps) {
           </div>
         </div>
       </footer>
+
+      {/* Floating Scroll-to-Top */}
+      {showScrollTop && (
+        <button
+          type="button"
+          onClick={handleScrollTop}
+          aria-label="Kembali ke atas"
+          className="fixed bottom-5 right-5 z-40 inline-flex h-11 w-11 items-center justify-center rounded-full bg-burgundy text-[#FFFDF9] shadow-lg transition-transform duration-150 hover:scale-105 active:scale-95" /* taste-skill-ignore */
+        >
+          <ArrowUp className="h-4 w-4" strokeWidth={2} />
+        </button>
+      )}
     </div>
   );
 }

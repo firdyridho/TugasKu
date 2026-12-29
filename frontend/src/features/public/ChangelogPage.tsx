@@ -1,7 +1,14 @@
 import { PublicLayout } from '@/features/public/PublicLayout';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Check, Layers, Shield, Sparkles } from 'lucide-react';
+import { Layers, Shield, Sparkles } from 'lucide-react';
+
+type HighlightTag = 'Fitur' | 'Peningkatan' | 'Perbaikan' | 'Keamanan';
+
+interface ReleaseHighlight {
+  tag: HighlightTag;
+  text: string;
+}
 
 interface ReleaseEntry {
   version: string;
@@ -9,8 +16,15 @@ interface ReleaseEntry {
   status: 'Dirilis' | 'Tahap Berikutnya';
   title: string;
   summary: string;
-  highlights: string[];
+  highlights: ReleaseHighlight[];
 }
+
+const TAG_VARIANT: Record<HighlightTag, 'default' | 'secondary' | 'gold' | 'success'> = {
+  Fitur: 'default',
+  Peningkatan: 'secondary',
+  Perbaikan: 'gold',
+  Keamanan: 'success',
+};
 
 const RELEASES: ReleaseEntry[] = [
   {
@@ -21,10 +35,22 @@ const RELEASES: ReleaseEntry[] = [
     summary:
       'Pembangunan ulang total dari arsitektur lama menuju Go Modular Monolith dan React + TypeScript dengan standar keamanan sesi penuh dan palet hangat akademik.',
     highlights: [
-      'Migrasi skema 001_auth_users.sql (users, user_sessions, user_preferences) berbasis PostgreSQL 16 + Goose + SQLC.',
-      'Backend Go (Chi + pgx/v5) dengan cookie HttpOnly, opsi Remember Me 30 hari, proteksi Double-Submit CSRF, serta pembaruan profil, kata sandi, dan preferensi tema.',
-      'Sistem token Light Mode (#F7F2EA / #5B2633) & Dark Mode (#181315 / #A34B60) dengan tipografi Instrument Serif, Plus Jakarta Sans, dan penomoran tabular presisi.',
-      'Empat halaman publik transparan: Beranda Produk, Status Layanan (/status), Catatan Rilis (/changelog), dan Kebijakan Privasi (/privacy).',
+      {
+        tag: 'Fitur',
+        text: 'Migrasi skema 001_auth_users.sql (users, user_sessions, user_preferences) berbasis PostgreSQL 16 + Goose + SQLC.',
+      },
+      {
+        tag: 'Keamanan',
+        text: 'Backend Go (Chi + pgx/v5) dengan cookie HttpOnly, opsi Remember Me 30 hari, proteksi Double-Submit CSRF, serta pembaruan profil dan kata sandi.',
+      },
+      {
+        tag: 'Peningkatan',
+        text: 'Sistem token Light Mode (#F7F2EA / #5B2633) & Dark Mode (#181315 / #A34B60) dengan tipografi Instrument Serif, Plus Jakarta Sans, dan penomoran tabular presisi.',
+      },
+      {
+        tag: 'Fitur',
+        text: 'Empat halaman publik transparan: Beranda Produk, Status Layanan (/status), Catatan Rilis (/changelog), dan Kebijakan Privasi (/privacy).',
+      },
     ],
   },
   {
@@ -35,9 +61,18 @@ const RELEASES: ReleaseEntry[] = [
     summary:
       'Ruang kerja harian terstruktur: kategori bidang hidup, penangkap cepat Inbox, daftar tugas kompak dengan strip 7 hari, detail tugas, dan penjadwal blok kerja.',
     highlights: [
-      'Migrasi 002_categories_tasks.sql (categories, tasks, task_work_sessions, task_checklist_items) beserta constraint deadline & partial unique index.',
-      'Auto-seed 4 starter categories (Kuliah, Organisasi, Personal, Self-Dev), preset opsional Spiritual (#94576D), arsip kategori, dan soft-delete ke Uncategorized.',
-      'Header Catat Cepat (+), drawer My Inbox, strip mingguan 7 hari & progress bar harian (optimistic UI), serta halaman Detail Tugas (/tasks/:id) dengan portal pengumpulan dan work sessions.',
+      {
+        tag: 'Keamanan',
+        text: 'Migrasi 002_categories_tasks.sql beserta constraint deadline saling eksklusif, partial unique index, dan filter kepemilikan user_id.',
+      },
+      {
+        tag: 'Fitur',
+        text: 'Auto-seed 4 starter categories (Kuliah, Organisasi, Personal, Self-Dev), preset opsional Spiritual (#94576D), arsip kategori, dan soft-delete ke Uncategorized.',
+      },
+      {
+        tag: 'Peningkatan',
+        text: 'Header Catat Cepat (+), drawer My Inbox, strip mingguan 7 hari & progress bar harian, serta Detail Tugas (/tasks/:id) lengkap dengan work sessions.',
+      },
     ],
   },
   {
@@ -48,8 +83,18 @@ const RELEASES: ReleaseEntry[] = [
     summary:
       'Jadwal mata kuliah & timetable 7 hari, paket UTS/UAS, bank soal & kunci jawaban, notulensi organisasi, serta preview streaming dokumen terotorisasi.',
     highlights: [
-      'Migrasi 003_courses_orgs_uploads.sql beserta Foreign Key tasks ke courses & organisations.',
-      'Detail Mata Kuliah 5 tab, Organisasi 3 tab, upload 25 MB dengan UploadProgressModal & auto-label tautan platform, Smart Media Renderer (/materials/:id), serta panel Bank Soal & Berkas di Detail Tugas.',
+      {
+        tag: 'Fitur',
+        text: 'Migrasi 003_courses_orgs_uploads.sql beserta Foreign Key tasks ke courses & organisations.',
+      },
+      {
+        tag: 'Fitur',
+        text: 'Detail Mata Kuliah 5 tab, Organisasi 3 tab, upload 25 MB + auto-label platform URL, Smart Media Renderer (/materials/:id), dan panel Bank Soal di Detail Tugas.',
+      },
+      {
+        tag: 'Keamanan',
+        text: 'Validasi 16 ekstensi berkas + pemeriksaan MIME riil di Go serta streaming terotorisasi inline maupun attachment.',
+      },
     ],
   },
   {
@@ -60,10 +105,18 @@ const RELEASES: ReleaseEntry[] = [
     summary:
       'Pelacakan kebiasaan fleksibel, jadwal rutinitas mingguan, hierarki goal 2 tingkat, serta rencana bulanan berbasis Lazy Creation dan Carry Forward.',
     highlights: [
-      'Pelacak Kebiasaan biner & terukur dengan multi-log harian, mode Rest Day/Skip Day fleksibel, serta riwayat retroaktif 30 hari.',
-      'Rutinitas Mingguan Senin–Minggu dengan pengelompokan harian, warna penanda, dan konversi satu klik ke Task hari ini.',
-      'Hierarki Goal 2 tingkat (Parent -> Sub-Goal + Milestone) dengan 3 mode progres dan penautan langsung ke tugas.',
-      'Rencana Bulanan dengan Lazy Creation, progres N/A saat 0 item aktif, sinkronisasi status tugas, dan Carry Forward eksplisit.',
+      {
+        tag: 'Fitur',
+        text: 'Pelacak Kebiasaan biner & terukur dengan multi-log harian, mode Rest Day/Skip Day fleksibel, serta riwayat retroaktif 30 hari.',
+      },
+      {
+        tag: 'Fitur',
+        text: 'Rutinitas Mingguan Senin–Minggu dengan pengelompokan harian, warna penanda, dan konversi satu klik ke Task hari ini.',
+      },
+      {
+        tag: 'Peningkatan',
+        text: 'Hierarki Goal 2 tingkat (Parent ke Sub-Goal + Milestone) dengan 3 mode progres serta Rencana Bulanan Lazy Creation, progres N/A, dan Carry Forward eksplisit.',
+      },
     ],
   },
   {
@@ -74,10 +127,18 @@ const RELEASES: ReleaseEntry[] = [
     summary:
       'Agregator kalender terpadu 7 sumber tanpa duplikasi, Full-Page Daily Detail dengan pemulihan konteks, navigasi 5-tab seluler dengan App Hub, serta grafik Dashboard real-time.',
     highlights: [
-      'Migrasi 005_calendar_preferences.sql (personal_events, user_calendar_preferences, serta indeks komposit kalender).',
-      'Unified & Category Calendar (Day, Week Time-Blocking Grid, Month Compact Dot Grid), filter multi-select (OR dalam grup, AND antargrup), dan CRUD Acara Pribadi.',
-      'Full-Page Daily Detail (/calendar/day/:date) yang menjaga konteks kalender asal saat kembali atau browser di-refresh.',
-      'Dashboard Ringkas real-time dengan 4 kartu statistik, Bar Chart Ritme 7 Hari Terakhir, Donut Chart Distribusi Tugas Aktif, Jadwal Hari Ini, dan 5 Deadline Terdekat.',
+      {
+        tag: 'Fitur',
+        text: 'Migrasi 005_calendar_preferences.sql (personal_events, user_calendar_preferences, serta indeks komposit kalender).',
+      },
+      {
+        tag: 'Fitur',
+        text: 'Unified & Category Calendar (Day, Week Time-Blocking Grid, Month Compact Dot Grid), filter multi-select (OR dalam grup, AND antargrup), dan CRUD Acara Pribadi.',
+      },
+      {
+        tag: 'Peningkatan',
+        text: 'Full-Page Daily Detail (/calendar/day/:date) yang menjaga konteks kalender asal saat kembali atau refresh, serta Dashboard Ringkas Recharts 7 hari & kategori.',
+      },
     ],
   },
   {
@@ -88,10 +149,22 @@ const RELEASES: ReleaseEntry[] = [
     summary:
       'Penutup MVP v1.0 dengan ekspor CSV UTF-8 BOM (8 kolom & 8 scope), asisten Pleriva AI kontekstual 4-lapis, panduan tur 6 langkah, serta animasi polish selektif.',
     highlights: [
-      'Ekspor CSV UTF-8 BOM lengkap dengan ringkasan jumlah record per kategori & 8 cakupan data (/export).',
-      'Widget Floating Pleriva AI dengan 5 saran cepat, injeksi konteks PostgreSQL real-time, 6 turn riwayat, Markdown + salin blok kode, dan arsitektur fallback 4-lapis (NVIDIA NIM -> GPT-OSS -> Rule Engine -> Client Fallback).',
-      'Spotlight Onboarding Tour interaktif 6 langkah (Panduan) yang dapat diakses dari Header Desktop dan App Hub Mobile.',
-      'Polish animasi selektif menggunakan Lenis & GSAP di Landing Page, micro-interactions penyelesaian Task/Habit & progress bar, serta transisi halus permukaan mengambang.',
+      {
+        tag: 'Fitur',
+        text: 'Ekspor CSV UTF-8 BOM lengkap dengan ringkasan jumlah record per kategori & 8 cakupan data (/export).',
+      },
+      {
+        tag: 'Fitur',
+        text: 'Widget Floating Pleriva AI dengan 5 saran cepat, injeksi konteks PostgreSQL real-time, 6 turn riwayat, Markdown + salin blok kode, dan fallback 4-lapis.',
+      },
+      {
+        tag: 'Peningkatan',
+        text: 'Spotlight Onboarding Tour interaktif 6 langkah (Panduan) dari Header Desktop & App Hub Mobile, serta polish Lenis & GSAP di Landing Page.',
+      },
+      {
+        tag: 'Perbaikan',
+        text: 'Penyempurnaan responsivitas tab Planner, strip filter mobile Tasks, Month Dot Grid kalender seluler, dan ruang aman widget AI di perangkat layar kecil.',
+      },
     ],
   },
 ];
@@ -136,13 +209,14 @@ export function ChangelogPage() {
                 <CardContent>
                   <ul className="space-y-2.5">
                     {release.highlights.map((item) => (
-                      <li key={item} className="flex items-start gap-2.5 text-sm text-foreground/90">
-                        {isReleased ? (
-                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                        ) : (
-                          <Layers className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                        )}
-                        <span>{item}</span>
+                      <li key={item.text} className="flex items-start gap-2.5 text-sm text-foreground/90">
+                        <Badge
+                          variant={TAG_VARIANT[item.tag]}
+                          className="mt-0.5 shrink-0 px-2 py-0 text-[11px]"
+                        >
+                          {item.tag}
+                        </Badge>
+                        <span>{item.text}</span>
                       </li>
                     ))}
                   </ul>
@@ -168,13 +242,18 @@ export function ChangelogPage() {
             <CardContent className="flex items-start gap-3 p-5">
               <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
               <div>
-                <p className="text-sm font-semibold text-foreground">Fokus pada Kejelasan</p>
+                <p className="text-sm font-semibold text-foreground">MVP v1.0 Tuntas</p>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Antarmuka bebas elemen berisik agar jadwal kuliah, tugas, dan agenda organisasi selalu terbaca cepat.
+                  Seluruh modul inti Sprint 1 hingga 6 telah aktif dan terintegrasi untuk kebutuhan studi harian.
                 </p>
               </div>
             </CardContent>
           </Card>
+        </div>
+
+        <div className="mt-8 flex items-center gap-2 text-xs text-muted-foreground">
+          <Layers className="h-3.5 w-3.5" />
+          <span>Pembaruan berkelanjutan dicatat transparan di halaman ini.</span>
         </div>
       </section>
     </PublicLayout>

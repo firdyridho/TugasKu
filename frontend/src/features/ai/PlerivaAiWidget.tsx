@@ -126,7 +126,7 @@ export function PlerivaAiWidget() {
         <section
           aria-label="Panel Pleriva AI"
           className={cn(
-            'fixed bottom-24 right-4 z-50 flex h-[min(70vh,560px)] w-[calc(100vw-2rem)] max-w-md flex-col overflow-hidden rounded-xl border border-subtle bg-elevated shadow-2xl transition-all duration-200 md:bottom-6 md:right-6',
+            'fixed bottom-24 right-4 z-50 flex h-[min(70vh,560px)] max-h-[calc(100dvh-8rem)] w-[calc(100vw-2rem)] max-w-md flex-col overflow-hidden rounded-xl border border-subtle bg-elevated shadow-2xl transition-all duration-200 md:bottom-6 md:right-6',
             'animate-in fade-in-0 slide-in-from-bottom-3',
           )}
         >
