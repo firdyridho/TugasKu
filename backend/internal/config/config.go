@@ -23,8 +23,11 @@ type Config struct {
 	SessionSecret      string
 	CSRFSecret         string
 	MigrationsDir      string
-	UploadDir          string
-	MaxUploadSizeMB    int64
+	UploadDir           string
+	MaxUploadSizeMB     int64
+	NvidiaAPIKey        string
+	NvidiaPrimaryModel  string
+	NvidiaFallbackModel string
 }
 
 // Load reads environment variables into a validated Config struct.
@@ -45,6 +48,9 @@ func Load() (*Config, error) {
 	migrationsDir := getEnv("MIGRATIONS_DIR", "./migrations")
 	uploadDir := getEnv("UPLOAD_DIR", "./storage/uploads")
 	maxUploadSizeMB := int64(parseInt32(getEnv("MAX_UPLOAD_SIZE_MB", "25"), 25))
+	nvidiaAPIKey := strings.TrimSpace(os.Getenv("NVIDIA_API_KEY"))
+	nvidiaPrimaryModel := getEnv("NVIDIA_PRIMARY_MODEL", "meta/llama-3.2-11b-vision-instruct")
+	nvidiaFallbackModel := getEnv("NVIDIA_FALLBACK_MODEL", "openai/gpt-oss-20b")
 
 	dbMaxConns := parseInt32(getEnv("DB_MAX_CONNS", "5"), 5)
 	dbMinConns := parseInt32(getEnv("DB_MIN_CONNS", "1"), 1)
@@ -93,8 +99,11 @@ func Load() (*Config, error) {
 		SessionSecret:      sessionSecret,
 		CSRFSecret:         csrfSecret,
 		MigrationsDir:      migrationsDir,
-		UploadDir:          uploadDir,
-		MaxUploadSizeMB:    maxUploadSizeMB,
+		UploadDir:           uploadDir,
+		MaxUploadSizeMB:     maxUploadSizeMB,
+		NvidiaAPIKey:        nvidiaAPIKey,
+		NvidiaPrimaryModel:  nvidiaPrimaryModel,
+		NvidiaFallbackModel: nvidiaFallbackModel,
 	}, nil
 }
 

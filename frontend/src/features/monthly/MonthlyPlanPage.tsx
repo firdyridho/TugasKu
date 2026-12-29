@@ -423,7 +423,7 @@ export function MonthlyPlanPage({ embedded = false }: MonthlyPlanPageProps) {
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-elevated">
               <div
                 className={cn(
-                  'h-full rounded-full transition-all duration-300',
+                  'h-full rounded-full transition-all duration-500 ease-out',
                   !hasProgress ? 'w-0' : pct >= 100 ? 'bg-sage' : 'bg-burgundy',
                 )}
                 style={hasProgress ? { width: `${pct}%` } : undefined}

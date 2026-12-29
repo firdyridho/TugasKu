@@ -484,7 +484,7 @@ export function TasksPage({ embedded = false }: TasksPageProps) {
                     className="mt-0.5 shrink-0 rounded-full p-0.5 text-ink-secondary transition-colors hover:text-burgundy"
                   >
                     {isCompleted ? (
-                      <CheckCircle2 className="h-5 w-5 text-success" strokeWidth={1.75} />
+                      <CheckCircle2 className="h-5 w-5 animate-pop text-success" strokeWidth={1.75} />
                     ) : task.status === 'in_progress' ? (
                       <Clock3 className="h-5 w-5 text-gold" strokeWidth={1.75} />
                     ) : (
