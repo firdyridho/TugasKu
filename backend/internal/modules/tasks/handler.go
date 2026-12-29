@@ -39,6 +39,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		CategoryID:   q.Get("category_id"),
 		CourseID:     q.Get("course_id"),
 		OrgID:        q.Get("org_id"),
+		GoalID:       q.Get("goal_id"),
 		Search:       q.Get("search"),
 		DueDate:      q.Get("due_date"),
 		Timezone:     q.Get("tz"),
@@ -306,6 +307,45 @@ func (h *Handler) Reopen(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.JSON(w, http.StatusOK, task)
+}
+
+func (h *Handler) ConvertToGoal(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Anda belum masuk.")
+		return
+	}
+
+	taskID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "INVALID_ID", "ID tugas tidak valid.")
+		return
+	}
+
+	var req ConvertToGoalRequest
+	if r.Body != nil && r.ContentLength > 0 {
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			response.Error(w, http.StatusBadRequest, "INVALID_JSON", "Format body permintaan tidak valid.")
+			return
+		}
+	}
+
+	res, err := h.service.ConvertToGoal(r.Context(), userID, taskID, req)
+	if err != nil {
+		var valErr *ValidationError
+		if errors.As(err, &valErr) {
+			response.Error(w, http.StatusUnprocessableEntity, "VALIDATION_ERROR", valErr.Fields[0].Message, valErr.Fields...)
+			return
+		}
+		if errors.Is(err, ErrTaskNotFound) {
+			response.Error(w, http.StatusNotFound, "NOT_FOUND", "Tugas tidak ditemukan.")
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Gagal mengonversi item tugas menjadi goal.")
+		return
+	}
+
+	response.JSON(w, http.StatusCreated, res)
 }
 
 func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {

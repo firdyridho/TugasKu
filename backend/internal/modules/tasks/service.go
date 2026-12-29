@@ -183,7 +183,7 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, f ListTasksFilter)
 		dueOn = parsed
 	}
 
-	var courseFilter, orgFilter uuid.NullUUID
+	var courseFilter, orgFilter, goalFilter uuid.NullUUID
 	if v := strings.TrimSpace(f.CourseID); v != "" {
 		parsed, err := uuid.Parse(v)
 		if err != nil {
@@ -202,6 +202,15 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, f ListTasksFilter)
 		}
 		orgFilter = uuid.NullUUID{UUID: parsed, Valid: true}
 	}
+	if v := strings.TrimSpace(f.GoalID); v != "" {
+		parsed, err := uuid.Parse(v)
+		if err != nil {
+			return nil, response.Meta{}, &ValidationError{
+				Fields: []response.FieldError{{Field: "goal_id", Message: "Format goal_id tidak valid."}},
+			}
+		}
+		goalFilter = uuid.NullUUID{UUID: parsed, Valid: true}
+	}
 
 	total, err := s.queries.CountTasksByUser(ctx, sqlc.CountTasksByUserParams{
 		UserID:         userID,
@@ -210,6 +219,7 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, f ListTasksFilter)
 		CategoryFilter: catPtr,
 		CourseFilter:   courseFilter,
 		OrgFilter:      orgFilter,
+		GoalFilter:     goalFilter,
 		SearchQuery:    searchPtr,
 		DueOn:          dueOn,
 		Tz:             &tz,
@@ -227,6 +237,7 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, f ListTasksFilter)
 		CategoryFilter: catPtr,
 		CourseFilter:   courseFilter,
 		OrgFilter:      orgFilter,
+		GoalFilter:     goalFilter,
 		SearchQuery:    searchPtr,
 		DueOn:          dueOn,
 		Tz:             &tz,
@@ -375,6 +386,14 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, req CreateTaskRe
 		completedAt = &now
 	}
 
+	goalNull, msNull, gmErrs, err := s.verifyGoalAndMilestone(ctx, userID, req.GoalID, req.MilestoneID)
+	if err != nil {
+		return nil, err
+	}
+	if len(gmErrs) > 0 {
+		return nil, &ValidationError{Fields: gmErrs}
+	}
+
 	taskID, err := uuidutil.NewV7()
 	if err != nil {
 		return nil, err
@@ -386,8 +405,8 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, req CreateTaskRe
 		CategoryID:         catID,
 		CourseID:           courseNull,
 		OrgID:              orgNull,
-		GoalID:             uuid.NullUUID{Valid: false},
-		MilestoneID:        uuid.NullUUID{Valid: false},
+		GoalID:             goalNull,
+		MilestoneID:        msNull,
 		Title:              strings.TrimSpace(req.Title),
 		Description:        sanitizeOptText(req.Description),
 		Notes:              sanitizeOptText(req.Notes),
@@ -513,6 +532,31 @@ func (s *Service) Update(ctx context.Context, userID, taskID uuid.UUID, req Upda
 		}
 	}
 
+	goalNull := existing.GoalID
+	msNull := existing.MilestoneID
+	if req.GoalID.Set || req.MilestoneID.Set {
+		var desiredGoal *uuid.UUID
+		if req.GoalID.Set {
+			desiredGoal = req.GoalID.Value
+		} else if existing.GoalID.Valid {
+			v := existing.GoalID.UUID
+			desiredGoal = &v
+		}
+		var desiredMs *uuid.UUID
+		if req.MilestoneID.Set {
+			desiredMs = req.MilestoneID.Value
+		} else if !req.GoalID.Set && existing.MilestoneID.Valid {
+			v := existing.MilestoneID.UUID
+			desiredMs = &v
+		}
+		var gmErrs []response.FieldError
+		goalNull, msNull, gmErrs, err = s.verifyGoalAndMilestone(ctx, userID, desiredGoal, desiredMs)
+		if err != nil {
+			return nil, err
+		}
+		errs = append(errs, gmErrs...)
+	}
+
 	description := existing.Description
 	if req.Description.Set {
 		description = sanitizeOptText(req.Description.Value)
@@ -585,6 +629,8 @@ func (s *Service) Update(ctx context.Context, userID, taskID uuid.UUID, req Upda
 		ID:                 taskID,
 		UserID:             userID,
 		CategoryID:         categoryID,
+		GoalID:             goalNull,
+		MilestoneID:        msNull,
 		Title:              title,
 		Description:        description,
 		Notes:              notes,
@@ -600,6 +646,10 @@ func (s *Service) Update(ctx context.Context, userID, taskID uuid.UUID, req Upda
 			return nil, ErrTaskNotFound
 		}
 		return nil, err
+	}
+
+	if req.Status.Set {
+		s.syncLinkedChecklistsOnTaskStatus(ctx, s.queries, userID, taskID, status)
 	}
 
 	row, err := s.queries.GetTaskByID(ctx, sqlc.GetTaskByIDParams{ID: updated.ID, UserID: userID})
@@ -644,6 +694,12 @@ func (s *Service) Delete(ctx context.Context, userID, taskID uuid.UUID) error {
 	if affected == 0 {
 		return ErrTaskNotFound
 	}
+	reason := "task_deleted"
+	_ = s.queries.AutoUnlinkMonthlyChecklistsByTask(ctx, sqlc.AutoUnlinkMonthlyChecklistsByTaskParams{
+		LinkedTaskID:   uuid.NullUUID{UUID: taskID, Valid: true},
+		UserID:         userID,
+		UnlinkedReason: &reason,
+	})
 	return nil
 }
 
@@ -689,6 +745,7 @@ func (s *Service) completeWithQuerier(ctx context.Context, q sqlc.Querier, userI
 	if err != nil {
 		return nil, err
 	}
+	s.syncLinkedChecklistsOnTaskStatus(ctx, q, userID, taskID, "completed")
 
 	var dto TaskDTO
 	row, rowErr := q.GetTaskByID(ctx, sqlc.GetTaskByIDParams{ID: completed.ID, UserID: userID})
@@ -726,6 +783,7 @@ func (s *Service) Reopen(ctx context.Context, userID, taskID uuid.UUID, targetSt
 		}
 		return nil, err
 	}
+	s.syncLinkedChecklistsOnTaskStatus(ctx, s.queries, userID, taskID, reopened.Status)
 
 	row, err := s.queries.GetTaskByID(ctx, sqlc.GetTaskByIDParams{ID: reopened.ID, UserID: userID})
 	if err != nil {
@@ -1029,4 +1087,178 @@ func (s *Service) DeleteChecklistItem(ctx context.Context, userID, itemID uuid.U
 		return ErrChecklistNotFound
 	}
 	return nil
+}
+
+func (s *Service) verifyGoalAndMilestone(ctx context.Context, userID uuid.UUID, goalID, milestoneID *uuid.UUID) (uuid.NullUUID, uuid.NullUUID, []response.FieldError, error) {
+	var errs []response.FieldError
+	var goalNull, msNull uuid.NullUUID
+
+	if milestoneID != nil && goalID == nil {
+		errs = append(errs, response.FieldError{Field: "milestone_id", Message: "Pilih Goal terlebih dahulu sebelum memilih Milestone."})
+	}
+
+	if goalID != nil {
+		if _, err := s.queries.GetGoalByID(ctx, sqlc.GetGoalByIDParams{ID: *goalID, UserID: userID}); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				errs = append(errs, response.FieldError{Field: "goal_id", Message: "Goal tidak ditemukan."})
+			} else {
+				return goalNull, msNull, nil, err
+			}
+		} else {
+			goalNull = uuid.NullUUID{UUID: *goalID, Valid: true}
+		}
+	}
+
+	if milestoneID != nil && goalNull.Valid {
+		ms, err := s.queries.GetMilestoneByID(ctx, sqlc.GetMilestoneByIDParams{ID: *milestoneID, UserID: userID})
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				errs = append(errs, response.FieldError{Field: "milestone_id", Message: "Milestone tidak ditemukan."})
+			} else {
+				return goalNull, msNull, nil, err
+			}
+		} else if ms.GoalID != *goalID {
+			errs = append(errs, response.FieldError{Field: "milestone_id", Message: "Milestone harus milik Goal yang dipilih."})
+		} else {
+			msNull = uuid.NullUUID{UUID: *milestoneID, Valid: true}
+		}
+	}
+
+	return goalNull, msNull, errs, nil
+}
+
+func (s *Service) syncLinkedChecklistsOnTaskStatus(ctx context.Context, q sqlc.Querier, userID, taskID uuid.UUID, taskStatus string) {
+	if taskStatus == "cancelled" {
+		reason := "task_cancelled"
+		_ = q.AutoUnlinkMonthlyChecklistsByTask(ctx, sqlc.AutoUnlinkMonthlyChecklistsByTaskParams{
+			LinkedTaskID:   uuid.NullUUID{UUID: taskID, Valid: true},
+			UserID:         userID,
+			UnlinkedReason: &reason,
+		})
+		return
+	}
+
+	var checkStatus string
+	switch taskStatus {
+	case "completed":
+		checkStatus = "completed"
+	case "in_progress":
+		checkStatus = "in_progress"
+	default:
+		checkStatus = "pending"
+	}
+	_ = q.SyncMonthlyChecklistsByTaskStatus(ctx, sqlc.SyncMonthlyChecklistsByTaskStatusParams{
+		LinkedTaskID: uuid.NullUUID{UUID: taskID, Valid: true},
+		UserID:       userID,
+		Status:       checkStatus,
+	})
+}
+
+func (s *Service) ConvertToGoal(ctx context.Context, userID, taskID uuid.UUID, req ConvertToGoalRequest) (*ConvertToGoalResultDTO, error) {
+	execConvert := func(q sqlc.Querier) (*ConvertToGoalResultDTO, error) {
+		taskRow, err := q.GetTaskByID(ctx, sqlc.GetTaskByIDParams{ID: taskID, UserID: userID})
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil, ErrTaskNotFound
+			}
+			return nil, err
+		}
+
+		title := taskRow.Title
+		if req.Title != nil && strings.TrimSpace(*req.Title) != "" {
+			title = strings.TrimSpace(*req.Title)
+		}
+		if len([]rune(title)) > 200 {
+			title = string([]rune(title)[:200])
+		}
+
+		goalType := strings.ToLower(strings.TrimSpace(req.GoalType))
+		if goalType == "" {
+			goalType = "custom"
+		}
+		if goalType != "yearly" && goalType != "semester" && goalType != "monthly" && goalType != "weekly" && goalType != "custom" {
+			return nil, &ValidationError{
+				Fields: []response.FieldError{{Field: "goal_type", Message: "Jenis goal tidak valid."}},
+			}
+		}
+
+		mode := strings.ToLower(strings.TrimSpace(req.ProgressMode))
+		if mode == "" {
+			mode = "milestone"
+		}
+		if mode != "milestone" && mode != "numeric" && mode != "manual" {
+			return nil, &ValidationError{
+				Fields: []response.FieldError{{Field: "progress_mode", Message: "Mode progres tidak valid."}},
+			}
+		}
+
+		targetDate := taskRow.DueDate
+		if req.TargetDate != nil {
+			parsed, errD := parsePGDate(req.TargetDate)
+			if errD != nil {
+				return nil, &ValidationError{
+					Fields: []response.FieldError{{Field: "target_date", Message: "Format tanggal target harus YYYY-MM-DD."}},
+				}
+			}
+			targetDate = parsed
+		}
+
+		goalID, err := uuidutil.NewV7()
+		if err != nil {
+			return nil, err
+		}
+
+		createdGoal, err := q.CreateGoal(ctx, sqlc.CreateGoalParams{
+			ID:           goalID,
+			UserID:       userID,
+			CategoryID:   taskRow.CategoryID,
+			Title:        title,
+			Description:  taskRow.Description,
+			GoalType:     goalType,
+			TargetDate:   targetDate,
+			Status:       "not_started",
+			ProgressMode: mode,
+		})
+		if err != nil {
+			return nil, err
+		}
+
+		if _, err := q.ArchiveTask(ctx, sqlc.ArchiveTaskParams{ID: taskID, UserID: userID, Archived: true}); err != nil {
+			return nil, err
+		}
+		if _, err := q.SoftDeleteTask(ctx, sqlc.SoftDeleteTaskParams{ID: taskID, UserID: userID}); err != nil {
+			return nil, err
+		}
+		reason := "task_deleted"
+		_ = q.AutoUnlinkMonthlyChecklistsByTask(ctx, sqlc.AutoUnlinkMonthlyChecklistsByTaskParams{
+			LinkedTaskID:   uuid.NullUUID{UUID: taskID, Valid: true},
+			UserID:         userID,
+			UnlinkedReason: &reason,
+		})
+
+		return &ConvertToGoalResultDTO{
+			GoalID:       createdGoal.ID,
+			Title:        createdGoal.Title,
+			GoalType:     createdGoal.GoalType,
+			ProgressMode: createdGoal.ProgressMode,
+			Status:       createdGoal.Status,
+		}, nil
+	}
+
+	if s.pool != nil {
+		tx, errTx := s.pool.Begin(ctx)
+		if errTx != nil {
+			return nil, errTx
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		res, err := execConvert(sqlc.New(tx))
+		if err != nil {
+			return nil, err
+		}
+		if errCommit := tx.Commit(ctx); errCommit != nil {
+			return nil, errCommit
+		}
+		return res, nil
+	}
+	return execConvert(s.queries)
 }

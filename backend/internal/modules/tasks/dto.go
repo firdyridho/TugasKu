@@ -42,7 +42,9 @@ type TaskDTO struct {
 	OrgID              *uuid.UUID `json:"org_id"`
 	OrgName            *string    `json:"org_name"`
 	GoalID             *uuid.UUID `json:"goal_id"`
+	GoalTitle          *string    `json:"goal_title"`
 	MilestoneID        *uuid.UUID `json:"milestone_id"`
+	MilestoneTitle     *string    `json:"milestone_title"`
 	Title              string     `json:"title"`
 	Description        *string    `json:"description"`
 	Notes              *string    `json:"notes"`
@@ -119,6 +121,8 @@ type CreateTaskRequest struct {
 	CategoryID         *uuid.UUID `json:"category_id"`
 	CourseID           *uuid.UUID `json:"course_id"`
 	OrgID              *uuid.UUID `json:"org_id"`
+	GoalID             *uuid.UUID `json:"goal_id"`
+	MilestoneID        *uuid.UUID `json:"milestone_id"`
 	Description        *string    `json:"description"`
 	Notes              *string    `json:"notes"`
 	SubmissionLocation *string    `json:"submission_location"`
@@ -131,6 +135,8 @@ type CreateTaskRequest struct {
 type UpdateTaskRequest struct {
 	Title              Optional[string]    `json:"title"`
 	CategoryID         Optional[uuid.UUID] `json:"category_id"`
+	GoalID             Optional[uuid.UUID] `json:"goal_id"`
+	MilestoneID        Optional[uuid.UUID] `json:"milestone_id"`
 	Description        Optional[string]    `json:"description"`
 	Notes              Optional[string]    `json:"notes"`
 	SubmissionLocation Optional[string]    `json:"submission_location"`
@@ -138,6 +144,21 @@ type UpdateTaskRequest struct {
 	Status             Optional[string]    `json:"status"`
 	DueDate            Optional[string]    `json:"due_date"`
 	DueAt              Optional[time.Time] `json:"due_at"`
+}
+
+type ConvertToGoalRequest struct {
+	Title        *string `json:"title"`
+	GoalType     string  `json:"goal_type"`
+	ProgressMode string  `json:"progress_mode"`
+	TargetDate   *string `json:"target_date"`
+}
+
+type ConvertToGoalResultDTO struct {
+	GoalID       uuid.UUID `json:"goal_id"`
+	Title        string    `json:"title"`
+	GoalType     string    `json:"goal_type"`
+	ProgressMode string    `json:"progress_mode"`
+	Status       string    `json:"status"`
 }
 
 type ArchiveTaskRequest struct {
@@ -182,6 +203,7 @@ type ListTasksFilter struct {
 	CategoryID   string
 	CourseID     string
 	OrgID        string
+	GoalID       string
 	Search       string
 	DueDate      string
 	Timezone     string
@@ -244,7 +266,9 @@ func TaskFromListRow(r sqlc.ListTasksByUserRow) TaskDTO {
 		OrgID:              nullUUIDPtr(r.OrgID),
 		OrgName:            r.OrgName,
 		GoalID:             nullUUIDPtr(r.GoalID),
+		GoalTitle:          r.GoalTitle,
 		MilestoneID:        nullUUIDPtr(r.MilestoneID),
+		MilestoneTitle:     r.MilestoneTitle,
 		Title:              r.Title,
 		Description:        r.Description,
 		Notes:              r.Notes,
@@ -278,7 +302,9 @@ func TaskFromGetRow(r sqlc.GetTaskByIDRow) TaskDTO {
 		OrgID:              nullUUIDPtr(r.OrgID),
 		OrgName:            r.OrgName,
 		GoalID:             nullUUIDPtr(r.GoalID),
+		GoalTitle:          r.GoalTitle,
 		MilestoneID:        nullUUIDPtr(r.MilestoneID),
+		MilestoneTitle:     r.MilestoneTitle,
 		Title:              r.Title,
 		Description:        r.Description,
 		Notes:              r.Notes,

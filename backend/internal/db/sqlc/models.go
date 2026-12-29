@@ -217,3 +217,142 @@ type StudyQuestion struct {
 	UpdatedAt        time.Time     `json:"updated_at"`
 	DeletedAt        *time.Time    `json:"deleted_at"`
 }
+
+type Habit struct {
+	ID           uuid.UUID     `json:"id"`
+	UserID       uuid.UUID     `json:"user_id"`
+	CategoryID   uuid.NullUUID `json:"category_id"`
+	Title        string        `json:"title"`
+	HabitType    string        `json:"habit_type"`
+	ScheduleType string        `json:"schedule_type"`
+	TargetValue  *float64      `json:"target_value"`
+	Unit         *string       `json:"unit"`
+	WeeklyQuota  *int32        `json:"weekly_quota"`
+	Notes        *string       `json:"notes"`
+	ArchivedAt   *time.Time    `json:"archived_at"`
+	CreatedAt    time.Time     `json:"created_at"`
+	UpdatedAt    time.Time     `json:"updated_at"`
+	DeletedAt    *time.Time    `json:"deleted_at"`
+}
+
+type HabitScheduleDay struct {
+	HabitID   uuid.UUID `json:"habit_id"`
+	DayOfWeek string    `json:"day_of_week"`
+	IsRestDay bool      `json:"is_rest_day"`
+}
+
+type HabitScheduleException struct {
+	ID            uuid.UUID   `json:"id"`
+	HabitID       uuid.UUID   `json:"habit_id"`
+	ExceptionDate pgtype.Date `json:"exception_date"`
+	ExceptionType string      `json:"exception_type"`
+	Notes         *string     `json:"notes"`
+}
+
+type HabitLog struct {
+	ID        uuid.UUID   `json:"id"`
+	HabitID   uuid.UUID   `json:"habit_id"`
+	UserID    uuid.UUID   `json:"user_id"`
+	LogDate   pgtype.Date `json:"log_date"`
+	Value     float64     `json:"value"`
+	Notes     *string     `json:"notes"`
+	CreatedAt time.Time   `json:"created_at"`
+	UpdatedAt time.Time   `json:"updated_at"`
+}
+
+type WeeklyRoutine struct {
+	ID          uuid.UUID     `json:"id"`
+	UserID      uuid.UUID     `json:"user_id"`
+	CategoryID  uuid.NullUUID `json:"category_id"`
+	Title       string        `json:"title"`
+	Description *string       `json:"description"`
+	DayOfWeek   string        `json:"day_of_week"`
+	StartTime   pgtype.Time   `json:"start_time"`
+	EndTime     pgtype.Time   `json:"end_time"`
+	Location    *string       `json:"location"`
+	RoutineType string        `json:"routine_type"`
+	ColorHex    string        `json:"color_hex"`
+	CreatedAt   time.Time     `json:"created_at"`
+	UpdatedAt   time.Time     `json:"updated_at"`
+	DeletedAt   *time.Time    `json:"deleted_at"`
+}
+
+type Goal struct {
+	ID             uuid.UUID     `json:"id"`
+	UserID         uuid.UUID     `json:"user_id"`
+	ParentGoalID   uuid.NullUUID `json:"parent_goal_id"`
+	CategoryID     uuid.NullUUID `json:"category_id"`
+	Title          string        `json:"title"`
+	Description    *string       `json:"description"`
+	GoalType       string        `json:"goal_type"`
+	StartDate      pgtype.Date   `json:"start_date"`
+	TargetDate     pgtype.Date   `json:"target_date"`
+	Status         string        `json:"status"`
+	ProgressMode   string        `json:"progress_mode"`
+	CurrentValue   float64       `json:"current_value"`
+	TargetValue    *float64      `json:"target_value"`
+	ManualProgress int16         `json:"manual_progress"`
+	ArchivedAt     *time.Time    `json:"archived_at"`
+	CreatedAt      time.Time     `json:"created_at"`
+	UpdatedAt      time.Time     `json:"updated_at"`
+	DeletedAt      *time.Time    `json:"deleted_at"`
+}
+
+type GoalMilestone struct {
+	ID         uuid.UUID   `json:"id"`
+	GoalID     uuid.UUID   `json:"goal_id"`
+	UserID     uuid.UUID   `json:"user_id"`
+	Title      string      `json:"title"`
+	TargetDate pgtype.Date `json:"target_date"`
+	Status     string      `json:"status"`
+	Position   int32       `json:"position"`
+	CreatedAt  time.Time   `json:"created_at"`
+	UpdatedAt  time.Time   `json:"updated_at"`
+}
+
+type MonthlyPlan struct {
+	ID        uuid.UUID  `json:"id"`
+	UserID    uuid.UUID  `json:"user_id"`
+	Year      int16      `json:"year"`
+	Month     int16      `json:"month"`
+	MainFocus *string    `json:"main_focus"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
+	DeletedAt *time.Time `json:"deleted_at"`
+}
+
+type MonthlyPlanSection struct {
+	ID            uuid.UUID `json:"id"`
+	MonthlyPlanID uuid.UUID `json:"monthly_plan_id"`
+	Title         string    `json:"title"`
+	Position      int32     `json:"position"`
+}
+
+type MonthlyGoal struct {
+	ID                  uuid.UUID     `json:"id"`
+	MonthlyPlanID       uuid.UUID     `json:"monthly_plan_id"`
+	SectionID           uuid.NullUUID `json:"section_id"`
+	UserID              uuid.UUID     `json:"user_id"`
+	GlobalGoalID        uuid.NullUUID `json:"global_goal_id"`
+	OriginMonthlyGoalID uuid.NullUUID `json:"origin_monthly_goal_id"`
+	Title               string        `json:"title"`
+	Notes               *string       `json:"notes"`
+	TargetDate          pgtype.Date   `json:"target_date"`
+	Status              string        `json:"status"`
+	CreatedAt           time.Time     `json:"created_at"`
+	UpdatedAt           time.Time     `json:"updated_at"`
+	DeletedAt           *time.Time    `json:"deleted_at"`
+}
+
+type MonthlyChecklistItem struct {
+	ID             uuid.UUID     `json:"id"`
+	MonthlyGoalID  uuid.UUID     `json:"monthly_goal_id"`
+	UserID         uuid.UUID     `json:"user_id"`
+	LinkedTaskID   uuid.NullUUID `json:"linked_task_id"`
+	Title          string        `json:"title"`
+	Status         string        `json:"status"`
+	UnlinkedReason *string       `json:"unlinked_reason"`
+	Position       int32         `json:"position"`
+	CreatedAt      time.Time     `json:"created_at"`
+	UpdatedAt      time.Time     `json:"updated_at"`
+}

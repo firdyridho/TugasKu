@@ -52,6 +52,20 @@ const RELEASES: ReleaseEntry[] = [
       'Detail Mata Kuliah 5 tab, Organisasi 3 tab, upload 25 MB dengan UploadProgressModal & auto-label tautan platform, Smart Media Renderer (/materials/:id), serta panel Bank Soal & Berkas di Detail Tugas.',
     ],
   },
+  {
+    version: 'v1.3.0-sprint4',
+    date: '2026-12-29',
+    status: 'Dirilis',
+    title: 'Habit Tracker, Weekly Routines, Goals & Monthly Planning',
+    summary:
+      'Pelacakan kebiasaan fleksibel, jadwal rutinitas mingguan, hierarki goal 2 tingkat, serta rencana bulanan berbasis Lazy Creation dan Carry Forward.',
+    highlights: [
+      'Pelacak Kebiasaan biner & terukur dengan multi-log harian, mode Rest Day/Skip Day fleksibel, serta riwayat retroaktif 30 hari.',
+      'Rutinitas Mingguan Senin–Minggu dengan pengelompokan harian, warna penanda, dan konversi satu klik ke Task hari ini.',
+      'Hierarki Goal 2 tingkat (Parent -> Sub-Goal + Milestone) dengan 3 mode progres dan penautan langsung ke tugas.',
+      'Rencana Bulanan dengan Lazy Creation, progres N/A saat 0 item aktif, sinkronisasi status tugas, dan Carry Forward eksplisit.',
+    ],
+  },
 ];
 
 export function ChangelogPage() {

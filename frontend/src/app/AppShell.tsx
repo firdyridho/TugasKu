@@ -3,13 +3,17 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   Calendar,
+  CalendarClock,
+  CalendarRange,
   CheckSquare,
   Compass,
+  Flame,
   Inbox,
   LayoutDashboard,
   LogOut,
   Plus,
   Settings,
+  Target,
   Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -125,6 +129,62 @@ export function AppShell() {
             >
               <Compass className="h-4 w-4" strokeWidth={1.75} />
               <span>Planner</span>
+            </NavLink>
+
+            <NavLink
+              to="/habits"
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
+                  isActive
+                    ? 'bg-burgundy text-[#FFFDF9]'
+                    : 'text-ink-secondary hover:bg-canvas hover:text-ink'
+                }`
+              }
+            >
+              <Flame className="h-4 w-4" strokeWidth={1.75} />
+              <span>Habits</span>
+            </NavLink>
+
+            <NavLink
+              to="/routines"
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
+                  isActive
+                    ? 'bg-burgundy text-[#FFFDF9]'
+                    : 'text-ink-secondary hover:bg-canvas hover:text-ink'
+                }`
+              }
+            >
+              <CalendarClock className="h-4 w-4" strokeWidth={1.75} />
+              <span>Rutinitas</span>
+            </NavLink>
+
+            <NavLink
+              to="/goals"
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
+                  isActive
+                    ? 'bg-burgundy text-[#FFFDF9]'
+                    : 'text-ink-secondary hover:bg-canvas hover:text-ink'
+                }`
+              }
+            >
+              <Target className="h-4 w-4" strokeWidth={1.75} />
+              <span>Goals</span>
+            </NavLink>
+
+            <NavLink
+              to="/monthly"
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
+                  isActive
+                    ? 'bg-burgundy text-[#FFFDF9]'
+                    : 'text-ink-secondary hover:bg-canvas hover:text-ink'
+                }`
+              }
+            >
+              <CalendarRange className="h-4 w-4" strokeWidth={1.75} />
+              <span>Bulanan</span>
             </NavLink>
 
             {prefs?.show_academic_space !== false && (
