@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  BookMarked,
   BookOpen,
   Calendar,
   CalendarClock,
@@ -210,6 +211,18 @@ function AppShellInner() {
           to: '/routines',
           icon: CalendarClock,
           matchPrefixes: ['/routines'],
+        },
+      ],
+    },
+    {
+      id: 'my-growth',
+      label: 'MY GROWTH',
+      items: [
+        {
+          label: 'Refleksi',
+          to: '/growth/reflections',
+          icon: BookMarked,
+          matchPrefixes: ['/growth/reflections'],
         },
       ],
     },

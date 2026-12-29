@@ -26,6 +26,8 @@ import { RoutinesPage } from '@/features/routines/RoutinesPage';
 import { GoalsPage } from '@/features/goals/GoalsPage';
 import { GoalDetailPage } from '@/features/goals/GoalDetailPage';
 import { MonthlyPlanPage } from '@/features/monthly/MonthlyPlanPage';
+import { ReflectionsPage } from '@/features/growth/ReflectionsPage';
+import { ReflectionEditorPage } from '@/features/growth/ReflectionEditorPage';
 
 function AuthLoadingScreen() {
   return (
@@ -90,6 +92,8 @@ export const router = createBrowserRouter([
           { path: '/goals/:id', element: <GoalDetailPage /> },
           { path: '/monthly', element: <MonthlyPlanPage /> },
           { path: '/monthly/:year/:month', element: <MonthlyPlanPage /> },
+          { path: '/growth/reflections', element: <ReflectionsPage /> },
+          { path: '/growth/reflections/:id', element: <ReflectionEditorPage /> },
           { path: '/export', element: <ExportPage /> },
           { path: '/settings', element: <SettingsPage /> },
         ],

@@ -27,6 +27,7 @@ import (
 	"github.com/firdyridho/pleriva/backend/internal/modules/monthly"
 	"github.com/firdyridho/pleriva/backend/internal/modules/organisations"
 	"github.com/firdyridho/pleriva/backend/internal/modules/questions"
+	"github.com/firdyridho/pleriva/backend/internal/modules/reflections"
 	"github.com/firdyridho/pleriva/backend/internal/modules/routines"
 	"github.com/firdyridho/pleriva/backend/internal/modules/tasks"
 	"github.com/firdyridho/pleriva/backend/internal/modules/uploads"
@@ -99,6 +100,8 @@ func main() {
 	exportHandler := export.NewHandler(exportService)
 	aiService := ai.NewService(queries, cfg.NvidiaAPIKey, cfg.NvidiaPrimaryModel, cfg.NvidiaFallbackModel)
 	aiHandler := ai.NewHandler(aiService)
+	reflectionsService := reflections.NewService(queries)
+	reflectionsHandler := reflections.NewHandler(reflectionsService)
 
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
@@ -255,6 +258,19 @@ func main() {
 			r.Get("/export/csv", exportHandler.DownloadCSV)
 
 			r.Post("/ai/chat", aiHandler.Chat)
+
+			r.Get("/reflection-templates", reflectionsHandler.ListTemplates)
+			r.Post("/reflection-templates", reflectionsHandler.CreateTemplate)
+			r.Patch("/reflection-templates/{id}", reflectionsHandler.UpdateTemplate)
+			r.Patch("/reflection-templates/{id}/archive", reflectionsHandler.ArchiveTemplate)
+			r.Delete("/reflection-templates/{id}", reflectionsHandler.DeleteTemplate)
+
+			r.Get("/reflections", reflectionsHandler.ListEntries)
+			r.Post("/reflections", reflectionsHandler.CreateEntry)
+			r.Get("/reflections/{id}", reflectionsHandler.GetEntry)
+			r.Patch("/reflections/{id}", reflectionsHandler.UpdateEntry)
+			r.Patch("/reflections/{id}/archive", reflectionsHandler.ArchiveEntry)
+			r.Delete("/reflections/{id}", reflectionsHandler.DeleteEntry)
 		})
 	})
 
