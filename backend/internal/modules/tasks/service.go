@@ -183,11 +183,33 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, f ListTasksFilter)
 		dueOn = parsed
 	}
 
+	var courseFilter, orgFilter uuid.NullUUID
+	if v := strings.TrimSpace(f.CourseID); v != "" {
+		parsed, err := uuid.Parse(v)
+		if err != nil {
+			return nil, response.Meta{}, &ValidationError{
+				Fields: []response.FieldError{{Field: "course_id", Message: "Format course_id tidak valid."}},
+			}
+		}
+		courseFilter = uuid.NullUUID{UUID: parsed, Valid: true}
+	}
+	if v := strings.TrimSpace(f.OrgID); v != "" {
+		parsed, err := uuid.Parse(v)
+		if err != nil {
+			return nil, response.Meta{}, &ValidationError{
+				Fields: []response.FieldError{{Field: "org_id", Message: "Format org_id tidak valid."}},
+			}
+		}
+		orgFilter = uuid.NullUUID{UUID: parsed, Valid: true}
+	}
+
 	total, err := s.queries.CountTasksByUser(ctx, sqlc.CountTasksByUserParams{
 		UserID:         userID,
 		ArchivedMode:   &archivedMode,
 		StatusFilter:   statusPtr,
 		CategoryFilter: catPtr,
+		CourseFilter:   courseFilter,
+		OrgFilter:      orgFilter,
 		SearchQuery:    searchPtr,
 		DueOn:          dueOn,
 		Tz:             &tz,
@@ -203,6 +225,8 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, f ListTasksFilter)
 		ArchivedMode:   &archivedMode,
 		StatusFilter:   statusPtr,
 		CategoryFilter: catPtr,
+		CourseFilter:   courseFilter,
+		OrgFilter:      orgFilter,
 		SearchQuery:    searchPtr,
 		DueOn:          dueOn,
 		Tz:             &tz,
@@ -301,10 +325,48 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, req CreateTaskRe
 
 	var courseNull, orgNull uuid.NullUUID
 	if req.CourseID != nil {
+		if _, err := s.queries.GetCourseByID(ctx, sqlc.GetCourseByIDParams{
+			ID:     *req.CourseID,
+			UserID: userID,
+		}); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil, &ValidationError{
+					Fields: []response.FieldError{{Field: "course_id", Message: "Mata kuliah tidak ditemukan."}},
+				}
+			}
+			return nil, err
+		}
 		courseNull = uuid.NullUUID{UUID: *req.CourseID, Valid: true}
+		if !catID.Valid {
+			if autoCat, err := s.queries.GetCategoryBySlugOrNameForUser(ctx, sqlc.GetCategoryBySlugOrNameForUserParams{
+				UserID: userID,
+				Slug:   "kuliah",
+			}); err == nil {
+				catID = uuid.NullUUID{UUID: autoCat.ID, Valid: true}
+			}
+		}
 	}
 	if req.OrgID != nil {
+		if _, err := s.queries.GetOrganisationByID(ctx, sqlc.GetOrganisationByIDParams{
+			ID:     *req.OrgID,
+			UserID: userID,
+		}); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil, &ValidationError{
+					Fields: []response.FieldError{{Field: "org_id", Message: "Organisasi tidak ditemukan."}},
+				}
+			}
+			return nil, err
+		}
 		orgNull = uuid.NullUUID{UUID: *req.OrgID, Valid: true}
+		if !catID.Valid {
+			if autoCat, err := s.queries.GetCategoryBySlugOrNameForUser(ctx, sqlc.GetCategoryBySlugOrNameForUserParams{
+				UserID: userID,
+				Slug:   "organisasi",
+			}); err == nil {
+				catID = uuid.NullUUID{UUID: autoCat.ID, Valid: true}
+			}
+		}
 	}
 
 	var completedAt *time.Time
@@ -396,6 +458,18 @@ func (s *Service) GetDetail(ctx context.Context, userID, taskID uuid.UUID) (*Tas
 	base.ChecklistTotal = int64(len(checklists))
 	base.ChecklistCompleted = chkCompleted
 	base.SessionCount = activeSessions
+	if uploadCount, err := s.queries.CountUploadsByUser(ctx, sqlc.CountUploadsByUserParams{
+		UserID: userID,
+		TaskID: uuid.NullUUID{UUID: taskID, Valid: true},
+	}); err == nil {
+		base.UploadCount = uploadCount
+	}
+	if questionCount, err := s.queries.CountStudyQuestionsByUser(ctx, sqlc.CountStudyQuestionsByUserParams{
+		UserID: userID,
+		TaskID: uuid.NullUUID{UUID: taskID, Valid: true},
+	}); err == nil {
+		base.QuestionCount = questionCount
+	}
 
 	return &TaskDetailDTO{
 		TaskDTO:        base,

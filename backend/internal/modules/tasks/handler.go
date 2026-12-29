@@ -37,6 +37,8 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		ArchivedMode: q.Get("archived"),
 		Status:       q.Get("status"),
 		CategoryID:   q.Get("category_id"),
+		CourseID:     q.Get("course_id"),
+		OrgID:        q.Get("org_id"),
 		Search:       q.Get("search"),
 		DueDate:      q.Get("due_date"),
 		Timezone:     q.Get("tz"),

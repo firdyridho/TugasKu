@@ -12,6 +12,11 @@ import { DashboardSprint1Placeholder } from '@/features/settings/DashboardSprint
 import { TasksPage } from '@/features/tasks/TasksPage';
 import { TaskDetailPage } from '@/features/tasks/TaskDetailPage';
 import { PlannerPage } from '@/features/tasks/PlannerPage';
+import { CoursesPage } from '@/features/courses/CoursesPage';
+import { CourseDetailPage } from '@/features/courses/CourseDetailPage';
+import { OrganisationsPage } from '@/features/organisations/OrganisationsPage';
+import { OrganisationDetailPage } from '@/features/organisations/OrganisationDetailPage';
+import { MaterialDetailPage } from '@/features/materials/MaterialDetailPage';
 
 function AuthLoadingScreen() {
   return (
@@ -61,6 +66,11 @@ export const router = createBrowserRouter([
           { path: '/tasks', element: <TasksPage /> },
           { path: '/tasks/:id', element: <TaskDetailPage /> },
           { path: '/planner', element: <PlannerPage /> },
+          { path: '/courses', element: <CoursesPage /> },
+          { path: '/courses/:id', element: <CourseDetailPage /> },
+          { path: '/organisations', element: <OrganisationsPage /> },
+          { path: '/organisations/:id', element: <OrganisationDetailPage /> },
+          { path: '/materials/:id', element: <MaterialDetailPage /> },
           { path: '/settings', element: <SettingsPage /> },
         ],
       },

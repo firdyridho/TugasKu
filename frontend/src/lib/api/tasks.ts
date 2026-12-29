@@ -11,7 +11,11 @@ export interface TaskDTO {
   category_name: string | null;
   category_color_hex: string | null;
   course_id: string | null;
+  course_title: string | null;
+  course_lecturer: string | null;
+  course_class_code: string | null;
   org_id: string | null;
+  org_name: string | null;
   goal_id: string | null;
   milestone_id: string | null;
   title: string;
@@ -29,6 +33,8 @@ export interface TaskDTO {
   checklist_total: number;
   checklist_completed: number;
   session_count: number;
+  upload_count: number;
+  question_count: number;
 }
 
 export interface ChecklistItemDTO {
@@ -88,6 +94,8 @@ export interface ListTasksParams {
   archived?: 'active' | 'archived' | 'all';
   status?: TaskStatus | '';
   category_id?: string;
+  course_id?: string;
+  org_id?: string;
   search?: string;
   due_date?: string;
 }
@@ -95,6 +103,8 @@ export interface ListTasksParams {
 export interface CreateTaskPayload {
   title: string;
   category_id?: string | null;
+  course_id?: string | null;
+  org_id?: string | null;
   description?: string | null;
   notes?: string | null;
   submission_location?: string | null;
@@ -126,6 +136,8 @@ function buildTasksQuery(params: ListTasksParams): string {
   if (params.archived) sp.set('archived', params.archived);
   if (params.status) sp.set('status', params.status);
   if (params.category_id) sp.set('category_id', params.category_id);
+  if (params.course_id) sp.set('course_id', params.course_id);
+  if (params.org_id) sp.set('org_id', params.org_id);
   if (params.search?.trim()) sp.set('search', params.search.trim());
   if (params.due_date) sp.set('due_date', params.due_date);
   const qs = sp.toString();
@@ -173,6 +185,8 @@ export function useCreateTask() {
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: ['courses'] });
+      void qc.invalidateQueries({ queryKey: ['organisations'] });
     },
   });
 }
@@ -202,6 +216,8 @@ export function useArchiveTask() {
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: ['courses'] });
+      void qc.invalidateQueries({ queryKey: ['organisations'] });
     },
   });
 }
@@ -215,6 +231,8 @@ export function useDeleteTask() {
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: ['courses'] });
+      void qc.invalidateQueries({ queryKey: ['organisations'] });
     },
   });
 }

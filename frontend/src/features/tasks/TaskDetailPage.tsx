@@ -12,7 +12,6 @@ import {
   Clock3,
   Copy,
   ExternalLink,
-  FileText,
   Link2,
   Plus,
   Save,
@@ -35,6 +34,7 @@ import {
 } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { SoftIncompleteBadge } from '@/components/common/SoftIncompleteBadge';
+import { TaskAttachmentsPanel } from '@/features/tasks/TaskAttachmentsPanel';
 import {
   extractValidHttpUrl,
   getDeadlineUrgency,
@@ -715,19 +715,8 @@ export function TaskDetailPage() {
             </CardContent>
           </Card>
 
-          {/* Sprint 3 Connection Notice for Linked Materials & Question Bank */}
-          <Card className="bg-surface/60">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <FileText className="h-4 w-4 text-ink-secondary" strokeWidth={1.75} />
-                <span>Bank Soal & Berkas Tertaut</span>
-              </CardTitle>
-              <CardDescription>
-                Panel unggah lampiran (maks 25 MB), tautan materi umum MK, dan bank soal terkait
-                tugas akan terhubung penuh pada Sprint 3.
-              </CardDescription>
-            </CardHeader>
-          </Card>
+          {/* Bank Soal & Berkas Tertaut (Sprint 3) */}
+          <TaskAttachmentsPanel task={task} />
         </div>
 
         {/* Right Metadata Column */}

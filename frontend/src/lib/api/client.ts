@@ -51,6 +51,10 @@ function getCookie(name: string): string | null {
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').replace(/\/$/, '');
 
+export function getApiBaseUrl(): string {
+  return API_BASE;
+}
+
 let csrfPromise: Promise<string> | null = null;
 let cachedCsrfToken: string | null = null;
 
@@ -148,4 +152,86 @@ export async function apiRequestWithMeta<T>(
     data: envelope.data,
     meta: envelope.meta ?? { page: 1, per_page: 20, total: 0, total_pages: 0 },
   };
+}
+
+export async function uploadWithProgress<T>(
+  path: string,
+  method: 'POST' | 'PATCH',
+  formData: FormData,
+  onProgress?: (percent: number) => void,
+  signal?: AbortSignal,
+): Promise<T> {
+  topProgressTracker.start();
+  try {
+    const csrfToken = await ensureCsrfToken();
+
+    return await new Promise<T>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open(method, `${API_BASE}${path}`, true);
+      xhr.withCredentials = true;
+      xhr.setRequestHeader('X-CSRF-Token', csrfToken);
+
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && onProgress) {
+          onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+        }
+      };
+
+      const onAbort = () => xhr.abort();
+      if (signal) {
+        if (signal.aborted) {
+          xhr.abort();
+          reject(new DOMException('Unggahan dibatalkan.', 'AbortError'));
+          return;
+        }
+        signal.addEventListener('abort', onAbort, { once: true });
+      }
+
+      xhr.onload = () => {
+        signal?.removeEventListener('abort', onAbort);
+        let parsed: DataEnvelope<T> | ErrorEnvelope | null = null;
+        try {
+          parsed = xhr.responseText ? (JSON.parse(xhr.responseText) as DataEnvelope<T> | ErrorEnvelope) : null;
+        } catch {
+          parsed = null;
+        }
+
+        if (xhr.status >= 200 && xhr.status < 300 && parsed && 'data' in parsed) {
+          resolve(parsed.data);
+          return;
+        }
+
+        const errBody: ApiErrorBody =
+          parsed && 'error' in parsed
+            ? parsed.error
+            : {
+                code: xhr.status === 413 ? 'FILE_TOO_LARGE' : 'UPLOAD_ERROR',
+                message:
+                  xhr.status === 413
+                    ? 'Ukuran berkas melebihi batas maksimal 25 MB.'
+                    : 'Gagal mengunggah berkas ke server.',
+              };
+        reject(new ApiError(xhr.status || 500, errBody));
+      };
+
+      xhr.onerror = () => {
+        signal?.removeEventListener('abort', onAbort);
+        reject(
+          new ApiError(0, {
+            code: 'NETWORK_ERROR',
+            message: 'Koneksi jaringan terputus saat mengunggah.',
+          }),
+        );
+      };
+
+      xhr.onabort = () => {
+        signal?.removeEventListener('abort', onAbort);
+        reject(new DOMException('Unggahan dibatalkan.', 'AbortError'));
+      };
+
+      xhr.send(formData);
+    });
+  } finally {
+    topProgressTracker.done();
+  }
 }

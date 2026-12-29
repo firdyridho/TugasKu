@@ -17,6 +17,15 @@ FROM categories
 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
 LIMIT 1;
 
+-- name: GetCategoryBySlugOrNameForUser :one
+SELECT id, user_id, name, slug, color_hex, is_default, archived_at, created_at, updated_at, deleted_at
+FROM categories
+WHERE user_id = $1
+  AND deleted_at IS NULL
+  AND archived_at IS NULL
+  AND (LOWER(COALESCE(slug, '')) = LOWER($2) OR LOWER(name) = LOWER($2))
+LIMIT 1;
+
 -- name: CreateCategory :one
 INSERT INTO categories (
     id,
@@ -104,9 +113,15 @@ SELECT
     t.updated_at,
     t.deleted_at,
     c.name AS category_name,
-    c.color_hex AS category_color_hex
+    c.color_hex AS category_color_hex,
+    co.title AS course_title,
+    co.lecturer AS course_lecturer,
+    co.class_code AS course_class_code,
+    o.name AS org_name
 FROM tasks t
 LEFT JOIN categories c ON c.id = t.category_id AND c.deleted_at IS NULL
+LEFT JOIN courses co ON co.id = t.course_id AND co.deleted_at IS NULL
+LEFT JOIN organisations o ON o.id = t.org_id AND o.deleted_at IS NULL
 WHERE t.id = $1 AND t.user_id = $2 AND t.deleted_at IS NULL
 LIMIT 1;
 
@@ -134,11 +149,19 @@ SELECT
     t.deleted_at,
     c.name AS category_name,
     c.color_hex AS category_color_hex,
+    co.title AS course_title,
+    co.lecturer AS course_lecturer,
+    co.class_code AS course_class_code,
+    o.name AS org_name,
     (SELECT COUNT(*)::BIGINT FROM task_checklist_items ci WHERE ci.task_id = t.id) AS checklist_total,
     (SELECT COUNT(*)::BIGINT FROM task_checklist_items ci WHERE ci.task_id = t.id AND ci.is_completed = TRUE) AS checklist_completed,
-    (SELECT COUNT(*)::BIGINT FROM task_work_sessions ws WHERE ws.task_id = t.id AND ws.status != 'cancelled') AS session_count
+    (SELECT COUNT(*)::BIGINT FROM task_work_sessions ws WHERE ws.task_id = t.id AND ws.status != 'cancelled') AS session_count,
+    (SELECT COUNT(*)::BIGINT FROM uploads u WHERE u.task_id = t.id AND u.deleted_at IS NULL) AS upload_count,
+    (SELECT COUNT(*)::BIGINT FROM study_questions sq WHERE sq.task_id = t.id AND sq.deleted_at IS NULL) AS question_count
 FROM tasks t
 LEFT JOIN categories c ON c.id = t.category_id AND c.deleted_at IS NULL
+LEFT JOIN courses co ON co.id = t.course_id AND co.deleted_at IS NULL
+LEFT JOIN organisations o ON o.id = t.org_id AND o.deleted_at IS NULL
 WHERE t.user_id = $1
   AND t.deleted_at IS NULL
   AND (
@@ -152,6 +175,8 @@ WHERE t.user_id = $1
       OR (sqlc.narg('category_filter')::TEXT = 'uncategorized' AND t.category_id IS NULL)
       OR (sqlc.narg('category_filter')::TEXT <> 'uncategorized' AND t.category_id::TEXT = sqlc.narg('category_filter'))
   )
+  AND (sqlc.narg('course_filter')::UUID IS NULL OR t.course_id = sqlc.narg('course_filter')::UUID)
+  AND (sqlc.narg('org_filter')::UUID IS NULL OR t.org_id = sqlc.narg('org_filter')::UUID)
   AND (
       sqlc.narg('search_query')::TEXT IS NULL
       OR t.title ILIKE '%' || sqlc.narg('search_query')::TEXT || '%'
@@ -191,6 +216,8 @@ WHERE t.user_id = $1
       OR (sqlc.narg('category_filter')::TEXT = 'uncategorized' AND t.category_id IS NULL)
       OR (sqlc.narg('category_filter')::TEXT <> 'uncategorized' AND t.category_id::TEXT = sqlc.narg('category_filter'))
   )
+  AND (sqlc.narg('course_filter')::UUID IS NULL OR t.course_id = sqlc.narg('course_filter')::UUID)
+  AND (sqlc.narg('org_filter')::UUID IS NULL OR t.org_id = sqlc.narg('org_filter')::UUID)
   AND (
       sqlc.narg('search_query')::TEXT IS NULL
       OR t.title ILIKE '%' || sqlc.narg('search_query')::TEXT || '%'

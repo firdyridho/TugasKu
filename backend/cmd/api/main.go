@@ -16,10 +16,15 @@ import (
 	"github.com/firdyridho/pleriva/backend/internal/db/sqlc"
 	"github.com/firdyridho/pleriva/backend/internal/modules/auth"
 	"github.com/firdyridho/pleriva/backend/internal/modules/categories"
+	"github.com/firdyridho/pleriva/backend/internal/modules/courses"
 	"github.com/firdyridho/pleriva/backend/internal/modules/health"
+	"github.com/firdyridho/pleriva/backend/internal/modules/organisations"
+	"github.com/firdyridho/pleriva/backend/internal/modules/questions"
 	"github.com/firdyridho/pleriva/backend/internal/modules/tasks"
+	"github.com/firdyridho/pleriva/backend/internal/modules/uploads"
 	"github.com/firdyridho/pleriva/backend/internal/modules/users"
 	"github.com/firdyridho/pleriva/backend/internal/shared/middleware"
+	"github.com/firdyridho/pleriva/backend/internal/shared/storage"
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
 )
@@ -45,6 +50,11 @@ func main() {
 
 	queries := sqlc.New(pool)
 
+	uploadStore, err := storage.NewLocalStore(cfg.UploadDir, cfg.MaxUploadSizeMB)
+	if err != nil {
+		log.Fatalf("upload storage initialization error: %v", err)
+	}
+
 	csrfMW := middleware.NewCSRFWithSameSite(cfg.CookieSecure, cfg.CookieSameSite)
 	authMW := middleware.NewAuthWithSameSite(queries, cfg.CookieSecure, cfg.CookieSameSite)
 
@@ -57,13 +67,21 @@ func main() {
 	categoriesHandler := categories.NewHandler(categoriesService)
 	tasksService := tasks.NewService(pool, queries)
 	tasksHandler := tasks.NewHandler(tasksService)
+	coursesService := courses.NewService(queries)
+	coursesHandler := courses.NewHandler(coursesService)
+	orgsService := organisations.NewService(queries)
+	orgsHandler := organisations.NewHandler(orgsService)
+	uploadsService := uploads.NewService(queries)
+	uploadsHandler := uploads.NewHandler(uploadsService, uploadStore)
+	questionsService := questions.NewService(queries)
+	questionsHandler := questions.NewHandler(questionsService, uploadStore)
 
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
 	r.Use(chimw.RealIP)
 	r.Use(chimw.Logger)
 	r.Use(chimw.Recoverer)
-	r.Use(chimw.Timeout(30 * time.Second))
+	r.Use(chimw.Timeout(120 * time.Second))
 	r.Use(middleware.NewCORS(cfg.FrontendOrigins))
 
 	r.Get("/health", healthHandler.Check)
@@ -114,6 +132,46 @@ func main() {
 			r.Post("/tasks/{id}/checklists", tasksHandler.CreateChecklistItem)
 			r.Patch("/task-checklists/{id}", tasksHandler.UpdateChecklistItem)
 			r.Delete("/task-checklists/{id}", tasksHandler.DeleteChecklistItem)
+
+			r.Get("/courses", coursesHandler.List)
+			r.Post("/courses", coursesHandler.Create)
+			r.Get("/courses/{id}", coursesHandler.Get)
+			r.Patch("/courses/{id}", coursesHandler.Update)
+			r.Patch("/courses/{id}/archive", coursesHandler.Archive)
+			r.Delete("/courses/{id}", coursesHandler.Delete)
+			r.Put("/courses/{id}/exams/{exam_type}", coursesHandler.UpsertExam)
+			r.Post("/exams/{id}/links", coursesHandler.LinkExamItems)
+			r.Delete("/exams/{id}/links", coursesHandler.UnlinkExamItems)
+
+			r.Get("/questions", questionsHandler.List)
+			r.Post("/questions", questionsHandler.Create)
+			r.Patch("/questions/{id}", questionsHandler.Update)
+			r.Delete("/questions/{id}", questionsHandler.Delete)
+			r.Post("/questions/{id}/link-task", questionsHandler.LinkTask)
+			r.Get("/questions/{id}/files/{side}/stream", questionsHandler.StreamSideFile)
+
+			r.Get("/organisations", orgsHandler.List)
+			r.Post("/organisations", orgsHandler.Create)
+			r.Get("/organisations/{id}", orgsHandler.Get)
+			r.Patch("/organisations/{id}", orgsHandler.Update)
+			r.Patch("/organisations/{id}/archive", orgsHandler.Archive)
+			r.Delete("/organisations/{id}", orgsHandler.Delete)
+			r.Get("/organisations/{id}/agendas", orgsHandler.ListAgendas)
+			r.Post("/organisations/{id}/agendas", orgsHandler.CreateAgenda)
+			r.Patch("/org-agendas/{id}", orgsHandler.UpdateAgenda)
+			r.Delete("/org-agendas/{id}", orgsHandler.DeleteAgenda)
+			r.Get("/organisations/{id}/materials", orgsHandler.ListMaterials)
+			r.Post("/organisations/{id}/materials", orgsHandler.CreateMaterial)
+			r.Patch("/org-materials/{id}", orgsHandler.UpdateMaterial)
+			r.Delete("/org-materials/{id}", orgsHandler.DeleteMaterial)
+
+			r.Get("/uploads", uploadsHandler.List)
+			r.Post("/uploads", uploadsHandler.Create)
+			r.Get("/uploads/{id}", uploadsHandler.Get)
+			r.Patch("/uploads/{id}", uploadsHandler.Update)
+			r.Delete("/uploads/{id}", uploadsHandler.Delete)
+			r.Get("/uploads/{id}/stream", uploadsHandler.Stream)
+			r.Post("/uploads/{id}/link-task", uploadsHandler.LinkTask)
 		})
 	})
 

@@ -42,14 +42,14 @@ const RELEASES: ReleaseEntry[] = [
   },
   {
     version: 'v1.2.0-sprint3',
-    date: 'Terjadwal',
-    status: 'Tahap Berikutnya',
+    date: '2026-12-29',
+    status: 'Dirilis',
     title: 'Ruang Kuliah, Organisasi & Upload Berkas 25 MB',
     summary:
       'Jadwal mata kuliah & timetable 7 hari, paket UTS/UAS, bank soal & kunci jawaban, notulensi organisasi, serta preview streaming dokumen terotorisasi.',
     highlights: [
       'Migrasi 003_courses_orgs_uploads.sql beserta Foreign Key tasks ke courses & organisations.',
-      'Detail Mata Kuliah 5 tab, Organisasi 3 tab, upload 25 MB dengan auto-label tautan platform, dan panel Bank Soal & Berkas di Detail Tugas.',
+      'Detail Mata Kuliah 5 tab, Organisasi 3 tab, upload 25 MB dengan UploadProgressModal & auto-label tautan platform, Smart Media Renderer (/materials/:id), serta panel Bank Soal & Berkas di Detail Tugas.',
     ],
   },
 ];

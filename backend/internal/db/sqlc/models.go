@@ -96,3 +96,124 @@ type TaskChecklistItem struct {
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 }
+
+type Course struct {
+	ID         uuid.UUID   `json:"id"`
+	UserID     uuid.UUID   `json:"user_id"`
+	Title      string      `json:"title"`
+	Lecturer   *string     `json:"lecturer"`
+	DayOfWeek  string      `json:"day_of_week"`
+	StartTime  pgtype.Time `json:"start_time"`
+	EndTime    pgtype.Time `json:"end_time"`
+	Room       *string     `json:"room"`
+	ClassCode  *string     `json:"class_code"`
+	Notes      *string     `json:"notes"`
+	ColorHex   *string     `json:"color_hex"`
+	ArchivedAt *time.Time  `json:"archived_at"`
+	CreatedAt  time.Time   `json:"created_at"`
+	UpdatedAt  time.Time   `json:"updated_at"`
+	DeletedAt  *time.Time  `json:"deleted_at"`
+}
+
+type CourseExam struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	UserID      uuid.UUID  `json:"user_id"`
+	ExamType    string     `json:"exam_type"`
+	Title       string     `json:"title"`
+	ExamAt      *time.Time `json:"exam_at"`
+	Description *string    `json:"description"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	DeletedAt   *time.Time `json:"deleted_at"`
+}
+
+type Organisation struct {
+	ID          uuid.UUID  `json:"id"`
+	UserID      uuid.UUID  `json:"user_id"`
+	Name        string     `json:"name"`
+	Description *string    `json:"description"`
+	OrgType     string     `json:"org_type"`
+	ArchivedAt  *time.Time `json:"archived_at"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	DeletedAt   *time.Time `json:"deleted_at"`
+}
+
+type OrgAgenda struct {
+	ID          uuid.UUID   `json:"id"`
+	OrgID       uuid.UUID   `json:"org_id"`
+	UserID      uuid.UUID   `json:"user_id"`
+	Title       string      `json:"title"`
+	Description *string     `json:"description"`
+	AgendaDate  pgtype.Date `json:"agenda_date"`
+	StartTime   pgtype.Time `json:"start_time"`
+	EndTime     pgtype.Time `json:"end_time"`
+	Location    *string     `json:"location"`
+	AgendaType  string      `json:"agenda_type"`
+	Status      string      `json:"status"`
+	CreatedAt   time.Time   `json:"created_at"`
+	UpdatedAt   time.Time   `json:"updated_at"`
+	DeletedAt   *time.Time  `json:"deleted_at"`
+}
+
+type Upload struct {
+	ID               uuid.UUID     `json:"id"`
+	UserID           uuid.UUID     `json:"user_id"`
+	CourseID         uuid.NullUUID `json:"course_id"`
+	OrgID            uuid.NullUUID `json:"org_id"`
+	TaskID           uuid.NullUUID `json:"task_id"`
+	ExamID           uuid.NullUUID `json:"exam_id"`
+	UploadType       string        `json:"upload_type"`
+	Title            string        `json:"title"`
+	OriginalFilename *string       `json:"original_filename"`
+	StoragePath      *string       `json:"storage_path"`
+	LinkUrl          *string       `json:"link_url"`
+	Notes            *string       `json:"notes"`
+	ExtraLinks       []byte        `json:"extra_links"`
+	FileSize         int64         `json:"file_size"`
+	MimeType         *string       `json:"mime_type"`
+	CreatedAt        time.Time     `json:"created_at"`
+	UpdatedAt        time.Time     `json:"updated_at"`
+	DeletedAt        *time.Time    `json:"deleted_at"`
+}
+
+type OrgMaterial struct {
+	ID           uuid.UUID     `json:"id"`
+	OrgID        uuid.UUID     `json:"org_id"`
+	UserID       uuid.UUID     `json:"user_id"`
+	TaskID       uuid.NullUUID `json:"task_id"`
+	UploadID     uuid.NullUUID `json:"upload_id"`
+	Title        string        `json:"title"`
+	MaterialType string        `json:"material_type"`
+	MaterialDate pgtype.Date   `json:"material_date"`
+	Content      *string       `json:"content"`
+	LinkUrl      *string       `json:"link_url"`
+	CreatedAt    time.Time     `json:"created_at"`
+	UpdatedAt    time.Time     `json:"updated_at"`
+	DeletedAt    *time.Time    `json:"deleted_at"`
+}
+
+type StudyQuestion struct {
+	ID               uuid.UUID     `json:"id"`
+	UserID           uuid.UUID     `json:"user_id"`
+	CourseID         uuid.NullUUID `json:"course_id"`
+	OrgID            uuid.NullUUID `json:"org_id"`
+	TaskID           uuid.NullUUID `json:"task_id"`
+	ExamID           uuid.NullUUID `json:"exam_id"`
+	Title            string        `json:"title"`
+	QuestionText     *string       `json:"question_text"`
+	QuestionFilePath *string       `json:"question_file_path"`
+	QuestionFileName *string       `json:"question_file_name"`
+	QuestionLink     *string       `json:"question_link"`
+	AnswerText       *string       `json:"answer_text"`
+	AnswerFilePath   *string       `json:"answer_file_path"`
+	AnswerFileName   *string       `json:"answer_file_name"`
+	AnswerLink       *string       `json:"answer_link"`
+	Notes            *string       `json:"notes"`
+	SourceRef        *string       `json:"source_ref"`
+	Difficulty       string        `json:"difficulty"`
+	CreatedAt        time.Time     `json:"created_at"`
+	UpdatedAt        time.Time     `json:"updated_at"`
+	DeletedAt        *time.Time    `json:"deleted_at"`
+}

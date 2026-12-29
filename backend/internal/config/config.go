@@ -23,6 +23,8 @@ type Config struct {
 	SessionSecret      string
 	CSRFSecret         string
 	MigrationsDir      string
+	UploadDir          string
+	MaxUploadSizeMB    int64
 }
 
 // Load reads environment variables into a validated Config struct.
@@ -41,6 +43,8 @@ func Load() (*Config, error) {
 	}
 	demoAccountEnabled := parseBool(getEnv("DEMO_ACCOUNT_ENABLED", demoDefault))
 	migrationsDir := getEnv("MIGRATIONS_DIR", "./migrations")
+	uploadDir := getEnv("UPLOAD_DIR", "./storage/uploads")
+	maxUploadSizeMB := int64(parseInt32(getEnv("MAX_UPLOAD_SIZE_MB", "25"), 25))
 
 	dbMaxConns := parseInt32(getEnv("DB_MAX_CONNS", "5"), 5)
 	dbMinConns := parseInt32(getEnv("DB_MIN_CONNS", "1"), 1)
@@ -89,6 +93,8 @@ func Load() (*Config, error) {
 		SessionSecret:      sessionSecret,
 		CSRFSecret:         csrfSecret,
 		MigrationsDir:      migrationsDir,
+		UploadDir:          uploadDir,
+		MaxUploadSizeMB:    maxUploadSizeMB,
 	}, nil
 }
 

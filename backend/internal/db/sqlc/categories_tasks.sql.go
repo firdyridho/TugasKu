@@ -206,26 +206,30 @@ WHERE t.user_id = $1
       OR ($4::TEXT = 'uncategorized' AND t.category_id IS NULL)
       OR ($4::TEXT <> 'uncategorized' AND t.category_id::TEXT = $4)
   )
+  AND ($5::UUID IS NULL OR t.course_id = $5::UUID)
+  AND ($6::UUID IS NULL OR t.org_id = $6::UUID)
   AND (
-      $5::TEXT IS NULL
-      OR t.title ILIKE '%' || $5::TEXT || '%'
-      OR COALESCE(t.description, '') ILIKE '%' || $5::TEXT || '%'
+      $7::TEXT IS NULL
+      OR t.title ILIKE '%' || $7::TEXT || '%'
+      OR COALESCE(t.description, '') ILIKE '%' || $7::TEXT || '%'
   )
   AND (
-      $6::DATE IS NULL
-      OR t.due_date = $6::DATE
-      OR (t.due_at IS NOT NULL AND (t.due_at AT TIME ZONE COALESCE($7::TEXT, 'Asia/Jakarta'))::DATE = $6::DATE)
+      $8::DATE IS NULL
+      OR t.due_date = $8::DATE
+      OR (t.due_at IS NOT NULL AND (t.due_at AT TIME ZONE COALESCE($9::TEXT, 'Asia/Jakarta'))::DATE = $8::DATE)
   )
 `
 
 type CountTasksByUserParams struct {
-	UserID         uuid.UUID   `json:"user_id"`
-	ArchivedMode   *string     `json:"archived_mode"`
-	StatusFilter   *string     `json:"status_filter"`
-	CategoryFilter *string     `json:"category_filter"`
-	SearchQuery    *string     `json:"search_query"`
-	DueOn          pgtype.Date `json:"due_on"`
-	Tz             *string     `json:"tz"`
+	UserID         uuid.UUID     `json:"user_id"`
+	ArchivedMode   *string       `json:"archived_mode"`
+	StatusFilter   *string       `json:"status_filter"`
+	CategoryFilter *string       `json:"category_filter"`
+	CourseFilter   uuid.NullUUID `json:"course_filter"`
+	OrgFilter      uuid.NullUUID `json:"org_filter"`
+	SearchQuery    *string       `json:"search_query"`
+	DueOn          pgtype.Date   `json:"due_on"`
+	Tz             *string       `json:"tz"`
 }
 
 func (q *Queries) CountTasksByUser(ctx context.Context, arg CountTasksByUserParams) (int64, error) {
@@ -234,6 +238,8 @@ func (q *Queries) CountTasksByUser(ctx context.Context, arg CountTasksByUserPara
 		arg.ArchivedMode,
 		arg.StatusFilter,
 		arg.CategoryFilter,
+		arg.CourseFilter,
+		arg.OrgFilter,
 		arg.SearchQuery,
 		arg.DueOn,
 		arg.Tz,
@@ -561,6 +567,39 @@ func (q *Queries) GetCategoryByID(ctx context.Context, arg GetCategoryByIDParams
 	return i, err
 }
 
+const getCategoryBySlugOrNameForUser = `-- name: GetCategoryBySlugOrNameForUser :one
+SELECT id, user_id, name, slug, color_hex, is_default, archived_at, created_at, updated_at, deleted_at
+FROM categories
+WHERE user_id = $1
+  AND deleted_at IS NULL
+  AND archived_at IS NULL
+  AND (LOWER(COALESCE(slug, '')) = LOWER($2) OR LOWER(name) = LOWER($2))
+LIMIT 1
+`
+
+type GetCategoryBySlugOrNameForUserParams struct {
+	UserID uuid.UUID `json:"user_id"`
+	Slug   string    `json:"slug"`
+}
+
+func (q *Queries) GetCategoryBySlugOrNameForUser(ctx context.Context, arg GetCategoryBySlugOrNameForUserParams) (Category, error) {
+	row := q.db.QueryRow(ctx, getCategoryBySlugOrNameForUser, arg.UserID, arg.Slug)
+	var i Category
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Slug,
+		&i.ColorHex,
+		&i.IsDefault,
+		&i.ArchivedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const getChecklistItemByID = `-- name: GetChecklistItemByID :one
 SELECT ci.id, ci.task_id, ci.title, ci.is_completed, ci.position, ci.created_at, ci.updated_at
 FROM task_checklist_items ci
@@ -612,9 +651,15 @@ SELECT
     t.updated_at,
     t.deleted_at,
     c.name AS category_name,
-    c.color_hex AS category_color_hex
+    c.color_hex AS category_color_hex,
+    co.title AS course_title,
+    co.lecturer AS course_lecturer,
+    co.class_code AS course_class_code,
+    o.name AS org_name
 FROM tasks t
 LEFT JOIN categories c ON c.id = t.category_id AND c.deleted_at IS NULL
+LEFT JOIN courses co ON co.id = t.course_id AND co.deleted_at IS NULL
+LEFT JOIN organisations o ON o.id = t.org_id AND o.deleted_at IS NULL
 WHERE t.id = $1 AND t.user_id = $2 AND t.deleted_at IS NULL
 LIMIT 1
 `
@@ -647,6 +692,10 @@ type GetTaskByIDRow struct {
 	DeletedAt          *time.Time    `json:"deleted_at"`
 	CategoryName       *string       `json:"category_name"`
 	CategoryColorHex   *string       `json:"category_color_hex"`
+	CourseTitle        *string       `json:"course_title"`
+	CourseLecturer     *string       `json:"course_lecturer"`
+	CourseClassCode    *string       `json:"course_class_code"`
+	OrgName            *string       `json:"org_name"`
 }
 
 func (q *Queries) GetTaskByID(ctx context.Context, arg GetTaskByIDParams) (GetTaskByIDRow, error) {
@@ -675,6 +724,10 @@ func (q *Queries) GetTaskByID(ctx context.Context, arg GetTaskByIDParams) (GetTa
 		&i.DeletedAt,
 		&i.CategoryName,
 		&i.CategoryColorHex,
+		&i.CourseTitle,
+		&i.CourseLecturer,
+		&i.CourseClassCode,
+		&i.OrgName,
 	)
 	return i, err
 }
@@ -818,11 +871,19 @@ SELECT
     t.deleted_at,
     c.name AS category_name,
     c.color_hex AS category_color_hex,
+    co.title AS course_title,
+    co.lecturer AS course_lecturer,
+    co.class_code AS course_class_code,
+    o.name AS org_name,
     (SELECT COUNT(*)::BIGINT FROM task_checklist_items ci WHERE ci.task_id = t.id) AS checklist_total,
     (SELECT COUNT(*)::BIGINT FROM task_checklist_items ci WHERE ci.task_id = t.id AND ci.is_completed = TRUE) AS checklist_completed,
-    (SELECT COUNT(*)::BIGINT FROM task_work_sessions ws WHERE ws.task_id = t.id AND ws.status != 'cancelled') AS session_count
+    (SELECT COUNT(*)::BIGINT FROM task_work_sessions ws WHERE ws.task_id = t.id AND ws.status != 'cancelled') AS session_count,
+    (SELECT COUNT(*)::BIGINT FROM uploads u WHERE u.task_id = t.id AND u.deleted_at IS NULL) AS upload_count,
+    (SELECT COUNT(*)::BIGINT FROM study_questions sq WHERE sq.task_id = t.id AND sq.deleted_at IS NULL) AS question_count
 FROM tasks t
 LEFT JOIN categories c ON c.id = t.category_id AND c.deleted_at IS NULL
+LEFT JOIN courses co ON co.id = t.course_id AND co.deleted_at IS NULL
+LEFT JOIN organisations o ON o.id = t.org_id AND o.deleted_at IS NULL
 WHERE t.user_id = $1
   AND t.deleted_at IS NULL
   AND (
@@ -836,15 +897,17 @@ WHERE t.user_id = $1
       OR ($6::TEXT = 'uncategorized' AND t.category_id IS NULL)
       OR ($6::TEXT <> 'uncategorized' AND t.category_id::TEXT = $6)
   )
+  AND ($7::UUID IS NULL OR t.course_id = $7::UUID)
+  AND ($8::UUID IS NULL OR t.org_id = $8::UUID)
   AND (
-      $7::TEXT IS NULL
-      OR t.title ILIKE '%' || $7::TEXT || '%'
-      OR COALESCE(t.description, '') ILIKE '%' || $7::TEXT || '%'
+      $9::TEXT IS NULL
+      OR t.title ILIKE '%' || $9::TEXT || '%'
+      OR COALESCE(t.description, '') ILIKE '%' || $9::TEXT || '%'
   )
   AND (
-      $8::DATE IS NULL
-      OR t.due_date = $8::DATE
-      OR (t.due_at IS NOT NULL AND (t.due_at AT TIME ZONE COALESCE($9::TEXT, 'Asia/Jakarta'))::DATE = $8::DATE)
+      $10::DATE IS NULL
+      OR t.due_date = $10::DATE
+      OR (t.due_at IS NOT NULL AND (t.due_at AT TIME ZONE COALESCE($11::TEXT, 'Asia/Jakarta'))::DATE = $10::DATE)
   )
 ORDER BY
   CASE t.status
@@ -855,21 +918,23 @@ ORDER BY
     WHEN 'cancelled' THEN 5
     ELSE 6
   END,
-  COALESCE(t.due_at, (t.due_date::TIMESTAMP AT TIME ZONE COALESCE($9::TEXT, 'Asia/Jakarta')), '9999-12-31 23:59:59+00'::TIMESTAMPTZ) ASC,
+  COALESCE(t.due_at, (t.due_date::TIMESTAMP AT TIME ZONE COALESCE($11::TEXT, 'Asia/Jakarta')), '9999-12-31 23:59:59+00'::TIMESTAMPTZ) ASC,
   t.created_at DESC
 LIMIT $2 OFFSET $3
 `
 
 type ListTasksByUserParams struct {
-	UserID         uuid.UUID   `json:"user_id"`
-	Limit          int32       `json:"limit"`
-	Offset         int32       `json:"offset"`
-	ArchivedMode   *string     `json:"archived_mode"`
-	StatusFilter   *string     `json:"status_filter"`
-	CategoryFilter *string     `json:"category_filter"`
-	SearchQuery    *string     `json:"search_query"`
-	DueOn          pgtype.Date `json:"due_on"`
-	Tz             *string     `json:"tz"`
+	UserID         uuid.UUID     `json:"user_id"`
+	Limit          int32         `json:"limit"`
+	Offset         int32         `json:"offset"`
+	ArchivedMode   *string       `json:"archived_mode"`
+	StatusFilter   *string       `json:"status_filter"`
+	CategoryFilter *string       `json:"category_filter"`
+	CourseFilter   uuid.NullUUID `json:"course_filter"`
+	OrgFilter      uuid.NullUUID `json:"org_filter"`
+	SearchQuery    *string       `json:"search_query"`
+	DueOn          pgtype.Date   `json:"due_on"`
+	Tz             *string       `json:"tz"`
 }
 
 type ListTasksByUserRow struct {
@@ -895,9 +960,15 @@ type ListTasksByUserRow struct {
 	DeletedAt          *time.Time    `json:"deleted_at"`
 	CategoryName       *string       `json:"category_name"`
 	CategoryColorHex   *string       `json:"category_color_hex"`
+	CourseTitle        *string       `json:"course_title"`
+	CourseLecturer     *string       `json:"course_lecturer"`
+	CourseClassCode    *string       `json:"course_class_code"`
+	OrgName            *string       `json:"org_name"`
 	ChecklistTotal     int64         `json:"checklist_total"`
 	ChecklistCompleted int64         `json:"checklist_completed"`
 	SessionCount       int64         `json:"session_count"`
+	UploadCount        int64         `json:"upload_count"`
+	QuestionCount      int64         `json:"question_count"`
 }
 
 func (q *Queries) ListTasksByUser(ctx context.Context, arg ListTasksByUserParams) ([]ListTasksByUserRow, error) {
@@ -908,6 +979,8 @@ func (q *Queries) ListTasksByUser(ctx context.Context, arg ListTasksByUserParams
 		arg.ArchivedMode,
 		arg.StatusFilter,
 		arg.CategoryFilter,
+		arg.CourseFilter,
+		arg.OrgFilter,
 		arg.SearchQuery,
 		arg.DueOn,
 		arg.Tz,
@@ -942,9 +1015,15 @@ func (q *Queries) ListTasksByUser(ctx context.Context, arg ListTasksByUserParams
 			&i.DeletedAt,
 			&i.CategoryName,
 			&i.CategoryColorHex,
+			&i.CourseTitle,
+			&i.CourseLecturer,
+			&i.CourseClassCode,
+			&i.OrgName,
 			&i.ChecklistTotal,
 			&i.ChecklistCompleted,
 			&i.SessionCount,
+			&i.UploadCount,
+			&i.QuestionCount,
 		); err != nil {
 			return nil, err
 		}

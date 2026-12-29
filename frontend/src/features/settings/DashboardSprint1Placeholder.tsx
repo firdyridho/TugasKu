@@ -83,16 +83,27 @@ export function DashboardSprint1Placeholder() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Tahap Pembangunan Berikutnya</CardTitle>
+            <CardTitle className="text-base">Ruang Kuliah & Organisasi</CardTitle>
             <CardDescription>
-              Ruang Kuliah & Organisasi + Upload 25 MB (Sprint 3), Habit & Goals (Sprint 4), serta
-              Kalender + Grafik Dashboard (Sprint 5) akan ditambahkan bertahap.
+              Kelola jadwal 7 hari, paket UTS/UAS, bank soal & kunci jawaban, notulensi rapat,
+              serta unggahan materi hingga 25 MB.
             </CardDescription>
           </CardHeader>
-          <CardContent className="pt-2">
-            <span className="font-mono text-xs tabular-nums text-ink-secondary">
-              Sprint 2 aktif — Categories, Inbox, Tasks & Work Sessions
-            </span>
+          <CardContent className="flex flex-wrap items-center gap-4 pt-2 text-sm">
+            <Link
+              to="/courses"
+              className="inline-flex items-center gap-1 font-semibold text-burgundy hover:underline"
+            >
+              <span>Buka Kuliah</span>
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </Link>
+            <Link
+              to="/organisations"
+              className="inline-flex items-center gap-1 font-semibold text-burgundy hover:underline"
+            >
+              <span>Buka Organisasi</span>
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </Link>
           </CardContent>
         </Card>
       </div>
