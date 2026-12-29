@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/firdyridho/pleriva/backend/internal/db/sqlc"
+	"github.com/firdyridho/pleriva/backend/internal/modules/recurrence"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -59,9 +60,10 @@ type TaskDTO struct {
 	UpdatedAt          time.Time  `json:"updated_at"`
 	ChecklistTotal     int64      `json:"checklist_total"`
 	ChecklistCompleted int64      `json:"checklist_completed"`
-	SessionCount       int64      `json:"session_count"`
-	UploadCount        int64      `json:"upload_count"`
-	QuestionCount      int64      `json:"question_count"`
+	SessionCount       int64               `json:"session_count"`
+	UploadCount        int64               `json:"upload_count"`
+	QuestionCount      int64               `json:"question_count"`
+	RecurrenceRule     *recurrence.RuleDTO `json:"recurrence_rule,omitempty"`
 }
 
 type ChecklistItemDTO struct {
@@ -128,22 +130,24 @@ type CreateTaskRequest struct {
 	SubmissionLocation *string    `json:"submission_location"`
 	Priority           string     `json:"priority"`
 	Status             string     `json:"status"`
-	DueDate            *string    `json:"due_date"`
-	DueAt              *time.Time `json:"due_at"`
+	DueDate            *string               `json:"due_date"`
+	DueAt              *time.Time            `json:"due_at"`
+	Recurrence         *recurrence.RuleInput `json:"recurrence"`
 }
 
 type UpdateTaskRequest struct {
-	Title              Optional[string]    `json:"title"`
-	CategoryID         Optional[uuid.UUID] `json:"category_id"`
-	GoalID             Optional[uuid.UUID] `json:"goal_id"`
-	MilestoneID        Optional[uuid.UUID] `json:"milestone_id"`
-	Description        Optional[string]    `json:"description"`
-	Notes              Optional[string]    `json:"notes"`
-	SubmissionLocation Optional[string]    `json:"submission_location"`
-	Priority           Optional[string]    `json:"priority"`
-	Status             Optional[string]    `json:"status"`
-	DueDate            Optional[string]    `json:"due_date"`
-	DueAt              Optional[time.Time] `json:"due_at"`
+	Title              Optional[string]               `json:"title"`
+	CategoryID         Optional[uuid.UUID]            `json:"category_id"`
+	GoalID             Optional[uuid.UUID]            `json:"goal_id"`
+	MilestoneID        Optional[uuid.UUID]            `json:"milestone_id"`
+	Description        Optional[string]               `json:"description"`
+	Notes              Optional[string]               `json:"notes"`
+	SubmissionLocation Optional[string]               `json:"submission_location"`
+	Priority           Optional[string]               `json:"priority"`
+	Status             Optional[string]               `json:"status"`
+	DueDate            Optional[string]               `json:"due_date"`
+	DueAt              Optional[time.Time]            `json:"due_at"`
+	Recurrence         Optional[recurrence.RuleInput] `json:"recurrence"`
 }
 
 type ConvertToGoalRequest struct {

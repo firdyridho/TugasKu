@@ -4,14 +4,18 @@ import {
   Archive,
   ArchiveRestore,
   CalendarDays,
+  CalendarRange,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Circle,
   Clock3,
   ExternalLink,
+  Kanban,
+  List,
   ListChecks,
   Plus,
+  Repeat,
   Search,
   SlidersHorizontal,
   Trash2,
@@ -25,6 +29,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { SoftIncompleteBadge } from '@/components/common/SoftIncompleteBadge';
 import { QuickAddDialog } from '@/features/tasks/QuickAddDialog';
+import { TasksKanbanView } from '@/features/tasks/TasksKanbanView';
+import { TasksTimelineView } from '@/features/tasks/TasksTimelineView';
 import {
   buildWeekDays,
   extractValidHttpUrl,
@@ -51,6 +57,7 @@ import { ApiError } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 
 type FilterTab = 'active_all' | 'todo' | 'in_progress' | 'completed' | 'archived';
+type TasksViewMode = 'list' | 'kanban' | 'timeline';
 
 interface TasksPageProps {
   embedded?: boolean;
@@ -65,6 +72,7 @@ export function TasksPage({ embedded = false }: TasksPageProps) {
   const [filterTab, setFilterTab] = React.useState<FilterTab>('active_all');
   const [categoryFilter, setCategoryFilter] = React.useState<string>('');
   const [search, setSearch] = React.useState<string>('');
+  const [viewMode, setViewMode] = React.useState<TasksViewMode>('list');
   const [quickAddOpen, setQuickAddOpen] = React.useState(false);
   const [deleteTarget, setDeleteTarget] = React.useState<TaskDTO | null>(null);
 
@@ -143,10 +151,9 @@ export function TasksPage({ embedded = false }: TasksPageProps) {
     return map;
   }, [weekSummaryData?.days]);
 
-  const handleQuickCycle = async (task: TaskDTO) => {
-    const next = getNextQuickCycleStatus(task.status);
+  const handleChangeStatus = async (task: TaskDTO, targetStatus: TaskStatus) => {
     try {
-      if (next === 'completed') {
+      if (targetStatus === 'completed') {
         const res = await completeTask.mutateAsync(task.id);
         if (res.cancelled_future_sessions > 0) {
           toast.success(
@@ -156,11 +163,12 @@ export function TasksPage({ embedded = false }: TasksPageProps) {
           toast.success('Tugas ditandai selesai.');
         }
       } else if (task.status === 'completed') {
-        await reopenTask.mutateAsync({ id: task.id, status: next });
-        toast.success(`Tugas dibuka kembali (${getStatusLabel(next)}).`);
+        const reopenStatus = targetStatus === 'in_progress' ? 'in_progress' : 'todo';
+        await reopenTask.mutateAsync({ id: task.id, status: reopenStatus });
+        toast.success(`Tugas dibuka kembali (${getStatusLabel(reopenStatus)}).`);
       } else {
-        await updateTask.mutateAsync({ id: task.id, data: { status: next } });
-        toast.success(`Status diubah ke ${getStatusLabel(next)}.`);
+        await updateTask.mutateAsync({ id: task.id, data: { status: targetStatus } });
+        toast.success(`Status diubah ke ${getStatusLabel(targetStatus)}.`);
       }
     } catch (err) {
       if (err instanceof ApiError) {
@@ -169,6 +177,10 @@ export function TasksPage({ embedded = false }: TasksPageProps) {
         toast.error('Gagal memperbarui status tugas.');
       }
     }
+  };
+
+  const handleQuickCycle = async (task: TaskDTO) => {
+    await handleChangeStatus(task, getNextQuickCycleStatus(task.status));
   };
 
   const handleToggleArchive = async (task: TaskDTO) => {
@@ -367,8 +379,36 @@ export function TasksPage({ embedded = false }: TasksPageProps) {
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="relative w-full sm:w-64">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-subtle bg-surface p-0.5">
+              {(
+                [
+                  { id: 'list', label: 'List', icon: List },
+                  { id: 'kanban', label: 'Kanban', icon: Kanban },
+                  { id: 'timeline', label: 'Timeline', icon: CalendarRange },
+                ] as const
+              ).map((opt) => {
+                const VIcon = opt.icon;
+                const active = viewMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setViewMode(opt.id)}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
+                      active
+                        ? 'bg-burgundy text-[#FFFDF9]'
+                        : 'text-ink-secondary hover:text-ink',
+                    )}
+                  >
+                    <VIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="relative min-w-0 flex-1 sm:w-56 sm:flex-none">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-secondary"
                 strokeWidth={1.75}
@@ -439,7 +479,7 @@ export function TasksPage({ embedded = false }: TasksPageProps) {
         </div>
       </div>
 
-      {/* Compact List View */}
+      {/* Tasks Content by Active View Mode (List | Kanban | Timeline) */}
       {isLoading ? (
         <div className="space-y-2.5">
           <Skeleton className="h-16 w-full" />
@@ -462,6 +502,10 @@ export function TasksPage({ embedded = false }: TasksPageProps) {
             </Button>
           </CardContent>
         </Card>
+      ) : viewMode === 'kanban' ? (
+        <TasksKanbanView tasks={visibleTasks} onChangeStatus={handleChangeStatus} />
+      ) : viewMode === 'timeline' ? (
+        <TasksTimelineView tasks={visibleTasks} onQuickCycle={handleQuickCycle} />
       ) : (
         <div className="space-y-2">
           {visibleTasks.map((task) => {
@@ -537,6 +581,13 @@ export function TasksPage({ embedded = false }: TasksPageProps) {
                       {urgency && (
                         <Badge variant={urgency.tone} className="font-mono tabular-nums">
                           {urgency.label}
+                        </Badge>
+                      )}
+
+                      {task.recurrence_rule && (
+                        <Badge variant="outline" className="gap-1 text-burgundy">
+                          <Repeat className="h-3 w-3" strokeWidth={1.75} />
+                          <span>Berulang</span>
                         </Badge>
                       )}
 

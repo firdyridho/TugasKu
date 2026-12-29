@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from './client';
 import { DASHBOARD_QUERY_KEY } from './dashboard';
+import type { RecurrenceRuleDTO, RecurrenceRuleInput } from './recurrence';
 
 export type CalendarViewMode = 'day' | 'week' | 'month';
 
@@ -83,6 +84,9 @@ export interface CalendarItemDTO {
   category_name?: string | null;
   color_hex: string;
   href: string;
+  is_recurring?: boolean;
+  recurrence_rule_id?: string | null;
+  occurrence_date?: string | null;
 }
 
 export interface CalendarPreferencesDTO {
@@ -106,6 +110,7 @@ export interface PersonalEventDTO {
   end_at: string | null;
   created_at: string;
   updated_at: string;
+  recurrence_rule?: RecurrenceRuleDTO | null;
 }
 
 export interface CreatePersonalEventPayload {
@@ -117,6 +122,7 @@ export interface CreatePersonalEventPayload {
   event_date?: string | null;
   start_at?: string | null;
   end_at?: string | null;
+  recurrence?: RecurrenceRuleInput | null;
 }
 
 export type UpdatePersonalEventPayload = Partial<CreatePersonalEventPayload> & {

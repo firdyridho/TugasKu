@@ -10,6 +10,7 @@ import {
   MapPin,
   Pencil,
   Plus,
+  Repeat,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   type CalendarFilters,
+  type CalendarItemDTO,
   type CalendarViewMode,
   type PersonalEventDTO,
   useCalendarItems,
@@ -25,6 +27,7 @@ import {
 } from '@/lib/api/calendar';
 import { useCategories } from '@/lib/api/categories';
 import { PersonalEventModal } from './PersonalEventModal';
+import { RecurringActionDialog } from './RecurringActionDialog';
 
 const MONTH_NAMES_ID = [
   'Januari',
@@ -107,6 +110,7 @@ export function CalendarDailyDetailPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<PersonalEventDTO | null>(null);
+  const [recurringActionItem, setRecurringActionItem] = useState<CalendarItemDTO | null>(null);
 
   const activeCategory = useMemo(
     () => categories.find((c) => c.id === categoryIdParam) ?? null,
@@ -266,6 +270,12 @@ export function CalendarDailyDetailPage() {
                             {item.end_time ? ` – ${item.end_time}` : ''}
                           </span>
                           <span className="font-semibold text-ink">{item.title}</span>
+                          {item.is_recurring && (
+                            <Badge variant="outline" className="gap-1 text-[10px] text-burgundy">
+                              <Repeat className="h-2.5 w-2.5" strokeWidth={1.75} />
+                              Berulang
+                            </Badge>
+                          )}
                         </div>
                         {item.subtitle && (
                           <p className="text-xs text-ink-secondary">{item.subtitle}</p>
@@ -282,6 +292,18 @@ export function CalendarDailyDetailPage() {
                       </div>
 
                       <div className="flex shrink-0 items-center gap-1">
+                        {item.is_recurring && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 gap-1 px-2 text-xs"
+                            onClick={() => setRecurringActionItem(item)}
+                          >
+                            <Repeat className="h-3 w-3" />
+                            <span>Atur Seri</span>
+                          </Button>
+                        )}
                         {peObj ? (
                           <Button
                             type="button"
@@ -347,6 +369,12 @@ export function CalendarDailyDetailPage() {
                           <Badge variant="outline" className="text-[11px] capitalize">
                             {item.status.replace('_', ' ')}
                           </Badge>
+                          {item.is_recurring && (
+                            <Badge variant="outline" className="gap-1 text-[10px] text-burgundy">
+                              <Repeat className="h-2.5 w-2.5" strokeWidth={1.75} />
+                              Berulang
+                            </Badge>
+                          )}
                         </div>
                         {item.subtitle && (
                           <p className="text-xs text-ink-secondary">{item.subtitle}</p>
@@ -360,6 +388,18 @@ export function CalendarDailyDetailPage() {
                       </div>
 
                       <div className="flex shrink-0 items-center gap-1">
+                        {item.is_recurring && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 gap-1 px-2 text-xs"
+                            onClick={() => setRecurringActionItem(item)}
+                          >
+                            <Repeat className="h-3 w-3" />
+                            <span>Atur Seri</span>
+                          </Button>
+                        )}
                         {peObj ? (
                           <Button
                             type="button"
@@ -396,6 +436,14 @@ export function CalendarDailyDetailPage() {
         defaultDate={targetDate}
         defaultCategoryId={categoryIdParam || undefined}
         editingEvent={editingEvent}
+      />
+
+      <RecurringActionDialog
+        open={Boolean(recurringActionItem)}
+        onOpenChange={(open) => {
+          if (!open) setRecurringActionItem(null);
+        }}
+        item={recurringActionItem}
       />
     </div>
   );

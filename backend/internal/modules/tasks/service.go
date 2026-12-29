@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/firdyridho/pleriva/backend/internal/db/sqlc"
+	"github.com/firdyridho/pleriva/backend/internal/modules/recurrence"
 	"github.com/firdyridho/pleriva/backend/internal/shared/response"
 	uuidutil "github.com/firdyridho/pleriva/backend/internal/shared/uuid"
 	"github.com/google/uuid"
@@ -246,9 +247,23 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, f ListTasksFilter)
 		return nil, response.Meta{}, err
 	}
 
+	ruleByTask := make(map[uuid.UUID]*recurrence.RuleDTO)
+	if rules, errR := s.queries.ListRecurrenceRulesByUser(ctx, userID); errR == nil {
+		for _, r := range rules {
+			if r.TaskID.Valid {
+				dto := recurrence.ToRuleDTO(r)
+				ruleByTask[r.TaskID.UUID] = &dto
+			}
+		}
+	}
+
 	items := make([]TaskDTO, 0, len(rows))
 	for _, r := range rows {
-		items = append(items, TaskFromListRow(r))
+		dto := TaskFromListRow(r)
+		if rule, exists := ruleByTask[dto.ID]; exists {
+			dto.RecurrenceRule = rule
+		}
+		items = append(items, dto)
 	}
 
 	totalPages := 0
@@ -394,39 +409,88 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, req CreateTaskRe
 		return nil, &ValidationError{Fields: gmErrs}
 	}
 
+	if req.Recurrence != nil {
+		if !dueDate.Valid && req.DueAt == nil {
+			return nil, &ValidationError{
+				Fields: []response.FieldError{{Field: "recurrence", Message: "Tugas berulang wajib memiliki tanggal atau waktu tenggat sebagai dasar pengulangan."}},
+			}
+		}
+		_, _, _, _, _, _, _, rErrs := recurrence.ValidateAndNormalizeRuleInput(*req.Recurrence)
+		if len(rErrs) > 0 {
+			return nil, &ValidationError{Fields: rErrs}
+		}
+	}
+
 	taskID, err := uuidutil.NewV7()
 	if err != nil {
 		return nil, err
 	}
 
-	created, err := s.queries.CreateTask(ctx, sqlc.CreateTaskParams{
-		ID:                 taskID,
-		UserID:             userID,
-		CategoryID:         catID,
-		CourseID:           courseNull,
-		OrgID:              orgNull,
-		GoalID:             goalNull,
-		MilestoneID:        msNull,
-		Title:              strings.TrimSpace(req.Title),
-		Description:        sanitizeOptText(req.Description),
-		Notes:              sanitizeOptText(req.Notes),
-		SubmissionLocation: sanitizeOptText(req.SubmissionLocation),
-		Priority:           priority,
-		Status:             status,
-		DueDate:            dueDate,
-		DueAt:              req.DueAt,
-		CompletedAt:        completedAt,
-	})
-	if err != nil {
-		return nil, err
+	execCreate := func(q sqlc.Querier) (sqlc.Task, *recurrence.RuleDTO, error) {
+		created, errC := q.CreateTask(ctx, sqlc.CreateTaskParams{
+			ID:                 taskID,
+			UserID:             userID,
+			CategoryID:         catID,
+			CourseID:           courseNull,
+			OrgID:              orgNull,
+			GoalID:             goalNull,
+			MilestoneID:        msNull,
+			Title:              strings.TrimSpace(req.Title),
+			Description:        sanitizeOptText(req.Description),
+			Notes:              sanitizeOptText(req.Notes),
+			SubmissionLocation: sanitizeOptText(req.SubmissionLocation),
+			Priority:           priority,
+			Status:             status,
+			DueDate:            dueDate,
+			DueAt:              req.DueAt,
+			CompletedAt:        completedAt,
+		})
+		if errC != nil {
+			return sqlc.Task{}, nil, errC
+		}
+		var ruleDTO *recurrence.RuleDTO
+		if req.Recurrence != nil {
+			var errR error
+			ruleDTO, errR = recurrence.UpsertTaskRule(ctx, q, userID, created.ID, *req.Recurrence)
+			if errR != nil {
+				return sqlc.Task{}, nil, errR
+			}
+		}
+		return created, ruleDTO, nil
+	}
+
+	var created sqlc.Task
+	var createdRule *recurrence.RuleDTO
+	if s.pool != nil && req.Recurrence != nil {
+		tx, errTx := s.pool.Begin(ctx)
+		if errTx != nil {
+			return nil, errTx
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		var errExec error
+		created, createdRule, errExec = execCreate(sqlc.New(tx))
+		if errExec != nil {
+			return nil, errExec
+		}
+		if errCommit := tx.Commit(ctx); errCommit != nil {
+			return nil, errCommit
+		}
+	} else {
+		var errExec error
+		created, createdRule, errExec = execCreate(s.queries)
+		if errExec != nil {
+			return nil, errExec
+		}
 	}
 
 	row, err := s.queries.GetTaskByID(ctx, sqlc.GetTaskByIDParams{ID: created.ID, UserID: userID})
 	if err != nil {
 		dto := TaskFromModel(created, nil, nil, 0, 0, 0)
+		dto.RecurrenceRule = createdRule
 		return &dto, nil
 	}
 	dto := TaskFromGetRow(row)
+	dto.RecurrenceRule = createdRule
 	return &dto, nil
 }
 
@@ -488,6 +552,13 @@ func (s *Service) GetDetail(ctx context.Context, userID, taskID uuid.UUID) (*Tas
 		TaskID: uuid.NullUUID{UUID: taskID, Valid: true},
 	}); err == nil {
 		base.QuestionCount = questionCount
+	}
+	if r, err := s.queries.GetRecurrenceRuleByTaskID(ctx, sqlc.GetRecurrenceRuleByTaskIDParams{
+		TaskID: uuid.NullUUID{UUID: taskID, Valid: true},
+		UserID: userID,
+	}); err == nil {
+		dto := recurrence.ToRuleDTO(r)
+		base.RecurrenceRule = &dto
 	}
 
 	return &TaskDetailDTO{
@@ -620,44 +691,105 @@ func (s *Service) Update(ctx context.Context, userID, taskID uuid.UUID, req Upda
 	if dueDate.Valid && dueAt != nil {
 		errs = append(errs, response.FieldError{Field: "due_at", Message: "Pilih salah satu antara deadline tanggal saja (due_date) atau tanggal & jam (due_at)."})
 	}
+	if req.Recurrence.Set && req.Recurrence.Value != nil {
+		if !dueDate.Valid && dueAt == nil {
+			errs = append(errs, response.FieldError{Field: "recurrence", Message: "Tugas berulang wajib memiliki tanggal atau waktu tenggat sebagai dasar pengulangan."})
+		}
+		_, _, _, _, _, _, _, rErrs := recurrence.ValidateAndNormalizeRuleInput(*req.Recurrence.Value)
+		errs = append(errs, rErrs...)
+	}
 
 	if len(errs) > 0 {
 		return nil, &ValidationError{Fields: errs}
 	}
 
-	updated, err := s.queries.UpdateTask(ctx, sqlc.UpdateTaskParams{
-		ID:                 taskID,
-		UserID:             userID,
-		CategoryID:         categoryID,
-		GoalID:             goalNull,
-		MilestoneID:        msNull,
-		Title:              title,
-		Description:        description,
-		Notes:              notes,
-		SubmissionLocation: submissionLocation,
-		Priority:           priority,
-		Status:             status,
-		DueDate:            dueDate,
-		DueAt:              dueAt,
-		CompletedAt:        completedAt,
-	})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, ErrTaskNotFound
+	execUpdate := func(q sqlc.Querier) (sqlc.Task, *recurrence.RuleDTO, error) {
+		updated, errU := q.UpdateTask(ctx, sqlc.UpdateTaskParams{
+			ID:                 taskID,
+			UserID:             userID,
+			CategoryID:         categoryID,
+			GoalID:             goalNull,
+			MilestoneID:        msNull,
+			Title:              title,
+			Description:        description,
+			Notes:              notes,
+			SubmissionLocation: submissionLocation,
+			Priority:           priority,
+			Status:             status,
+			DueDate:            dueDate,
+			DueAt:              dueAt,
+			CompletedAt:        completedAt,
+		})
+		if errU != nil {
+			return sqlc.Task{}, nil, errU
 		}
-		return nil, err
+
+		var ruleDTO *recurrence.RuleDTO
+		if req.Recurrence.Set {
+			if req.Recurrence.Value == nil {
+				_, _ = q.SoftDeleteRecurrenceRuleByTaskID(ctx, sqlc.SoftDeleteRecurrenceRuleByTaskIDParams{
+					TaskID: uuid.NullUUID{UUID: taskID, Valid: true},
+					UserID: userID,
+				})
+			} else {
+				var errR error
+				ruleDTO, errR = recurrence.UpsertTaskRule(ctx, q, userID, taskID, *req.Recurrence.Value)
+				if errR != nil {
+					return sqlc.Task{}, nil, errR
+				}
+			}
+		} else if existingRule, errR := q.GetRecurrenceRuleByTaskID(ctx, sqlc.GetRecurrenceRuleByTaskIDParams{
+			TaskID: uuid.NullUUID{UUID: taskID, Valid: true},
+			UserID: userID,
+		}); errR == nil {
+			dto := recurrence.ToRuleDTO(existingRule)
+			ruleDTO = &dto
+		}
+
+		if req.Status.Set {
+			s.syncLinkedChecklistsOnTaskStatus(ctx, q, userID, taskID, status)
+		}
+		return updated, ruleDTO, nil
 	}
 
-	if req.Status.Set {
-		s.syncLinkedChecklistsOnTaskStatus(ctx, s.queries, userID, taskID, status)
+	var updated sqlc.Task
+	var ruleDTO *recurrence.RuleDTO
+	if s.pool != nil && req.Recurrence.Set {
+		tx, errTx := s.pool.Begin(ctx)
+		if errTx != nil {
+			return nil, errTx
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		var errExec error
+		updated, ruleDTO, errExec = execUpdate(sqlc.New(tx))
+		if errExec != nil {
+			if errors.Is(errExec, pgx.ErrNoRows) {
+				return nil, ErrTaskNotFound
+			}
+			return nil, errExec
+		}
+		if errCommit := tx.Commit(ctx); errCommit != nil {
+			return nil, errCommit
+		}
+	} else {
+		var errExec error
+		updated, ruleDTO, errExec = execUpdate(s.queries)
+		if errExec != nil {
+			if errors.Is(errExec, pgx.ErrNoRows) {
+				return nil, ErrTaskNotFound
+			}
+			return nil, errExec
+		}
 	}
 
 	row, err := s.queries.GetTaskByID(ctx, sqlc.GetTaskByIDParams{ID: updated.ID, UserID: userID})
 	if err != nil {
 		dto := TaskFromModel(updated, nil, nil, 0, 0, 0)
+		dto.RecurrenceRule = ruleDTO
 		return &dto, nil
 	}
 	dto := TaskFromGetRow(row)
+	dto.RecurrenceRule = ruleDTO
 	return &dto, nil
 }
 

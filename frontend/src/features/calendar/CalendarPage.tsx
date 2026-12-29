@@ -9,6 +9,7 @@ import {
   Layers,
   MapPin,
   Plus,
+  Repeat,
   RotateCcw,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -31,6 +32,7 @@ import {
 } from '@/lib/api/calendar';
 import { cn } from '@/lib/utils';
 import { PersonalEventModal } from './PersonalEventModal';
+import { RecurringActionDialog } from './RecurringActionDialog';
 
 const MONTH_NAMES_ID = [
   'Januari',
@@ -160,6 +162,7 @@ export function CalendarPage() {
 
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [personalModalOpen, setPersonalModalOpen] = useState(false);
+  const [recurringActionItem, setRecurringActionItem] = useState<CalendarItemDTO | null>(null);
 
   const savedFilters: CalendarFilters = useMemo(
     () => prefs?.saved_filters ?? {},
@@ -736,16 +739,29 @@ export function CalendarPage() {
                 );
                 return (
                   <div key={iso} className="space-y-1 border-r border-subtle p-1.5">
-                    {allDayItems.slice(0, 4).map((item) => (
-                      <Link
-                        key={item.id}
-                        to={item.href}
-                        className="block truncate rounded border-l-2 bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink hover:opacity-80"
-                        style={{ borderLeftColor: item.color_hex }}
-                      >
-                        {item.title}
-                      </Link>
-                    ))}
+                    {allDayItems.slice(0, 4).map((item) =>
+                      item.is_recurring ? (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setRecurringActionItem(item)}
+                          className="flex w-full items-center gap-1 truncate rounded border-l-2 bg-canvas px-1.5 py-0.5 text-left text-[11px] font-medium text-ink hover:opacity-80"
+                          style={{ borderLeftColor: item.color_hex }}
+                        >
+                          <Repeat className="h-2.5 w-2.5 shrink-0 text-burgundy" strokeWidth={1.75} />
+                          <span className="truncate">{item.title}</span>
+                        </button>
+                      ) : (
+                        <Link
+                          key={item.id}
+                          to={item.href}
+                          className="block truncate rounded border-l-2 bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink hover:opacity-80"
+                          style={{ borderLeftColor: item.color_hex }}
+                        >
+                          {item.title}
+                        </Link>
+                      ),
+                    )}
                     {allDayItems.length > 4 && (
                       <button
                         type="button"
@@ -790,7 +806,31 @@ export function CalendarPage() {
                       const topPx = ((startMins - 6 * 60) / 60) * 56;
                       const heightPx = Math.max(26, ((endMins - startMins) / 60) * 56);
 
-                      return (
+                      return item.is_recurring ? (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setRecurringActionItem(item)}
+                          style={{
+                            top: `${topPx}px`,
+                            height: `${heightPx}px`,
+                            borderLeftColor: item.color_hex,
+                            backgroundColor: `${item.color_hex}1E`,
+                          }}
+                          className="absolute left-1 right-1 overflow-hidden rounded-md border-l-4 px-1.5 py-1 text-left transition-opacity hover:opacity-90"
+                        >
+                          <p className="flex items-center gap-1 font-mono text-[10px] font-semibold tabular-nums text-ink">
+                            <Repeat className="h-2.5 w-2.5 shrink-0 text-burgundy" strokeWidth={1.75} />
+                            <span>
+                              {item.start_time}
+                              {item.end_time ? `–${item.end_time}` : ''}
+                            </span>
+                          </p>
+                          <p className="truncate text-[11px] font-semibold text-ink">
+                            {item.title}
+                          </p>
+                        </button>
+                      ) : (
                         <Link
                           key={item.id}
                           to={item.href}
@@ -843,48 +883,71 @@ export function CalendarPage() {
               </p>
             ) : (
               <div className="space-y-2.5">
-                {items.map((item) => (
-                  <Link
-                    key={item.id}
-                    to={item.href}
-                    className="flex items-start justify-between gap-3 rounded-lg border border-subtle bg-canvas/50 p-3.5 transition-colors hover:bg-canvas"
-                  >
-                    <div className="flex min-w-0 items-start gap-3">
-                      <span
-                        className="mt-1.5 h-3 w-3 shrink-0 rounded-full"
-                        style={{ backgroundColor: item.color_hex }}
-                      />
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-semibold tabular-nums text-burgundy">
-                            {item.is_all_day ? (
-                              'Seharian'
-                            ) : (
+                {items.map((item) => {
+                  const content = (
+                    <>
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span
+                          className="mt-1.5 h-3 w-3 shrink-0 rounded-full"
+                          style={{ backgroundColor: item.color_hex }}
+                        />
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-xs font-semibold tabular-nums text-burgundy">
+                              {item.is_all_day ? (
+                                'Seharian'
+                              ) : (
+                                <span className="inline-flex items-center gap-1">
+                                  <Clock className="h-3 w-3" />
+                                  {item.start_time}
+                                  {item.end_time ? ` – ${item.end_time}` : ''}
+                                </span>
+                              )}
+                            </span>
+                            <p className="font-semibold text-ink">{item.title}</p>
+                            {item.is_recurring && (
+                              <Badge variant="outline" className="gap-1 text-[10px] text-burgundy">
+                                <Repeat className="h-2.5 w-2.5" strokeWidth={1.75} />
+                                Berulang
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
+                            {item.subtitle && <span>{item.subtitle}</span>}
+                            {item.location && (
                               <span className="inline-flex items-center gap-1">
-                                <Clock className="h-3 w-3" />
-                                {item.start_time}
-                                {item.end_time ? ` – ${item.end_time}` : ''}
+                                <MapPin className="h-3 w-3" />
+                                {item.location}
                               </span>
                             )}
-                          </span>
-                          <p className="font-semibold text-ink">{item.title}</p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
-                          {item.subtitle && <span>{item.subtitle}</span>}
-                          {item.location && (
-                            <span className="inline-flex items-center gap-1">
-                              <MapPin className="h-3 w-3" />
-                              {item.location}
-                            </span>
-                          )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <Badge variant="outline" className="shrink-0 capitalize">
-                      {item.status.replace('_', ' ')}
-                    </Badge>
-                  </Link>
-                ))}
+                      <Badge variant="outline" className="shrink-0 capitalize">
+                        {item.status.replace('_', ' ')}
+                      </Badge>
+                    </>
+                  );
+
+                  return item.is_recurring ? (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setRecurringActionItem(item)}
+                      className="flex w-full items-start justify-between gap-3 rounded-lg border border-subtle bg-canvas/50 p-3.5 text-left transition-colors hover:bg-canvas"
+                    >
+                      {content}
+                    </button>
+                  ) : (
+                    <Link
+                      key={item.id}
+                      to={item.href}
+                      className="flex items-start justify-between gap-3 rounded-lg border border-subtle bg-canvas/50 p-3.5 transition-colors hover:bg-canvas"
+                    >
+                      {content}
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </CardContent>
@@ -896,6 +959,14 @@ export function CalendarPage() {
         onOpenChange={setPersonalModalOpen}
         defaultDate={anchorDateStr}
         defaultCategoryId={categoryId}
+      />
+
+      <RecurringActionDialog
+        open={Boolean(recurringActionItem)}
+        onOpenChange={(open) => {
+          if (!open) setRecurringActionItem(null);
+        }}
+        item={recurringActionItem}
       />
     </div>
   );

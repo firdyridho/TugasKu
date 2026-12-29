@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest, apiRequestWithMeta, type ApiMeta } from './client';
+import type { RecurrenceRuleDTO, RecurrenceRuleInput } from './recurrence';
 
 export type TaskPriority = 'low' | 'medium' | 'high';
 export type TaskStatus = 'inbox' | 'todo' | 'in_progress' | 'completed' | 'cancelled';
@@ -37,6 +38,7 @@ export interface TaskDTO {
   session_count: number;
   upload_count: number;
   question_count: number;
+  recurrence_rule?: RecurrenceRuleDTO | null;
 }
 
 export interface ChecklistItemDTO {
@@ -117,6 +119,7 @@ export interface CreateTaskPayload {
   status?: TaskStatus;
   due_date?: string | null;
   due_at?: string | null;
+  recurrence?: RecurrenceRuleInput | null;
 }
 
 export interface UpdateTaskPayload {
@@ -131,6 +134,7 @@ export interface UpdateTaskPayload {
   status?: TaskStatus;
   due_date?: string | null;
   due_at?: string | null;
+  recurrence?: RecurrenceRuleInput | null;
 }
 
 export const TASKS_QUERY_KEY = ['tasks'] as const;

@@ -20,8 +20,10 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { RecurrenceFields } from '@/components/common/RecurrenceFields';
 import { useCategories } from '@/lib/api/categories';
 import { useGoalDetail, useGoals } from '@/lib/api/goals';
+import { DEFAULT_RECURRENCE_INPUT, type RecurrenceRuleInput } from '@/lib/api/recurrence';
 import { useCreateTask, type TaskPriority } from '@/lib/api/tasks';
 import { ApiError } from '@/lib/api/client';
 
@@ -57,6 +59,8 @@ export function QuickAddDialog({
   const [dueDatetime, setDueDatetime] = React.useState('');
   const [submissionLocation, setSubmissionLocation] = React.useState('');
   const [description, setDescription] = React.useState('');
+  const [recurrenceEnabled, setRecurrenceEnabled] = React.useState(false);
+  const [recurrenceInput, setRecurrenceInput] = React.useState<RecurrenceRuleInput>(DEFAULT_RECURRENCE_INPUT);
 
   const { data: selectedGoalDetail } = useGoalDetail(
     goalId !== 'none' ? goalId : undefined,
@@ -76,6 +80,8 @@ export function QuickAddDialog({
       setDueDatetime('');
       setSubmissionLocation('');
       setDescription('');
+      setRecurrenceEnabled(false);
+      setRecurrenceInput(DEFAULT_RECURRENCE_INPUT);
     }
   }, [open, defaultMode, defaultDueDate]);
 
@@ -104,6 +110,10 @@ export function QuickAddDialog({
         due_at: parsedDueAt,
         submission_location: submissionLocation.trim() || null,
         description: description.trim() || null,
+        recurrence:
+          mode === 'todo' && recurrenceEnabled && (parsedDueDate || parsedDueAt)
+            ? recurrenceInput
+            : null,
       });
       toast.success(
         mode === 'inbox'
@@ -318,6 +328,15 @@ export function QuickAddDialog({
                   onChange={(e) => setDescription(e.target.value)}
                 />
               </div>
+
+              <RecurrenceFields
+                enabled={recurrenceEnabled}
+                onToggle={setRecurrenceEnabled}
+                value={recurrenceInput}
+                onChange={setRecurrenceInput}
+                disabled={deadlineMode === 'none' || (deadlineMode === 'date' ? !dueDate : !dueDatetime)}
+                disabledHint="Pilih tanggal atau waktu deadline di atas untuk mengaktifkan pengulangan."
+              />
             </>
           )}
 

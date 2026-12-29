@@ -3,6 +3,7 @@ package calendar
 import (
 	"time"
 
+	"github.com/firdyridho/pleriva/backend/internal/modules/recurrence"
 	"github.com/google/uuid"
 )
 
@@ -30,9 +31,12 @@ type CalendarItemDTO struct {
 	IsAllDay     bool       `json:"is_all_day"`
 	Status       string     `json:"status"`
 	CategoryID   *uuid.UUID `json:"category_id,omitempty"`
-	CategoryName *string    `json:"category_name,omitempty"`
-	ColorHex     string     `json:"color_hex"`
-	Href         string     `json:"href"`
+	CategoryName     *string    `json:"category_name,omitempty"`
+	ColorHex         string     `json:"color_hex"`
+	Href             string     `json:"href"`
+	IsRecurring      bool       `json:"is_recurring,omitempty"`
+	RecurrenceRuleID *uuid.UUID `json:"recurrence_rule_id,omitempty"`
+	OccurrenceDate   *string    `json:"occurrence_date,omitempty"`
 }
 
 type CalendarPreferencesDTO struct {
@@ -58,31 +62,34 @@ type PersonalEventDTO struct {
 	Location         *string    `json:"location"`
 	IsAllDay         bool       `json:"is_all_day"`
 	EventDate        *string    `json:"event_date"`
-	StartAt          *time.Time `json:"start_at"`
-	EndAt            *time.Time `json:"end_at"`
-	CreatedAt        time.Time  `json:"created_at"`
-	UpdatedAt        time.Time  `json:"updated_at"`
+	StartAt          *time.Time          `json:"start_at"`
+	EndAt            *time.Time          `json:"end_at"`
+	CreatedAt        time.Time           `json:"created_at"`
+	UpdatedAt        time.Time           `json:"updated_at"`
+	RecurrenceRule   *recurrence.RuleDTO `json:"recurrence_rule,omitempty"`
 }
 
 type CreatePersonalEventRequest struct {
-	Title       string     `json:"title"`
-	CategoryID  *uuid.UUID `json:"category_id"`
-	Description *string    `json:"description"`
-	Location    *string    `json:"location"`
-	IsAllDay    bool       `json:"is_all_day"`
-	EventDate   *string    `json:"event_date"`
-	StartAt     *string    `json:"start_at"`
-	EndAt       *string    `json:"end_at"`
+	Title       string                `json:"title"`
+	CategoryID  *uuid.UUID            `json:"category_id"`
+	Description *string               `json:"description"`
+	Location    *string               `json:"location"`
+	IsAllDay    bool                  `json:"is_all_day"`
+	EventDate   *string               `json:"event_date"`
+	StartAt     *string               `json:"start_at"`
+	EndAt       *string               `json:"end_at"`
+	Recurrence  *recurrence.RuleInput `json:"recurrence"`
 }
 
 type UpdatePersonalEventRequest struct {
-	Title       *string    `json:"title"`
-	CategoryID  *uuid.UUID `json:"category_id"`
-	ClearCat    bool       `json:"clear_category"`
-	Description *string    `json:"description"`
-	Location    *string    `json:"location"`
-	IsAllDay    *bool      `json:"is_all_day"`
-	EventDate   *string    `json:"event_date"`
-	StartAt     *string    `json:"start_at"`
-	EndAt       *string    `json:"end_at"`
+	Title      *string                              `json:"title"`
+	CategoryID *uuid.UUID                           `json:"category_id"`
+	ClearCat   bool                                 `json:"clear_category"`
+	Description *string                             `json:"description"`
+	Location   *string                              `json:"location"`
+	IsAllDay   *bool                                `json:"is_all_day"`
+	EventDate  *string                              `json:"event_date"`
+	StartAt    *string                              `json:"start_at"`
+	EndAt      *string                              `json:"end_at"`
+	Recurrence recurrence.Optional[recurrence.RuleInput] `json:"recurrence"`
 }
