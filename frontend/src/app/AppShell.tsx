@@ -277,8 +277,8 @@ function AppShellInner() {
         onFocus={handleSidebarFocus}
         onBlur={handleSidebarBlur}
         className={cn(
-          'fixed bottom-0 left-0 top-0 z-40 hidden flex-col border-r border-subtle bg-surface transition-[width,box-shadow] duration-200 ease-out motion-reduce:transition-none md:flex',
-          sidebarExpanded ? 'w-64 shadow-xl' : 'w-[72px]',
+          'fixed bottom-0 left-0 top-0 z-40 hidden flex-col border-r border-subtle bg-surface transition-[width] duration-200 ease-out motion-reduce:transition-none md:flex',
+          sidebarExpanded ? 'w-64' : 'w-[72px]',
         )}
       >
         <div className="flex h-16 shrink-0 items-center border-b border-subtle px-3">
@@ -397,18 +397,23 @@ function AppShellInner() {
         </div>
       </aside>
 
-      {/* Main Content (locked to md:pl-[72px] so hover-expand never shifts layout) */}
-      <div className="flex min-w-0 flex-1 flex-col md:pl-[72px]">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-subtle bg-surface px-4 md:px-8">
+      {/* Main Content (shifts automatically in sync with desktop sidebar width) */}
+      <div
+        className={cn(
+          'flex min-w-0 flex-1 flex-col transition-[padding-left] duration-200 ease-out motion-reduce:transition-none',
+          sidebarExpanded ? 'md:pl-64' : 'md:pl-[72px]',
+        )}
+      >
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-subtle bg-surface px-4 md:px-6 lg:px-8">
           <div className="flex items-center gap-3 md:hidden">
             <BrandLogo to="/dashboard" sizeClass="text-xl" />
           </div>
-          <div className="hidden items-center gap-2 text-xs text-ink-secondary md:flex">
-            <Calendar className="h-3.5 w-3.5" strokeWidth={1.75} />
-            <span>{todayFormatted}</span>
+          <div className="hidden min-w-0 items-center gap-2 text-xs text-ink-secondary md:flex">
+            <Calendar className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+            <span className="truncate">{todayFormatted}</span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {/* Quick Add (+) */}
             <Button
               type="button"
@@ -465,7 +470,7 @@ function AppShellInner() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-[calc(8rem+env(safe-area-inset-bottom))] md:px-8 md:py-8 md:pb-10">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-[calc(8rem+env(safe-area-inset-bottom))] md:px-6 md:py-8 md:pb-10 lg:px-8">
           <Outlet />
         </main>
       </div>
