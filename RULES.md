@@ -1,6 +1,6 @@
 # PLERIVA — AI AGENT RULES (WAJIB DIPATUHI)
 
-Aturan ini berlaku mutlak bagi **Antigravity AI Agent** dan seluruh asisten AI yang bekerja di repositori ini. Baca bersama `docs/Pleriva_PRD_v1.0.md` dan `docs/ERD.md` sebelum menulis kode apa pun.
+Aturan ini berlaku mutlak bagi **Antigravity AI Agent** dan seluruh asisten AI yang bekerja di repositori ini. Baca bersama `docs/Pleriva_PRD_v1.1.md` dan `docs/ERD.md` sebelum menulis kode apa pun.
 
 ## 1. Aturan Git & Branching (KRITIS) 
 
@@ -94,6 +94,6 @@ Aturan ini berlaku mutlak bagi **Antigravity AI Agent** dan seluruh asisten AI y
 
 1. Sebelum menulis kode di setiap sprint, tampilkan terlebih dahulu **rencana file yang akan dibuat/diubah** secara ringkas.
 
-2. Jika menemukan ketidaksesuaian atau detail yang belum jelas, **tanyakan terlebih dahulu** — jangan mengarang fitur, status, atau skema tabel di luar `docs/Pleriva_PRD_v1.0.md`.
+2. Jika menemukan ketidaksesuaian atau detail yang belum jelas, **tanyakan terlebih dahulu** — jangan mengarang fitur, status, atau skema tabel di luar `docs/Pleriva_PRD_v1.1.md`.
 
 3. Setelah menyelesaikan satu sprint, jalankan pengecekan build/test (`go test ./...`, `npm run build`, dan cek migrasi Goose) sebelum melapor selesai.
