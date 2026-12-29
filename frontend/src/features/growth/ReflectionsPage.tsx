@@ -328,30 +328,34 @@ export function ReflectionsPage() {
   };
 
   const managedTemplates = showArchivedTemplates ? allTemplates : activeTemplates;
+  const launcherGridClass =
+    activeTemplates.length <= 1
+      ? 'grid gap-3 sm:grid-cols-2'
+      : 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3';
 
   return (
     <div className="space-y-6">
       {/* Header Editorial */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0 flex-1 space-y-1">
           <p className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
             My Growth
           </p>
           <h1 className="font-display text-3xl tracking-tight text-ink sm:text-4xl">
             Ruang Refleksi
           </h1>
-          <p className="max-w-2xl text-sm text-ink-secondary">
+          <p className="max-w-xl text-sm text-ink-secondary">
             Tinjau langkahmu dengan tenang dan jujur pada diri sendiri. Setiap catatan bersifat privat
             dan tersimpan otomatis saat kamu menulis.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="gap-1.5"
+            className="gap-1.5 whitespace-nowrap"
             onClick={() => setManageTemplatesOpen(true)}
           >
             <SlidersHorizontal className="h-4 w-4" strokeWidth={1.75} />
@@ -361,7 +365,7 @@ export function ReflectionsPage() {
             type="button"
             variant="outline"
             size="sm"
-            className="gap-1.5"
+            className="gap-1.5 whitespace-nowrap"
             onClick={() => openStartDialog(null, 'freeform')}
           >
             <Plus className="h-4 w-4" strokeWidth={1.75} />
@@ -370,7 +374,7 @@ export function ReflectionsPage() {
           <Button
             type="button"
             size="sm"
-            className="gap-1.5"
+            className="gap-1.5 whitespace-nowrap"
             disabled={createEntry.isPending || loadingTemplates}
             onClick={handleQuickSSCC}
           >
@@ -383,23 +387,21 @@ export function ReflectionsPage() {
       {/* Template Quick Launcher */}
       <Card>
         <CardHeader className="pb-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle className="text-base">Pilih Kerangka Refleksi</CardTitle>
-              <CardDescription>
-                Mulai langsung dengan metode SSCC, template kustom milikmu, atau kanvas bebas.
-              </CardDescription>
-            </div>
+          <div>
+            <CardTitle className="text-base">Pilih Kerangka Refleksi</CardTitle>
+            <CardDescription>
+              Mulai langsung dengan metode SSCC, template kustom milikmu, atau kanvas bebas.
+            </CardDescription>
           </div>
         </CardHeader>
         <CardContent>
           {loadingTemplates ? (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <Skeleton className="h-24 w-full" />
               <Skeleton className="h-24 w-full" />
             </div>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className={launcherGridClass}>
               {activeTemplates.map((tpl) => (
                 <button
                   key={tpl.id}
@@ -416,7 +418,7 @@ export function ReflectionsPage() {
                         </Badge>
                       )}
                     </div>
-                    <p className="line-clamp-2 text-xs text-ink-secondary">
+                    <p className="line-clamp-2 text-xs leading-relaxed text-ink-secondary">
                       {tpl.description || `${tpl.prompts.length} pertanyaan terpandu`}
                     </p>
                   </div>
@@ -441,7 +443,7 @@ export function ReflectionsPage() {
                     <span className="text-sm font-semibold text-ink">Catatan Bebas</span>
                     <FileText className="h-4 w-4 text-ink-secondary" strokeWidth={1.75} />
                   </div>
-                  <p className="text-xs text-ink-secondary">
+                  <p className="text-xs leading-relaxed text-ink-secondary">
                     Tulis refleksi tanpa struktur pertanyaan — cocok untuk mencurahkan pikiran harian.
                   </p>
                 </div>
@@ -458,33 +460,52 @@ export function ReflectionsPage() {
 
       {/* Filter & Search Bar */}
       <div className="space-y-3">
-        <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
-          {(['all', ...REFLECTION_PERIOD_OPTIONS.map((o) => o.value)] as const).map((val) => {
-            const active = periodFilter === val;
-            const label = val === 'all' ? 'Semua Periode' : PERIOD_LABEL_MAP[val];
-            return (
-              <button
-                key={val}
-                type="button"
-                onClick={() => {
-                  setPeriodFilter(val);
-                  setPage(1);
-                }}
-                className={cn(
-                  'shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
-                  active
-                    ? 'border-burgundy bg-burgundy text-[#FFFDF9]'
-                    : 'border-subtle bg-surface text-ink-secondary hover:bg-canvas hover:text-ink',
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+            {(['all', ...REFLECTION_PERIOD_OPTIONS.map((o) => o.value)] as const).map((val) => {
+              const active = periodFilter === val;
+              const label = val === 'all' ? 'Semua Periode' : PERIOD_LABEL_MAP[val];
+              return (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => {
+                    setPeriodFilter(val);
+                    setPage(1);
+                  }}
+                  className={cn(
+                    'shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
+                    active
+                      ? 'border-burgundy bg-burgundy text-[#FFFDF9]'
+                      : 'border-subtle bg-surface text-ink-secondary hover:bg-canvas hover:text-ink',
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex shrink-0 items-center justify-between gap-3 self-start rounded-full border border-subtle bg-surface px-3.5 py-1.5 sm:self-auto">
+            <Label
+              htmlFor="show-archived-reflections"
+              className="cursor-pointer whitespace-nowrap text-xs font-medium text-ink-secondary"
+            >
+              Tampilkan Arsip
+            </Label>
+            <Switch
+              id="show-archived-reflections"
+              checked={showArchived}
+              onCheckedChange={(checked) => {
+                setShowArchived(checked);
+                setPage(1);
+              }}
+            />
+          </div>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-12">
-          <div className="relative md:col-span-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="relative lg:col-span-5">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-secondary"
               strokeWidth={1.75}
@@ -500,7 +521,7 @@ export function ReflectionsPage() {
             />
           </div>
 
-          <div className="md:col-span-3">
+          <div className="lg:col-span-3">
             <Select
               value={templateFilter}
               onValueChange={(v) => {
@@ -508,7 +529,7 @@ export function ReflectionsPage() {
                 setPage(1);
               }}
             >
-              <SelectTrigger>
+              <SelectTrigger className="h-11">
                 <SelectValue placeholder="Semua Template" />
               </SelectTrigger>
               <SelectContent>
@@ -522,7 +543,7 @@ export function ReflectionsPage() {
             </Select>
           </div>
 
-          <div className="flex items-center gap-2 md:col-span-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:col-span-2 lg:col-span-4">
             <Input
               type="date"
               aria-label="Dari tanggal"
@@ -531,9 +552,9 @@ export function ReflectionsPage() {
                 setStartDate(e.target.value);
                 setPage(1);
               }}
-              className="font-mono text-xs tabular-nums"
+              className="min-w-0 px-2.5 font-mono text-xs tabular-nums"
             />
-            <span className="text-xs text-ink-secondary">-</span>
+            <span className="shrink-0 text-xs text-ink-secondary">-</span>
             <Input
               type="date"
               aria-label="Sampai tanggal"
@@ -542,21 +563,7 @@ export function ReflectionsPage() {
                 setEndDate(e.target.value);
                 setPage(1);
               }}
-              className="font-mono text-xs tabular-nums"
-            />
-          </div>
-
-          <div className="flex items-center justify-between rounded-lg border border-subtle bg-surface px-3 py-2 md:col-span-2">
-            <Label htmlFor="show-archived-reflections" className="cursor-pointer text-xs text-ink-secondary">
-              Arsip
-            </Label>
-            <Switch
-              id="show-archived-reflections"
-              checked={showArchived}
-              onCheckedChange={(checked) => {
-                setShowArchived(checked);
-                setPage(1);
-              }}
+              className="min-w-0 px-2.5 font-mono text-xs tabular-nums"
             />
           </div>
         </div>
@@ -572,7 +579,7 @@ export function ReflectionsPage() {
         </div>
       ) : entries.length === 0 ? (
         <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+          <CardContent className="flex flex-col items-center justify-center py-10 text-center">
             <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-burgundy/[0.1] text-burgundy">
               <BookMarked className="h-5 w-5" strokeWidth={1.75} />
             </div>
