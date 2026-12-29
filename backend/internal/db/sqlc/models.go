@@ -409,3 +409,16 @@ type ReflectionEntry struct {
 	UpdatedAt  time.Time     `json:"updated_at"`
 	DeletedAt  *time.Time    `json:"deleted_at"`
 }
+
+type PersonalNote struct {
+	ID            uuid.UUID     `json:"id"`
+	UserID        uuid.UUID     `json:"user_id"`
+	CategoryID    uuid.NullUUID `json:"category_id"`
+	Title         string        `json:"title"`
+	ContentBlocks []byte        `json:"content_blocks"`
+	IsPinned      bool          `json:"is_pinned"`
+	ArchivedAt    *time.Time    `json:"archived_at"`
+	CreatedAt     time.Time     `json:"created_at"`
+	UpdatedAt     time.Time     `json:"updated_at"`
+	DeletedAt     *time.Time    `json:"deleted_at"`
+}

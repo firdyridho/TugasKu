@@ -25,6 +25,7 @@ import (
 	"github.com/firdyridho/pleriva/backend/internal/modules/habits"
 	"github.com/firdyridho/pleriva/backend/internal/modules/health"
 	"github.com/firdyridho/pleriva/backend/internal/modules/monthly"
+	"github.com/firdyridho/pleriva/backend/internal/modules/notes"
 	"github.com/firdyridho/pleriva/backend/internal/modules/organisations"
 	"github.com/firdyridho/pleriva/backend/internal/modules/questions"
 	"github.com/firdyridho/pleriva/backend/internal/modules/reflections"
@@ -102,6 +103,8 @@ func main() {
 	aiHandler := ai.NewHandler(aiService)
 	reflectionsService := reflections.NewService(queries)
 	reflectionsHandler := reflections.NewHandler(reflectionsService)
+	notesService := notes.NewService(queries)
+	notesHandler := notes.NewHandler(notesService)
 
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
@@ -271,6 +274,13 @@ func main() {
 			r.Patch("/reflections/{id}", reflectionsHandler.UpdateEntry)
 			r.Patch("/reflections/{id}/archive", reflectionsHandler.ArchiveEntry)
 			r.Delete("/reflections/{id}", reflectionsHandler.DeleteEntry)
+
+			r.Get("/notes", notesHandler.List)
+			r.Post("/notes", notesHandler.Create)
+			r.Get("/notes/{id}", notesHandler.Get)
+			r.Patch("/notes/{id}", notesHandler.Update)
+			r.Patch("/notes/{id}/archive", notesHandler.Archive)
+			r.Delete("/notes/{id}", notesHandler.Delete)
 		})
 	})
 
