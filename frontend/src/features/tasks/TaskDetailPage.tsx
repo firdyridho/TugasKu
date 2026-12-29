@@ -34,6 +34,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { RecurrenceFields } from '@/components/common/RecurrenceFields';
 import { SoftIncompleteBadge } from '@/components/common/SoftIncompleteBadge';
 import { TaskAttachmentsPanel } from '@/features/tasks/TaskAttachmentsPanel';
 import {
@@ -46,6 +47,11 @@ import {
 } from '@/features/tasks/taskUtils';
 import { useCategories } from '@/lib/api/categories';
 import { useGoalDetail, useGoals } from '@/lib/api/goals';
+import {
+  DEFAULT_RECURRENCE_INPUT,
+  formatRecurrenceSummary,
+  type RecurrenceRuleInput,
+} from '@/lib/api/recurrence';
 import {
   useArchiveTask,
   useCompleteTask,
@@ -107,6 +113,8 @@ export function TaskDetailPage() {
   const [sessionEnd, setSessionEnd] = React.useState('');
   const [sessionNotes, setSessionNotes] = React.useState('');
   const [overlapWarnings, setOverlapWarnings] = React.useState<OverlapWarningDTO[]>([]);
+  const [recurrenceEnabled, setRecurrenceEnabled] = React.useState(false);
+  const [recurrenceInput, setRecurrenceInput] = React.useState<RecurrenceRuleInput>(DEFAULT_RECURRENCE_INPUT);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
 
   React.useEffect(() => {
@@ -128,6 +136,22 @@ export function TaskDetailPage() {
       setDeadlineMode('none');
       setDueDate('');
       setDueDatetime('');
+    }
+
+    if (task.recurrence_rule) {
+      setRecurrenceEnabled(true);
+      setRecurrenceInput({
+        frequency: task.recurrence_rule.frequency,
+        interval_count: task.recurrence_rule.interval_count,
+        weekdays: task.recurrence_rule.weekdays,
+        day_of_month: task.recurrence_rule.day_of_month ?? null,
+        end_type: task.recurrence_rule.end_type,
+        until_date: task.recurrence_rule.until_date ?? null,
+        max_occurrences: task.recurrence_rule.max_occurrences ?? null,
+      });
+    } else {
+      setRecurrenceEnabled(false);
+      setRecurrenceInput(DEFAULT_RECURRENCE_INPUT);
     }
   }, [task]);
 
@@ -257,9 +281,14 @@ export function TaskDetailPage() {
     try {
       await updateTask.mutateAsync({
         id: task.id,
-        data: { due_date: payloadDate, due_at: payloadAt },
+        data: {
+          due_date: payloadDate,
+          due_at: payloadAt,
+          recurrence:
+            recurrenceEnabled && (payloadDate || payloadAt) ? recurrenceInput : null,
+        },
       });
-      toast.success('Deadline diperbarui.');
+      toast.success('Deadline & pengaturan pengulangan diperbarui.');
     } catch (err) {
       if (err instanceof ApiError) toast.error(err.message);
       else toast.error('Gagal memperbarui deadline.');
@@ -777,6 +806,21 @@ export function TaskDetailPage() {
                 />
               )}
 
+              <RecurrenceFields
+                enabled={recurrenceEnabled}
+                onToggle={setRecurrenceEnabled}
+                value={recurrenceInput}
+                onChange={setRecurrenceInput}
+                disabled={deadlineMode === 'none' || (deadlineMode === 'date' ? !dueDate : !dueDatetime)}
+                disabledHint="Atur tanggal/waktu deadline di atas agar pengulangan dapat disimpan."
+              />
+
+              {task.recurrence_rule && (
+                <p className="font-mono text-[11px] tabular-nums text-burgundy">
+                  Aktif: {formatRecurrenceSummary(task.recurrence_rule)}
+                </p>
+              )}
+
               <Button
                 type="button"
                 size="sm"
@@ -785,7 +829,7 @@ export function TaskDetailPage() {
                 onClick={() => void handleSaveDeadline()}
               >
                 <Save className="h-3.5 w-3.5" strokeWidth={1.75} />
-                <span>Simpan Deadline</span>
+                <span>Simpan Deadline &amp; Pengulangan</span>
               </Button>
             </CardContent>
           </Card>

@@ -422,3 +422,36 @@ type PersonalNote struct {
 	UpdatedAt     time.Time     `json:"updated_at"`
 	DeletedAt     *time.Time    `json:"deleted_at"`
 }
+
+type RecurrenceRule struct {
+	ID              uuid.UUID     `json:"id"`
+	UserID          uuid.UUID     `json:"user_id"`
+	TaskID          uuid.NullUUID `json:"task_id"`
+	PersonalEventID uuid.NullUUID `json:"personal_event_id"`
+	Frequency       string        `json:"frequency"`
+	IntervalCount   int32         `json:"interval_count"`
+	Weekdays        []byte        `json:"weekdays"`
+	DayOfMonth      *int16        `json:"day_of_month"`
+	EndType         string        `json:"end_type"`
+	UntilDate       pgtype.Date   `json:"until_date"`
+	MaxOccurrences  *int32        `json:"max_occurrences"`
+	CreatedAt       time.Time     `json:"created_at"`
+	UpdatedAt       time.Time     `json:"updated_at"`
+	DeletedAt       *time.Time    `json:"deleted_at"`
+}
+
+type RecurrenceException struct {
+	ID              uuid.UUID   `json:"id"`
+	RuleID          uuid.UUID   `json:"rule_id"`
+	UserID          uuid.UUID   `json:"user_id"`
+	OccurrenceDate  pgtype.Date `json:"occurrence_date"`
+	ExceptionType   string      `json:"exception_type"`
+	OverrideTitle   *string     `json:"override_title"`
+	OverrideDate    pgtype.Date `json:"override_date"`
+	OverrideStartAt *time.Time  `json:"override_start_at"`
+	OverrideEndAt   *time.Time  `json:"override_end_at"`
+	OverrideStatus  *string     `json:"override_status"`
+	Notes           *string     `json:"notes"`
+	CreatedAt       time.Time   `json:"created_at"`
+	UpdatedAt       time.Time   `json:"updated_at"`
+}

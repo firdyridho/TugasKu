@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/firdyridho/pleriva/backend/internal/db/sqlc"
+	"github.com/firdyridho/pleriva/backend/internal/modules/recurrence"
 	"github.com/firdyridho/pleriva/backend/internal/shared/response"
 	uuidutil "github.com/firdyridho/pleriva/backend/internal/shared/uuid"
 	"github.com/google/uuid"
@@ -315,9 +316,22 @@ func (s *Service) ListPersonalEvents(ctx context.Context, userID uuid.UUID, star
 	if err != nil {
 		return nil, err
 	}
+	ruleByEvent := make(map[uuid.UUID]*recurrence.RuleDTO)
+	if rules, errR := s.queries.ListRecurrenceRulesByUser(ctx, userID); errR == nil {
+		for _, r := range rules {
+			if r.PersonalEventID.Valid {
+				dto := recurrence.ToRuleDTO(r)
+				ruleByEvent[r.PersonalEventID.UUID] = &dto
+			}
+		}
+	}
 	out := make([]PersonalEventDTO, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, personalEventToDTO(r))
+		dto := personalEventToDTO(r)
+		if rule, ok := ruleByEvent[dto.ID]; ok {
+			dto.RecurrenceRule = rule
+		}
+		out = append(out, dto)
 	}
 	return out, nil
 }
@@ -341,6 +355,10 @@ func (s *Service) CreatePersonalEvent(ctx context.Context, userID uuid.UUID, req
 	if catErr != nil {
 		errs = append(errs, *catErr)
 	}
+	if req.Recurrence != nil {
+		_, _, _, _, _, _, _, rErrs := recurrence.ValidateAndNormalizeRuleInput(*req.Recurrence)
+		errs = append(errs, rErrs...)
+	}
 	if len(errs) > 0 {
 		return nil, &ValidationError{Fields: errs}
 	}
@@ -350,19 +368,48 @@ func (s *Service) CreatePersonalEvent(ctx context.Context, userID uuid.UUID, req
 		return nil, err
 	}
 
-	if _, err := s.queries.CreatePersonalEvent(ctx, sqlc.CreatePersonalEventParams{
-		ID:          id,
-		UserID:      userID,
-		CategoryID:  catID,
-		Title:       title,
-		Description: sanitizeOptText(req.Description),
-		Location:    sanitizeOptText(req.Location),
-		IsAllDay:    req.IsAllDay,
-		EventDate:   pgDate,
-		StartAt:     startAt,
-		EndAt:       endAt,
-	}); err != nil {
-		return nil, err
+	var ruleDTO *recurrence.RuleDTO
+	execCreate := func(q sqlc.Querier) error {
+		if _, errC := q.CreatePersonalEvent(ctx, sqlc.CreatePersonalEventParams{
+			ID:          id,
+			UserID:      userID,
+			CategoryID:  catID,
+			Title:       title,
+			Description: sanitizeOptText(req.Description),
+			Location:    sanitizeOptText(req.Location),
+			IsAllDay:    req.IsAllDay,
+			EventDate:   pgDate,
+			StartAt:     startAt,
+			EndAt:       endAt,
+		}); errC != nil {
+			return errC
+		}
+		if req.Recurrence != nil {
+			var errR error
+			ruleDTO, errR = recurrence.UpsertPersonalEventRule(ctx, q, userID, id, *req.Recurrence)
+			if errR != nil {
+				return errR
+			}
+		}
+		return nil
+	}
+
+	if s.pool != nil && req.Recurrence != nil {
+		tx, errTx := s.pool.Begin(ctx)
+		if errTx != nil {
+			return nil, errTx
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		if errExec := execCreate(sqlc.New(tx)); errExec != nil {
+			return nil, errExec
+		}
+		if errCommit := tx.Commit(ctx); errCommit != nil {
+			return nil, errCommit
+		}
+	} else {
+		if errExec := execCreate(s.queries); errExec != nil {
+			return nil, errExec
+		}
 	}
 
 	row, err := s.queries.GetPersonalEventByID(ctx, sqlc.GetPersonalEventByIDParams{ID: id, UserID: userID})
@@ -370,6 +417,7 @@ func (s *Service) CreatePersonalEvent(ctx context.Context, userID uuid.UUID, req
 		return nil, err
 	}
 	dto := personalEventToDTO(row)
+	dto.RecurrenceRule = ruleDTO
 	return &dto, nil
 }
 
@@ -446,23 +494,69 @@ func (s *Service) UpdatePersonalEvent(ctx context.Context, userID, eventID uuid.
 
 	pgDate, startAt, endAt, timingErrs := ValidatePersonalEventTiming(isAllDay, eventDateStr, startAtStr, endAtStr)
 	errs = append(errs, timingErrs...)
+	if req.Recurrence.Set && req.Recurrence.Value != nil {
+		_, _, _, _, _, _, _, rErrs := recurrence.ValidateAndNormalizeRuleInput(*req.Recurrence.Value)
+		errs = append(errs, rErrs...)
+	}
 	if len(errs) > 0 {
 		return nil, &ValidationError{Fields: errs}
 	}
 
-	if _, err := s.queries.UpdatePersonalEvent(ctx, sqlc.UpdatePersonalEventParams{
-		ID:          eventID,
-		UserID:      userID,
-		CategoryID:  catID,
-		Title:       title,
-		Description: desc,
-		Location:    locText,
-		IsAllDay:    isAllDay,
-		EventDate:   pgDate,
-		StartAt:     startAt,
-		EndAt:       endAt,
-	}); err != nil {
-		return nil, err
+	var ruleDTO *recurrence.RuleDTO
+	execUpdate := func(q sqlc.Querier) error {
+		if _, errU := q.UpdatePersonalEvent(ctx, sqlc.UpdatePersonalEventParams{
+			ID:          eventID,
+			UserID:      userID,
+			CategoryID:  catID,
+			Title:       title,
+			Description: desc,
+			Location:    locText,
+			IsAllDay:    isAllDay,
+			EventDate:   pgDate,
+			StartAt:     startAt,
+			EndAt:       endAt,
+		}); errU != nil {
+			return errU
+		}
+		if req.Recurrence.Set {
+			if req.Recurrence.Value == nil {
+				_, _ = q.SoftDeleteRecurrenceRuleByPersonalEventID(ctx, sqlc.SoftDeleteRecurrenceRuleByPersonalEventIDParams{
+					PersonalEventID: uuid.NullUUID{UUID: eventID, Valid: true},
+					UserID:          userID,
+				})
+			} else {
+				var errR error
+				ruleDTO, errR = recurrence.UpsertPersonalEventRule(ctx, q, userID, eventID, *req.Recurrence.Value)
+				if errR != nil {
+					return errR
+				}
+			}
+		} else if existingRule, errR := q.GetRecurrenceRuleByPersonalEventID(ctx, sqlc.GetRecurrenceRuleByPersonalEventIDParams{
+			PersonalEventID: uuid.NullUUID{UUID: eventID, Valid: true},
+			UserID:          userID,
+		}); errR == nil {
+			dto := recurrence.ToRuleDTO(existingRule)
+			ruleDTO = &dto
+		}
+		return nil
+	}
+
+	if s.pool != nil && req.Recurrence.Set {
+		tx, errTx := s.pool.Begin(ctx)
+		if errTx != nil {
+			return nil, errTx
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		if errExec := execUpdate(sqlc.New(tx)); errExec != nil {
+			return nil, errExec
+		}
+		if errCommit := tx.Commit(ctx); errCommit != nil {
+			return nil, errCommit
+		}
+	} else {
+		if errExec := execUpdate(s.queries); errExec != nil {
+			return nil, errExec
+		}
 	}
 
 	updated, err := s.queries.GetPersonalEventByID(ctx, sqlc.GetPersonalEventByIDParams{ID: eventID, UserID: userID})
@@ -470,6 +564,7 @@ func (s *Service) UpdatePersonalEvent(ctx context.Context, userID, eventID uuid.
 		return nil, err
 	}
 	dto := personalEventToDTO(updated)
+	dto.RecurrenceRule = ruleDTO
 	return &dto, nil
 }
 
@@ -602,7 +697,35 @@ func (s *Service) Aggregate(ctx context.Context, userID uuid.UUID, startDateStr,
 		})
 	}
 
-	// 1B. Task Deadline Markers
+	// Preload recurrence rules & exceptions for recurring Tasks and Personal Events (prevents base duplication)
+	recurringTasks, err := s.queries.ListRecurringTasksForCalendar(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	recurringTaskIDs := make(map[uuid.UUID]bool, len(recurringTasks))
+	for _, rt := range recurringTasks {
+		recurringTaskIDs[rt.ID] = true
+	}
+
+	recurringEvents, err := s.queries.ListRecurringPersonalEventsForCalendar(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	recurringEventIDs := make(map[uuid.UUID]bool, len(recurringEvents))
+	for _, re := range recurringEvents {
+		recurringEventIDs[re.ID] = true
+	}
+
+	allExceptions, err := s.queries.ListRecurrenceExceptionsByUser(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	exceptionsByRule := make(map[uuid.UUID][]sqlc.RecurrenceException)
+	for _, ex := range allExceptions {
+		exceptionsByRule[ex.RuleID] = append(exceptionsByRule[ex.RuleID], ex)
+	}
+
+	// 1B. Non-Recurring Task Deadline Markers
 	deadlines, err := s.queries.ListCalendarTaskDeadlines(ctx, sqlc.ListCalendarTaskDeadlinesParams{
 		UserID:    userID,
 		StartDate: pgStartDate,
@@ -614,6 +737,9 @@ func (s *Service) Aggregate(ctx context.Context, userID uuid.UUID, startDateStr,
 		return nil, err
 	}
 	for _, dl := range deadlines {
+		if recurringTaskIDs[dl.ID] {
+			continue
+		}
 		color := defaultColorPersonal
 		if dl.CategoryColorHex != nil {
 			color = *dl.CategoryColorHex
@@ -650,6 +776,88 @@ func (s *Service) Aggregate(ctx context.Context, userID uuid.UUID, startDateStr,
 			item.IsAllDay = true
 		}
 		if item.Date != "" {
+			items = append(items, item)
+		}
+	}
+
+	// 1C. Recurring Task Deadlines (Series + Exception)
+	for _, rt := range recurringTasks {
+		var anchor time.Time
+		if rt.DueAt != nil {
+			anchor = rt.DueAt.In(loc)
+		} else if rt.DueDate.Valid {
+			anchor = rt.DueDate.Time
+		} else {
+			continue
+		}
+		ruleSpec := recurrence.RuleSpecFromModel(sqlc.RecurrenceRule{
+			ID:             rt.RuleID,
+			Frequency:      rt.Frequency,
+			IntervalCount:  rt.IntervalCount,
+			Weekdays:       rt.Weekdays,
+			DayOfMonth:     rt.DayOfMonth,
+			EndType:        rt.EndType,
+			UntilDate:      rt.UntilDate,
+			MaxOccurrences: rt.MaxOccurrences,
+		}, loc)
+		projected := recurrence.ProjectOccurrences(anchor, startDate, endDate, ruleSpec, exceptionsByRule[rt.RuleID], loc)
+		for _, occ := range projected {
+			color := defaultColorPersonal
+			if rt.CategoryColorHex != nil {
+				color = *rt.CategoryColorHex
+			}
+			subTxt := "Tugas Berulang"
+			if rt.CourseTitle != nil {
+				subTxt = *rt.CourseTitle
+			} else if rt.OrgName != nil {
+				subTxt = *rt.OrgName
+			}
+			title := rt.Title
+			if occ.OverrideTitle != nil && strings.TrimSpace(*occ.OverrideTitle) != "" {
+				title = *occ.OverrideTitle
+			}
+			status := rt.Status
+			if occ.OverrideStatus != nil && strings.TrimSpace(*occ.OverrideStatus) != "" {
+				status = *occ.OverrideStatus
+			}
+			ruleIDCopy := rt.RuleID
+			occDateCopy := occ.OccurrenceDate
+			item := CalendarItemDTO{
+				ID:               fmt.Sprintf("dl:%s:%s", rt.ID.String(), occ.OccurrenceDate),
+				SourceID:         rt.ID,
+				SourceType:       "task",
+				ActivityType:     "deadline_marker",
+				Title:            title,
+				Subtitle:         &subTxt,
+				Location:         rt.SubmissionLocation,
+				Date:             occ.EffectiveDate,
+				Status:           status,
+				CategoryID:       nullUUIDPtr(rt.CategoryID),
+				CategoryName:     rt.CategoryName,
+				ColorHex:         color,
+				Href:             "/tasks/" + rt.ID.String(),
+				IsRecurring:      true,
+				RecurrenceRuleID: &ruleIDCopy,
+				OccurrenceDate:   &occDateCopy,
+			}
+			if occ.OverrideStartAt != nil {
+				sLocal := occ.OverrideStartAt.In(loc)
+				hm := sLocal.Format("15:04")
+				item.StartAt = occ.OverrideStartAt
+				item.StartTime = &hm
+				item.IsAllDay = false
+			} else if rt.DueAt != nil {
+				effParsed, _ := time.ParseInLocation("2006-01-02", occ.EffectiveDate, loc)
+				baseLocal := rt.DueAt.In(loc)
+				shifted := time.Date(effParsed.Year(), effParsed.Month(), effParsed.Day(), baseLocal.Hour(), baseLocal.Minute(), baseLocal.Second(), 0, loc)
+				shiftedUTC := shifted.UTC()
+				hm := shifted.Format("15:04")
+				item.StartAt = &shiftedUTC
+				item.StartTime = &hm
+				item.IsAllDay = false
+			} else {
+				item.IsAllDay = true
+			}
 			items = append(items, item)
 		}
 	}
@@ -937,6 +1145,9 @@ func (s *Service) Aggregate(ctx context.Context, userID uuid.UUID, startDateStr,
 		return nil, err
 	}
 	for _, ev := range events {
+		if recurringEventIDs[ev.ID] {
+			continue
+		}
 		color := defaultColorPersonal
 		if ev.CategoryColorHex != nil {
 			color = *ev.CategoryColorHex
@@ -973,6 +1184,100 @@ func (s *Service) Aggregate(ctx context.Context, userID uuid.UUID, startDateStr,
 		}
 		if item.Date != "" {
 			item.Href = "/calendar/day/" + item.Date
+			items = append(items, item)
+		}
+	}
+
+	// 7B. Recurring Personal Events (Series + Exception)
+	for _, ev := range recurringEvents {
+		var anchor time.Time
+		if ev.IsAllDay && ev.EventDate.Valid {
+			anchor = ev.EventDate.Time
+		} else if ev.StartAt != nil {
+			anchor = ev.StartAt.In(loc)
+		} else {
+			continue
+		}
+		ruleSpec := recurrence.RuleSpecFromModel(sqlc.RecurrenceRule{
+			ID:             ev.RuleID,
+			Frequency:      ev.Frequency,
+			IntervalCount:  ev.IntervalCount,
+			Weekdays:       ev.Weekdays,
+			DayOfMonth:     ev.DayOfMonth,
+			EndType:        ev.EndType,
+			UntilDate:      ev.UntilDate,
+			MaxOccurrences: ev.MaxOccurrences,
+		}, loc)
+		projected := recurrence.ProjectOccurrences(anchor, startDate, endDate, ruleSpec, exceptionsByRule[ev.RuleID], loc)
+		for _, occ := range projected {
+			color := defaultColorPersonal
+			if ev.CategoryColorHex != nil {
+				color = *ev.CategoryColorHex
+			}
+			subTxt := "Acara Berulang"
+			title := ev.Title
+			if occ.OverrideTitle != nil && strings.TrimSpace(*occ.OverrideTitle) != "" {
+				title = *occ.OverrideTitle
+			}
+			desc := ev.Description
+			if occ.Notes != nil && strings.TrimSpace(*occ.Notes) != "" {
+				desc = occ.Notes
+			}
+			status := "planned"
+			if occ.OverrideStatus != nil && strings.TrimSpace(*occ.OverrideStatus) != "" {
+				status = *occ.OverrideStatus
+			}
+			ruleIDCopy := ev.RuleID
+			occDateCopy := occ.OccurrenceDate
+			item := CalendarItemDTO{
+				ID:               fmt.Sprintf("pe:%s:%s", ev.ID.String(), occ.OccurrenceDate),
+				SourceID:         ev.ID,
+				SourceType:       "personal_event",
+				ActivityType:     "personal_event",
+				Title:            title,
+				Subtitle:         &subTxt,
+				Description:      desc,
+				Location:         ev.Location,
+				Date:             occ.EffectiveDate,
+				Status:           status,
+				CategoryID:       nullUUIDPtr(ev.CategoryID),
+				CategoryName:     ev.CategoryName,
+				ColorHex:         color,
+				Href:             "/calendar/day/" + occ.EffectiveDate,
+				IsRecurring:      true,
+				RecurrenceRuleID: &ruleIDCopy,
+				OccurrenceDate:   &occDateCopy,
+			}
+			if occ.OverrideStartAt != nil {
+				sLocal := occ.OverrideStartAt.In(loc)
+				sHM := sLocal.Format("15:04")
+				item.StartAt = occ.OverrideStartAt
+				item.StartTime = &sHM
+				item.IsAllDay = false
+				if occ.OverrideEndAt != nil {
+					eHM := occ.OverrideEndAt.In(loc).Format("15:04")
+					item.EndAt = occ.OverrideEndAt
+					item.EndTime = &eHM
+				}
+			} else if !ev.IsAllDay && ev.StartAt != nil {
+				effParsed, _ := time.ParseInLocation("2006-01-02", occ.EffectiveDate, loc)
+				baseLocal := ev.StartAt.In(loc)
+				sLoc := time.Date(effParsed.Year(), effParsed.Month(), effParsed.Day(), baseLocal.Hour(), baseLocal.Minute(), baseLocal.Second(), 0, loc)
+				sUTC := sLoc.UTC()
+				sHM := sLoc.Format("15:04")
+				item.StartAt = &sUTC
+				item.StartTime = &sHM
+				item.IsAllDay = false
+				if ev.EndAt != nil {
+					dur := ev.EndAt.Sub(*ev.StartAt)
+					eUTC := sUTC.Add(dur)
+					eHM := eUTC.In(loc).Format("15:04")
+					item.EndAt = &eUTC
+					item.EndTime = &eHM
+				}
+			} else {
+				item.IsAllDay = true
+			}
 			items = append(items, item)
 		}
 	}

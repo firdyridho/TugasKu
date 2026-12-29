@@ -22,8 +22,10 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { RecurrenceFields } from '@/components/common/RecurrenceFields';
 import { ApiError } from '@/lib/api/client';
 import { useCategories } from '@/lib/api/categories';
+import { DEFAULT_RECURRENCE_INPUT, type RecurrenceRuleInput } from '@/lib/api/recurrence';
 import {
   type PersonalEventDTO,
   useCreatePersonalEvent,
@@ -71,6 +73,8 @@ export function PersonalEventModal({
   const [endTime, setEndTime] = useState('10:00');
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
+  const [recurrenceEnabled, setRecurrenceEnabled] = useState(false);
+  const [recurrenceInput, setRecurrenceInput] = useState<RecurrenceRuleInput>(DEFAULT_RECURRENCE_INPUT);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   useEffect(() => {
@@ -92,6 +96,21 @@ export function PersonalEventModal({
       }
       setLocation(editingEvent.location ?? '');
       setDescription(editingEvent.description ?? '');
+      if (editingEvent.recurrence_rule) {
+        setRecurrenceEnabled(true);
+        setRecurrenceInput({
+          frequency: editingEvent.recurrence_rule.frequency,
+          interval_count: editingEvent.recurrence_rule.interval_count,
+          weekdays: editingEvent.recurrence_rule.weekdays,
+          day_of_month: editingEvent.recurrence_rule.day_of_month ?? null,
+          end_type: editingEvent.recurrence_rule.end_type,
+          until_date: editingEvent.recurrence_rule.until_date ?? null,
+          max_occurrences: editingEvent.recurrence_rule.max_occurrences ?? null,
+        });
+      } else {
+        setRecurrenceEnabled(false);
+        setRecurrenceInput(DEFAULT_RECURRENCE_INPUT);
+      }
     } else {
       setTitle('');
       setCategoryId(defaultCategoryId ?? 'none');
@@ -101,6 +120,8 @@ export function PersonalEventModal({
       setEndTime('10:00');
       setLocation('');
       setDescription('');
+      setRecurrenceEnabled(false);
+      setRecurrenceInput(DEFAULT_RECURRENCE_INPUT);
     }
   }, [open, editingEvent, defaultDate, defaultCategoryId]);
 
@@ -148,6 +169,7 @@ export function PersonalEventModal({
             end_at: endAtISO,
             location: location.trim() || '',
             description: description.trim() || '',
+            recurrence: recurrenceEnabled ? recurrenceInput : null,
           },
         });
         toast.success('Acara pribadi diperbarui.');
@@ -161,6 +183,7 @@ export function PersonalEventModal({
           end_at: endAtISO,
           location: location.trim() || null,
           description: description.trim() || null,
+          recurrence: recurrenceEnabled ? recurrenceInput : null,
         });
         toast.success('Acara pribadi ditambahkan ke kalender.');
       }
@@ -304,6 +327,13 @@ export function PersonalEventModal({
                 placeholder="Detail singkat atau persiapan yang dibutuhkan..."
               />
             </div>
+
+            <RecurrenceFields
+              enabled={recurrenceEnabled}
+              onToggle={setRecurrenceEnabled}
+              value={recurrenceInput}
+              onChange={setRecurrenceInput}
+            />
 
             <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-between">
               {editingEvent ? (

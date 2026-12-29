@@ -28,6 +28,7 @@ import (
 	"github.com/firdyridho/pleriva/backend/internal/modules/notes"
 	"github.com/firdyridho/pleriva/backend/internal/modules/organisations"
 	"github.com/firdyridho/pleriva/backend/internal/modules/questions"
+	"github.com/firdyridho/pleriva/backend/internal/modules/recurrence"
 	"github.com/firdyridho/pleriva/backend/internal/modules/reflections"
 	"github.com/firdyridho/pleriva/backend/internal/modules/routines"
 	"github.com/firdyridho/pleriva/backend/internal/modules/tasks"
@@ -105,6 +106,8 @@ func main() {
 	reflectionsHandler := reflections.NewHandler(reflectionsService)
 	notesService := notes.NewService(queries)
 	notesHandler := notes.NewHandler(notesService)
+	recurrenceService := recurrence.NewService(pool, queries)
+	recurrenceHandler := recurrence.NewHandler(recurrenceService)
 
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
@@ -281,6 +284,10 @@ func main() {
 			r.Patch("/notes/{id}", notesHandler.Update)
 			r.Patch("/notes/{id}/archive", notesHandler.Archive)
 			r.Delete("/notes/{id}", notesHandler.Delete)
+
+			r.Put("/recurrence-rules/{id}", recurrenceHandler.UpdateRule)
+			r.Delete("/recurrence-rules/{id}", recurrenceHandler.DeleteRule)
+			r.Post("/recurrence-rules/{id}/occurrences/{date}/action", recurrenceHandler.HandleOccurrenceAction)
 		})
 	})
 
