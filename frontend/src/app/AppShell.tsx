@@ -7,9 +7,12 @@ import {
   CalendarRange,
   CheckSquare,
   Compass,
+  Download,
   Flame,
+  HelpCircle,
   Inbox,
   LayoutDashboard,
+  LayoutGrid,
   LogOut,
   Plus,
   Settings,
@@ -219,15 +222,35 @@ export function AppShell() {
               </NavLink>
             )}
 
-            <div className="flex items-center justify-between rounded-md px-3 py-2.5 text-sm font-medium text-ink-secondary/60">
-              <span className="flex items-center gap-3">
-                <Calendar className="h-4 w-4" strokeWidth={1.75} />
-                <span>Kalender</span>
-              </span>
-              <span className="font-mono text-[11px] tabular-nums">Sprint 5</span>
-            </div>
+            <NavLink
+              to="/calendar"
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
+                  isActive
+                    ? 'bg-burgundy text-[#FFFDF9]'
+                    : 'text-ink-secondary hover:bg-canvas hover:text-ink'
+                }`
+              }
+            >
+              <Calendar className="h-4 w-4" strokeWidth={1.75} />
+              <span>Kalender</span>
+            </NavLink>
 
             <div className="my-3 border-t border-subtle" />
+
+            <button
+              type="button"
+              onClick={() => toast.info('Ekspor Data CSV akan tersedia di Sprint 6.')}
+              className="flex w-full items-center justify-between rounded-md px-3 py-2.5 text-sm font-medium text-ink-secondary transition-colors duration-150 hover:bg-canvas hover:text-ink"
+            >
+              <span className="flex items-center gap-3">
+                <Download className="h-4 w-4" strokeWidth={1.75} />
+                <span>Ekspor Data</span>
+              </span>
+              <span className="font-mono text-[11px] tabular-nums text-ink-secondary/70">
+                Sprint 6
+              </span>
+            </button>
 
             <NavLink
               to="/settings"
@@ -317,8 +340,21 @@ export function AppShell() {
               )}
             </Button>
 
-            <div className="hidden md:block">
+            <div className="hidden items-center gap-1 md:flex">
               <ThemeToggle onSelectMode={handleThemePersist} />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-9 gap-1.5 px-2.5 text-ink-secondary hover:text-ink"
+                aria-label="Panduan penggunaan Pleriva"
+                onClick={() =>
+                  toast.info('Panduan interaktif (Spotlight Tour) akan hadir di Sprint 6.')
+                }
+              >
+                <HelpCircle className="h-4 w-4" strokeWidth={1.75} />
+                <span className="text-xs font-medium">Panduan</span>
+              </Button>
             </div>
 
             <Link
@@ -336,15 +372,15 @@ export function AppShell() {
         </main>
       </div>
 
-      {/* Mobile Compact Bottom Bar */}
+      {/* Mobile 5-Tab Bottom Navigation with Elevated Center [⊞ Fitur] Button (PRD 4.1) */}
       <nav
         aria-label="Navigasi seluler"
-        className="fixed bottom-0 left-0 right-0 z-30 flex h-16 items-center justify-around border-t border-subtle bg-surface px-2 md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 grid h-16 grid-cols-5 items-center border-t border-subtle bg-surface px-1 md:hidden"
       >
         <NavLink
           to="/dashboard"
           className={({ isActive }) =>
-            `flex flex-col items-center gap-1 px-2 text-xs font-medium ${
+            `flex flex-col items-center justify-center gap-1 text-[11px] font-medium ${
               isActive ? 'text-burgundy' : 'text-ink-secondary'
             }`
           }
@@ -352,33 +388,12 @@ export function AppShell() {
           <LayoutDashboard className="h-5 w-5" strokeWidth={1.75} />
           <span>Home</span>
         </NavLink>
-        <NavLink
-          to="/tasks"
-          className={({ isActive }) =>
-            `flex flex-col items-center gap-1 px-2 text-xs font-medium ${
-              isActive ? 'text-burgundy' : 'text-ink-secondary'
-            }`
-          }
-        >
-          <CheckSquare className="h-5 w-5" strokeWidth={1.75} />
-          <span>Tasks</span>
-        </NavLink>
-        <NavLink
-          to="/planner"
-          className={({ isActive }) =>
-            `flex flex-col items-center gap-1 px-2 text-xs font-medium ${
-              isActive ? 'text-burgundy' : 'text-ink-secondary'
-            }`
-          }
-        >
-          <Compass className="h-5 w-5" strokeWidth={1.75} />
-          <span>Planner</span>
-        </NavLink>
-        {prefs?.show_academic_space !== false && (
+
+        {prefs?.show_academic_space !== false ? (
           <NavLink
             to="/courses"
             className={({ isActive }) =>
-              `flex flex-col items-center gap-1 px-2 text-xs font-medium ${
+              `flex flex-col items-center justify-center gap-1 text-[11px] font-medium ${
                 isActive ? 'text-burgundy' : 'text-ink-secondary'
               }`
             }
@@ -386,30 +401,58 @@ export function AppShell() {
             <BookOpen className="h-5 w-5" strokeWidth={1.75} />
             <span>Kuliah</span>
           </NavLink>
-        )}
-        {prefs?.show_org_space !== false && (
+        ) : (
           <NavLink
-            to="/organisations"
+            to="/tasks"
             className={({ isActive }) =>
-              `flex flex-col items-center gap-1 px-2 text-xs font-medium ${
+              `flex flex-col items-center justify-center gap-1 text-[11px] font-medium ${
                 isActive ? 'text-burgundy' : 'text-ink-secondary'
               }`
             }
           >
-            <Users className="h-5 w-5" strokeWidth={1.75} />
-            <span>Org</span>
+            <CheckSquare className="h-5 w-5" strokeWidth={1.75} />
+            <span>Tasks</span>
           </NavLink>
         )}
+
+        {/* Elevated Center Button [⊞ Fitur] */}
+        <div className="flex justify-center">
+          <NavLink
+            to="/hub"
+            aria-label="Pusat Fitur"
+            className={({ isActive }) =>
+              `-mt-6 flex h-14 w-14 flex-col items-center justify-center rounded-2xl border border-burgundy/30 bg-gradient-to-br from-burgundy via-burgundy to-[#7D3A4A] text-[#FFFDF9] shadow-md transition-transform active:scale-95 ${
+                isActive ? 'ring-2 ring-gold ring-offset-2 ring-offset-surface' : ''
+              }`
+            }
+          >
+            <LayoutGrid className="h-5 w-5" strokeWidth={1.9} />
+            <span className="mt-0.5 text-[10px] font-semibold tracking-tight">Fitur</span>
+          </NavLink>
+        </div>
+
         <NavLink
-          to="/settings"
+          to="/calendar"
           className={({ isActive }) =>
-            `flex flex-col items-center gap-1 px-2 text-xs font-medium ${
+            `flex flex-col items-center justify-center gap-1 text-[11px] font-medium ${
               isActive ? 'text-burgundy' : 'text-ink-secondary'
             }`
           }
         >
-          <Settings className="h-5 w-5" strokeWidth={1.75} />
-          <span>Setelan</span>
+          <Calendar className="h-5 w-5" strokeWidth={1.75} />
+          <span>Kalender</span>
+        </NavLink>
+
+        <NavLink
+          to="/planner"
+          className={({ isActive }) =>
+            `flex flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+              isActive ? 'text-burgundy' : 'text-ink-secondary'
+            }`
+          }
+        >
+          <Compass className="h-5 w-5" strokeWidth={1.75} />
+          <span>Planner</span>
         </NavLink>
       </nav>
 

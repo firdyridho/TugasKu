@@ -15,8 +15,10 @@ import (
 	"github.com/firdyridho/pleriva/backend/internal/db"
 	"github.com/firdyridho/pleriva/backend/internal/db/sqlc"
 	"github.com/firdyridho/pleriva/backend/internal/modules/auth"
+	"github.com/firdyridho/pleriva/backend/internal/modules/calendar"
 	"github.com/firdyridho/pleriva/backend/internal/modules/categories"
 	"github.com/firdyridho/pleriva/backend/internal/modules/courses"
+	"github.com/firdyridho/pleriva/backend/internal/modules/dashboard"
 	"github.com/firdyridho/pleriva/backend/internal/modules/goals"
 	"github.com/firdyridho/pleriva/backend/internal/modules/habits"
 	"github.com/firdyridho/pleriva/backend/internal/modules/health"
@@ -87,6 +89,10 @@ func main() {
 	goalsHandler := goals.NewHandler(goalsService)
 	monthlyService := monthly.NewService(pool, queries)
 	monthlyHandler := monthly.NewHandler(monthlyService)
+	calendarService := calendar.NewService(pool, queries)
+	calendarHandler := calendar.NewHandler(calendarService)
+	dashboardService := dashboard.NewService(queries, calendarService)
+	dashboardHandler := dashboard.NewHandler(dashboardService)
 
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
@@ -228,6 +234,16 @@ func main() {
 			r.Delete("/monthly-checklists/{id}", monthlyHandler.DeleteChecklist)
 			r.Post("/monthly-checklists/{id}/convert-to-task", monthlyHandler.ConvertChecklistToTask)
 			r.Post("/monthly-checklists/{id}/link-task", monthlyHandler.LinkChecklistToTask)
+
+			r.Get("/calendar", calendarHandler.GetCalendar)
+			r.Get("/calendar/preferences", calendarHandler.GetPreferences)
+			r.Patch("/calendar/preferences", calendarHandler.UpdatePreferences)
+			r.Get("/personal-events", calendarHandler.ListPersonalEvents)
+			r.Post("/personal-events", calendarHandler.CreatePersonalEvent)
+			r.Patch("/personal-events/{id}", calendarHandler.UpdatePersonalEvent)
+			r.Delete("/personal-events/{id}", calendarHandler.DeletePersonalEvent)
+
+			r.Get("/dashboard/summary", dashboardHandler.GetSummary)
 		})
 	})
 

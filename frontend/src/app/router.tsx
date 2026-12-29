@@ -8,7 +8,10 @@ import { ChangelogPage } from '@/features/public/ChangelogPage';
 import { PrivacyPage } from '@/features/public/PrivacyPage';
 import { AuthPage } from '@/features/auth/AuthPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
-import { DashboardSprint1Placeholder } from '@/features/settings/DashboardSprint1Placeholder';
+import { DashboardPage } from '@/features/dashboard/DashboardPage';
+import { AppHubPage } from '@/features/hub/AppHubPage';
+import { CalendarPage } from '@/features/calendar/CalendarPage';
+import { CalendarDailyDetailPage } from '@/features/calendar/CalendarDailyDetailPage';
 import { TasksPage } from '@/features/tasks/TasksPage';
 import { TaskDetailPage } from '@/features/tasks/TaskDetailPage';
 import { PlannerPage } from '@/features/tasks/PlannerPage';
@@ -67,7 +70,11 @@ export const router = createBrowserRouter([
       {
         element: <AppShell />,
         children: [
-          { path: '/dashboard', element: <DashboardSprint1Placeholder /> },
+          { path: '/dashboard', element: <DashboardPage /> },
+          { path: '/hub', element: <AppHubPage /> },
+          { path: '/calendar', element: <CalendarPage /> },
+          { path: '/calendar/category/:categoryId', element: <CalendarPage /> },
+          { path: '/calendar/day/:date', element: <CalendarDailyDetailPage /> },
           { path: '/tasks', element: <TasksPage /> },
           { path: '/tasks/:id', element: <TaskDetailPage /> },
           { path: '/planner', element: <PlannerPage /> },
