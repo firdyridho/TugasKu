@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { EntityReminderCard } from '@/components/common/EntityReminderCard';
 import { RecurrenceFields } from '@/components/common/RecurrenceFields';
 import { ApiError } from '@/lib/api/client';
 import { useCategories } from '@/lib/api/categories';
@@ -334,6 +335,16 @@ export function PersonalEventModal({
               value={recurrenceInput}
               onChange={setRecurrenceInput}
             />
+
+            {editingEvent && (
+              <EntityReminderCard
+                sourceType="personal_event"
+                sourceId={editingEvent.id}
+                targetLabel={editingEvent.title}
+                hasAnchorTime={Boolean(editingEvent.start_at || editingEvent.event_date)}
+                compact
+              />
+            )}
 
             <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-between">
               {editingEvent ? (

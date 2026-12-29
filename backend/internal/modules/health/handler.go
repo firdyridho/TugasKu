@@ -11,9 +11,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+type RedisPinger interface {
+	PingRedis(ctx context.Context) (string, int64, error)
+}
+
 type Handler struct {
-	pool      *pgxpool.Pool
-	startedAt time.Time
+	pool        *pgxpool.Pool
+	redisPinger RedisPinger
+	startedAt   time.Time
 }
 
 func NewHandler(pool *pgxpool.Pool) *Handler {
@@ -21,6 +26,10 @@ func NewHandler(pool *pgxpool.Pool) *Handler {
 		pool:      pool,
 		startedAt: time.Now().UTC(),
 	}
+}
+
+func (h *Handler) SetRedisPinger(p RedisPinger) {
+	h.redisPinger = p
 }
 
 func (h *Handler) Check(w http.ResponseWriter, r *http.Request) {
@@ -40,11 +49,22 @@ func (h *Handler) Check(w http.ResponseWriter, r *http.Request) {
 		httpCode = http.StatusServiceUnavailable
 	}
 
+	redisStatus := "disabled"
+	var redisLatencyMs int64
+	if h.redisPinger != nil {
+		redisStatus, redisLatencyMs, _ = h.redisPinger.PingRedis(ctx)
+	}
+
 	response.JSON(w, httpCode, map[string]any{
 		"status": status,
 		"database": map[string]any{
 			"connected":  dbConnected,
 			"latency_ms": latencyMs,
+		},
+		"redis_status": redisStatus,
+		"redis": map[string]any{
+			"status":     redisStatus,
+			"latency_ms": redisLatencyMs,
 		},
 		"service":        "pleriva-api",
 		"arch":           runtime.GOARCH,

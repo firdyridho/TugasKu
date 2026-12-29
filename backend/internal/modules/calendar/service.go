@@ -37,13 +37,22 @@ func (v *ValidationError) Error() string {
 	return "validation failed"
 }
 
+type ReminderCanceller interface {
+	CancelForPersonalEvent(ctx context.Context, userID, eventID uuid.UUID)
+}
+
 type Service struct {
-	pool    *pgxpool.Pool
-	queries sqlc.Querier
+	pool              *pgxpool.Pool
+	queries           sqlc.Querier
+	reminderCanceller ReminderCanceller
 }
 
 func NewService(pool *pgxpool.Pool, queries sqlc.Querier) *Service {
 	return &Service{pool: pool, queries: queries}
+}
+
+func (s *Service) SetReminderCanceller(rc ReminderCanceller) {
+	s.reminderCanceller = rc
 }
 
 func sanitizeOptText(v *string) *string {
@@ -578,6 +587,9 @@ func (s *Service) DeletePersonalEvent(ctx context.Context, userID, eventID uuid.
 	}
 	if affected == 0 {
 		return ErrPersonalEventNotFound
+	}
+	if s.reminderCanceller != nil {
+		s.reminderCanceller.CancelForPersonalEvent(ctx, userID, eventID)
 	}
 	return nil
 }

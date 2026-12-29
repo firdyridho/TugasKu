@@ -7,6 +7,11 @@ export interface HealthPayload {
     connected: boolean;
     latency_ms: number;
   };
+  redis_status?: 'ok' | 'disabled' | 'unreachable';
+  redis?: {
+    status: 'ok' | 'disabled' | 'unreachable';
+    latency_ms: number;
+  };
   version: string;
   uptime_seconds: number;
   timestamp: string;

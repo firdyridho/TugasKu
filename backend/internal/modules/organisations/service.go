@@ -29,12 +29,22 @@ func (v *ValidationError) Error() string {
 	return "validation failed"
 }
 
+type ReminderCanceller interface {
+	CancelForOrg(ctx context.Context, userID, orgID uuid.UUID)
+	CancelForOrgAgenda(ctx context.Context, userID, agendaID uuid.UUID)
+}
+
 type Service struct {
-	queries sqlc.Querier
+	queries           sqlc.Querier
+	reminderCanceller ReminderCanceller
 }
 
 func NewService(queries sqlc.Querier) *Service {
 	return &Service{queries: queries}
+}
+
+func (s *Service) SetReminderCanceller(rc ReminderCanceller) {
+	s.reminderCanceller = rc
 }
 
 func sanitizeOptText(v *string) *string {
@@ -260,6 +270,9 @@ func (s *Service) Delete(ctx context.Context, userID, orgID uuid.UUID) error {
 	if rows == 0 {
 		return ErrOrgNotFound
 	}
+	if s.reminderCanceller != nil {
+		s.reminderCanceller.CancelForOrg(ctx, userID, orgID)
+	}
 	return nil
 }
 
@@ -474,6 +487,9 @@ func (s *Service) UpdateAgenda(ctx context.Context, userID, agendaID uuid.UUID, 
 	if err != nil {
 		return nil, err
 	}
+	if s.reminderCanceller != nil && (updated.Status == "completed" || updated.Status == "cancelled") {
+		s.reminderCanceller.CancelForOrgAgenda(ctx, userID, agendaID)
+	}
 	dto := AgendaFromModel(updated)
 	return &dto, nil
 }
@@ -488,6 +504,9 @@ func (s *Service) DeleteAgenda(ctx context.Context, userID, agendaID uuid.UUID) 
 	}
 	if rows == 0 {
 		return ErrAgendaNotFound
+	}
+	if s.reminderCanceller != nil {
+		s.reminderCanceller.CancelForOrgAgenda(ctx, userID, agendaID)
 	}
 	return nil
 }

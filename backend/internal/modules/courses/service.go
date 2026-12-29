@@ -29,12 +29,21 @@ func (v *ValidationError) Error() string {
 	return "validation failed"
 }
 
+type ReminderCanceller interface {
+	CancelForCourse(ctx context.Context, userID, courseID uuid.UUID)
+}
+
 type Service struct {
-	queries sqlc.Querier
+	queries           sqlc.Querier
+	reminderCanceller ReminderCanceller
 }
 
 func NewService(queries sqlc.Querier) *Service {
 	return &Service{queries: queries}
+}
+
+func (s *Service) SetReminderCanceller(rc ReminderCanceller) {
+	s.reminderCanceller = rc
 }
 
 func isValidDayOfWeek(d string) bool {
@@ -346,6 +355,9 @@ func (s *Service) Delete(ctx context.Context, userID, courseID uuid.UUID) error 
 	}
 	if rows == 0 {
 		return ErrCourseNotFound
+	}
+	if s.reminderCanceller != nil {
+		s.reminderCanceller.CancelForCourse(ctx, userID, courseID)
 	}
 	return nil
 }

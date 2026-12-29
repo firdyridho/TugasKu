@@ -26,6 +26,7 @@ import (
 	"github.com/firdyridho/pleriva/backend/internal/modules/health"
 	"github.com/firdyridho/pleriva/backend/internal/modules/monthly"
 	"github.com/firdyridho/pleriva/backend/internal/modules/notes"
+	"github.com/firdyridho/pleriva/backend/internal/modules/notifications"
 	"github.com/firdyridho/pleriva/backend/internal/modules/organisations"
 	"github.com/firdyridho/pleriva/backend/internal/modules/questions"
 	"github.com/firdyridho/pleriva/backend/internal/modules/recurrence"
@@ -108,6 +109,31 @@ func main() {
 	notesHandler := notes.NewHandler(notesService)
 	recurrenceService := recurrence.NewService(pool, queries)
 	recurrenceHandler := recurrence.NewHandler(recurrenceService)
+
+	queueManager := notifications.NewAsynqManager(cfg.RedisAddr, cfg.RedisPassword, cfg.RedisDB, cfg.AsynqEnabled)
+	defer func() {
+		if err := queueManager.Close(); err != nil {
+			log.Printf("notifications queue close error: %v", err)
+		}
+	}()
+	notificationsService := notifications.NewService(pool, queries, queueManager)
+	notificationsHandler := notifications.NewHandler(notificationsService)
+
+	healthHandler.SetRedisPinger(queueManager)
+	tasksService.SetReminderCanceller(notificationsService)
+	coursesService.SetReminderCanceller(notificationsService)
+	orgsService.SetReminderCanceller(notificationsService)
+	calendarService.SetReminderCanceller(notificationsService)
+
+	if queueManager.Enabled() {
+		if err := queueManager.StartWorker(notificationsService.DispatchReminder); err != nil {
+			log.Printf("WARNING: Redis/Asynq worker disabled (endpoint inti tetap aktif): %v", err)
+		} else {
+			log.Printf("Asynq reminder worker started (concurrency=2, queue=%s, redis=%s, db=%d)", notifications.ReminderQueueName, cfg.RedisAddr, cfg.RedisDB)
+		}
+	} else {
+		log.Println("Asynq reminder worker disabled by ASYNQ_ENABLED=false")
+	}
 
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
@@ -288,6 +314,19 @@ func main() {
 			r.Put("/recurrence-rules/{id}", recurrenceHandler.UpdateRule)
 			r.Delete("/recurrence-rules/{id}", recurrenceHandler.DeleteRule)
 			r.Post("/recurrence-rules/{id}/occurrences/{date}/action", recurrenceHandler.HandleOccurrenceAction)
+
+			r.Get("/reminders", notificationsHandler.ListReminders)
+			r.Post("/reminders", notificationsHandler.CreateReminder)
+			r.Patch("/reminders/{id}", notificationsHandler.UpdateReminder)
+			r.Delete("/reminders/{id}", notificationsHandler.DeleteReminder)
+
+			r.Get("/notifications", notificationsHandler.ListNotifications)
+			r.Get("/notifications/unread-count", notificationsHandler.UnreadCount)
+			r.Patch("/notifications/{id}/read", notificationsHandler.MarkRead)
+			r.Post("/notifications/read-all", notificationsHandler.MarkAllRead)
+			r.Delete("/notifications/{id}", notificationsHandler.DeleteNotification)
+			r.Get("/notifications/preferences", notificationsHandler.GetPreferences)
+			r.Patch("/notifications/preferences", notificationsHandler.UpdatePreferences)
 		})
 	})
 

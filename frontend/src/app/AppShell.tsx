@@ -28,10 +28,12 @@ import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { PlerivaAiWidget } from '@/features/ai/PlerivaAiWidget';
+import { NotificationBellPopover } from '@/features/notifications/NotificationBellPopover';
 import { QuickAddDialog } from '@/features/tasks/QuickAddDialog';
 import { InboxDrawer } from '@/features/tasks/InboxDrawer';
 import { SpotlightTourProvider, useSpotlightTour } from '@/features/tour/SpotlightTourModal';
 import { useAuthMe, useLogout } from '@/lib/api/auth';
+import { useUnreadNotificationCount } from '@/lib/api/notifications';
 import { useInboxCount } from '@/lib/api/tasks';
 import { useUpdatePreferences } from '@/lib/api/users';
 import { cn } from '@/lib/utils';
@@ -70,6 +72,7 @@ function AppShellInner() {
   const { openTour } = useSpotlightTour();
   const { data } = useAuthMe();
   const { data: inboxData } = useInboxCount();
+  const { data: unreadData } = useUnreadNotificationCount();
   const logout = useLogout();
   const updatePrefs = useUpdatePreferences();
   const navigate = useNavigate();
@@ -79,6 +82,7 @@ function AppShellInner() {
   const [quickAddOpen, setQuickAddOpen] = React.useState(false);
   const [quickAddDefaultMode, setQuickAddDefaultMode] = React.useState<'inbox' | 'todo'>('inbox');
   const [inboxOpen, setInboxOpen] = React.useState(false);
+  const [drawerDefaultTab, setDrawerDefaultTab] = React.useState<'inbox' | 'notifications'>('inbox');
   const [sidebarExpanded, setSidebarExpanded] = React.useState(false);
   const collapseTimerRef = React.useRef<number | null>(null);
 
@@ -86,6 +90,17 @@ function AppShellInner() {
   const prefs = data?.preferences;
   const initial = (user?.full_name?.[0] ?? 'P').toUpperCase();
   const inboxCount = inboxData?.count ?? 0;
+  const unreadNotifCount = unreadData?.unread_count ?? 0;
+  const mobileBadgeTotal = inboxCount + unreadNotifCount;
+
+  React.useEffect(() => {
+    const handler = () => {
+      setDrawerDefaultTab('notifications');
+      setInboxOpen(true);
+    };
+    window.addEventListener('pleriva:open-notifications', handler);
+    return () => window.removeEventListener('pleriva:open-notifications', handler);
+  }, []);
 
   const cancelCollapseTimer = React.useCallback(() => {
     if (collapseTimerRef.current !== null) {
@@ -453,19 +468,28 @@ function AppShellInner() {
               variant="outline"
               size="sm"
               className="relative h-9 gap-1.5 px-3"
-              aria-label={`Buka Inbox (${inboxCount} item)`}
-              onClick={() => setInboxOpen(true)}
+              aria-label={`Buka Inbox (${inboxCount} item, ${unreadNotifCount} notifikasi baru)`}
+              onClick={() => {
+                setDrawerDefaultTab('inbox');
+                setInboxOpen(true);
+              }}
             >
               <Inbox className="h-4 w-4" strokeWidth={1.75} />
               <span className="hidden sm:inline">Inbox</span>
               {inboxCount > 0 && (
-                <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-burgundy px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums leading-none text-[#FFFDF9]">
+                <span className="hidden min-w-[20px] items-center justify-center rounded-full bg-burgundy px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums leading-none text-[#FFFDF9] md:inline-flex">
                   {inboxCount}
+                </span>
+              )}
+              {mobileBadgeTotal > 0 && (
+                <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-burgundy px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums leading-none text-[#FFFDF9] md:hidden">
+                  {mobileBadgeTotal}
                 </span>
               )}
             </Button>
 
             <div className="hidden items-center gap-1 md:flex">
+              <NotificationBellPopover />
               <ThemeToggle onSelectMode={handleThemePersist} />
               <Button
                 type="button"
@@ -591,6 +615,7 @@ function AppShellInner() {
         open={inboxOpen}
         onOpenChange={setInboxOpen}
         onOpenQuickAddInbox={() => openQuickAdd('inbox')}
+        defaultTab={drawerDefaultTab}
       />
 
       <ConfirmDialog

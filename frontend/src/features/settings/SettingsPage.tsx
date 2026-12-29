@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Eye, EyeOff, Lock, LogOut, Save, SlidersHorizontal, Tag, User } from 'lucide-react';
+import { Bell, Eye, EyeOff, Lock, LogOut, Save, SlidersHorizontal, Tag, User } from 'lucide-react';
 import { CategoryManager } from '@/features/settings/CategoryManager';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { useTheme, type ThemeMode } from '@/components/common/ThemeProvider';
 import { useAuthMe, useLogout } from '@/lib/api/auth';
+import {
+  useReminderPreferences,
+  useUpdateReminderPreferences,
+} from '@/lib/api/notifications';
 import {
   useChangePassword,
   useUpdatePreferences,
@@ -78,9 +82,46 @@ export function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
   const activeTab =
-    requestedTab === 'password' || requestedTab === 'preferences' || requestedTab === 'categories'
+    requestedTab === 'password' ||
+    requestedTab === 'preferences' ||
+    requestedTab === 'categories' ||
+    requestedTab === 'notifications'
       ? requestedTab
       : 'profile';
+
+  const { data: reminderPrefs } = useReminderPreferences();
+  const updateReminderPrefs = useUpdateReminderPreferences();
+  const [notifPrefState, setNotifPrefState] = React.useState({
+    in_app_enabled: true,
+    default_offset_minutes: 30,
+    remind_tasks: true,
+    remind_exams: true,
+    remind_org_agendas: true,
+    remind_personal_events: true,
+  });
+
+  React.useEffect(() => {
+    if (reminderPrefs) {
+      setNotifPrefState({
+        in_app_enabled: reminderPrefs.in_app_enabled,
+        default_offset_minutes: reminderPrefs.default_offset_minutes,
+        remind_tasks: reminderPrefs.remind_tasks,
+        remind_exams: reminderPrefs.remind_exams,
+        remind_org_agendas: reminderPrefs.remind_org_agendas,
+        remind_personal_events: reminderPrefs.remind_personal_events,
+      });
+    }
+  }, [reminderPrefs]);
+
+  const onSaveNotificationPrefs = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await updateReminderPrefs.mutateAsync(notifPrefState);
+      toast.success('Preferensi notifikasi berhasil disimpan.');
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Gagal menyimpan preferensi notifikasi.');
+    }
+  };
 
   const user = data?.user;
   const prefs = data?.preferences;
@@ -257,23 +298,28 @@ export function SettingsPage() {
           onValueChange={(val) => setSearchParams({ tab: val }, { replace: true })}
           className="w-full"
         >
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="profile">
+          <TabsList className="flex w-full overflow-x-auto no-scrollbar sm:grid sm:grid-cols-5">
+            <TabsTrigger value="profile" className="shrink-0">
               <User className="h-4 w-4" strokeWidth={1.75} />
               <span className="hidden sm:inline">Edit Profil</span>
               <span className="sm:hidden">Profil</span>
             </TabsTrigger>
-            <TabsTrigger value="password">
+            <TabsTrigger value="password" className="shrink-0">
               <Lock className="h-4 w-4" strokeWidth={1.75} />
               <span className="hidden sm:inline">Kata Sandi</span>
               <span className="sm:hidden">Sandi</span>
             </TabsTrigger>
-            <TabsTrigger value="preferences">
+            <TabsTrigger value="preferences" className="shrink-0">
               <SlidersHorizontal className="h-4 w-4" strokeWidth={1.75} />
               <span className="hidden sm:inline">Preferensi</span>
               <span className="sm:hidden">Tema</span>
             </TabsTrigger>
-            <TabsTrigger value="categories">
+            <TabsTrigger value="notifications" className="shrink-0">
+              <Bell className="h-4 w-4" strokeWidth={1.75} />
+              <span className="hidden sm:inline">Notifikasi</span>
+              <span className="sm:hidden">Pengingat</span>
+            </TabsTrigger>
+            <TabsTrigger value="categories" className="shrink-0">
               <Tag className="h-4 w-4" strokeWidth={1.75} />
               <span>Kategori</span>
             </TabsTrigger>
@@ -620,6 +666,116 @@ export function SettingsPage() {
           {/* Tab 4: Kategori */}
           <TabsContent value="categories">
             <CategoryManager />
+          </TabsContent>
+
+          {/* Tab 5: Notifikasi & Pengingat */}
+          <TabsContent value="notifications">
+            <Card>
+              <CardHeader>
+                <CardTitle>Notifikasi &amp; Pengingat</CardTitle>
+                <CardDescription>
+                  Atur pengiriman pengingat in-app via worker Asynq dan jenis aktivitas yang memicu notifikasi.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={onSaveNotificationPrefs} className="space-y-5">
+                  <div className="flex items-center justify-between gap-4 rounded-lg border border-subtle bg-canvas p-4">
+                    <div>
+                      <p className="text-sm font-medium text-ink">Aktifkan Notifikasi In-App</p>
+                      <p className="text-xs text-ink-secondary">
+                        Menampilkan pemberitahuan di lonceng desktop &amp; panel Inbox seluler saat pengingat tiba.
+                      </p>
+                    </div>
+                    <Switch
+                      checked={notifPrefState.in_app_enabled}
+                      onCheckedChange={(checked) =>
+                        setNotifPrefState((s) => ({ ...s, in_app_enabled: checked }))
+                      }
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="notif-default-offset">Offset Pengingat Bawaan</Label>
+                    <Select
+                      value={String(notifPrefState.default_offset_minutes)}
+                      onValueChange={(val) =>
+                        setNotifPrefState((s) => ({
+                          ...s,
+                          default_offset_minutes: Number(val),
+                        }))
+                      }
+                    >
+                      <SelectTrigger id="notif-default-offset" className="font-mono tabular-nums">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="0">Tepat saat jadwal (0 menit)</SelectItem>
+                        <SelectItem value="15">15 menit sebelumnya</SelectItem>
+                        <SelectItem value="30">30 menit sebelumnya</SelectItem>
+                        <SelectItem value="60">1 jam sebelumnya</SelectItem>
+                        <SelectItem value="1440">1 hari sebelumnya</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-3 rounded-lg border border-subtle bg-canvas p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+                      Sumber Pengingat Aktif
+                    </p>
+                    {[
+                      {
+                        key: 'remind_tasks' as const,
+                        label: 'Tugas & Deadline',
+                        desc: 'Pengingat untuk tugas terjadwal (otomatis batal jika tugas selesai).',
+                      },
+                      {
+                        key: 'remind_exams' as const,
+                        label: 'Jadwal UTS & UAS',
+                        desc: 'Pengingat sebelum ujian mata kuliah berlangsung.',
+                      },
+                      {
+                        key: 'remind_org_agendas' as const,
+                        label: 'Agenda Organisasi',
+                        desc: 'Rapat, acara kepanitiaan, dan agenda UKM.',
+                      },
+                      {
+                        key: 'remind_personal_events' as const,
+                        label: 'Acara Pribadi Kalender',
+                        desc: 'Acara pribadi yang Anda jadwalkan di kalender.',
+                      },
+                    ].map((row) => (
+                      <div
+                        key={row.key}
+                        className="flex items-center justify-between gap-4 border-t border-subtle pt-3 first:border-t-0 first:pt-0"
+                      >
+                        <div>
+                          <p className="text-sm font-medium text-ink">{row.label}</p>
+                          <p className="text-xs text-ink-secondary">{row.desc}</p>
+                        </div>
+                        <Switch
+                          checked={notifPrefState[row.key]}
+                          disabled={!notifPrefState.in_app_enabled}
+                          onCheckedChange={(checked) =>
+                            setNotifPrefState((s) => ({ ...s, [row.key]: checked }))
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex justify-end pt-2">
+                    <Button type="submit" disabled={updateReminderPrefs.isPending}>
+                      <Save className="h-4 w-4" strokeWidth={1.75} />
+                      <span>
+                        {updateReminderPrefs.isPending
+                          ? 'Menyimpan...'
+                          : 'Simpan Pengaturan Notifikasi'}
+                      </span>
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
           </TabsContent>
         </Tabs>
       </div>
