@@ -36,7 +36,11 @@ type TaskDTO struct {
 	CategoryName       *string    `json:"category_name"`
 	CategoryColorHex   *string    `json:"category_color_hex"`
 	CourseID           *uuid.UUID `json:"course_id"`
+	CourseTitle        *string    `json:"course_title"`
+	CourseLecturer     *string    `json:"course_lecturer"`
+	CourseClassCode    *string    `json:"course_class_code"`
 	OrgID              *uuid.UUID `json:"org_id"`
+	OrgName            *string    `json:"org_name"`
 	GoalID             *uuid.UUID `json:"goal_id"`
 	MilestoneID        *uuid.UUID `json:"milestone_id"`
 	Title              string     `json:"title"`
@@ -54,6 +58,8 @@ type TaskDTO struct {
 	ChecklistTotal     int64      `json:"checklist_total"`
 	ChecklistCompleted int64      `json:"checklist_completed"`
 	SessionCount       int64      `json:"session_count"`
+	UploadCount        int64      `json:"upload_count"`
+	QuestionCount      int64      `json:"question_count"`
 }
 
 type ChecklistItemDTO struct {
@@ -174,6 +180,8 @@ type ListTasksFilter struct {
 	ArchivedMode string
 	Status       string
 	CategoryID   string
+	CourseID     string
+	OrgID        string
 	Search       string
 	DueDate      string
 	Timezone     string
@@ -230,7 +238,11 @@ func TaskFromListRow(r sqlc.ListTasksByUserRow) TaskDTO {
 		CategoryName:       r.CategoryName,
 		CategoryColorHex:   r.CategoryColorHex,
 		CourseID:           nullUUIDPtr(r.CourseID),
+		CourseTitle:        r.CourseTitle,
+		CourseLecturer:     r.CourseLecturer,
+		CourseClassCode:    r.CourseClassCode,
 		OrgID:              nullUUIDPtr(r.OrgID),
+		OrgName:            r.OrgName,
 		GoalID:             nullUUIDPtr(r.GoalID),
 		MilestoneID:        nullUUIDPtr(r.MilestoneID),
 		Title:              r.Title,
@@ -248,6 +260,8 @@ func TaskFromListRow(r sqlc.ListTasksByUserRow) TaskDTO {
 		ChecklistTotal:     r.ChecklistTotal,
 		ChecklistCompleted: r.ChecklistCompleted,
 		SessionCount:       r.SessionCount,
+		UploadCount:        r.UploadCount,
+		QuestionCount:      r.QuestionCount,
 	}
 }
 
@@ -258,7 +272,11 @@ func TaskFromGetRow(r sqlc.GetTaskByIDRow) TaskDTO {
 		CategoryName:       r.CategoryName,
 		CategoryColorHex:   r.CategoryColorHex,
 		CourseID:           nullUUIDPtr(r.CourseID),
+		CourseTitle:        r.CourseTitle,
+		CourseLecturer:     r.CourseLecturer,
+		CourseClassCode:    r.CourseClassCode,
 		OrgID:              nullUUIDPtr(r.OrgID),
+		OrgName:            r.OrgName,
 		GoalID:             nullUUIDPtr(r.GoalID),
 		MilestoneID:        nullUUIDPtr(r.MilestoneID),
 		Title:              r.Title,

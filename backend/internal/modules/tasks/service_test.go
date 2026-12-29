@@ -151,3 +151,70 @@ func TestCompleteTaskCancelsFutureWorkSessions(t *testing.T) {
 		t.Fatalf("unexpected result: status=%s cancelled=%d", res.Task.Status, res.CancelledFutureSessions)
 	}
 }
+
+type stubCourseTaskQuerier struct {
+	sqlc.Querier
+	courseID      uuid.UUID
+	kuliahCatID   uuid.UUID
+	capturedCatID uuid.NullUUID
+}
+
+func (s *stubCourseTaskQuerier) GetCourseByID(_ context.Context, arg sqlc.GetCourseByIDParams) (sqlc.GetCourseByIDRow, error) {
+	return sqlc.GetCourseByIDRow{ID: arg.ID, UserID: arg.UserID, Title: "Algoritma"}, nil
+}
+
+func (s *stubCourseTaskQuerier) GetCategoryBySlugOrNameForUser(_ context.Context, arg sqlc.GetCategoryBySlugOrNameForUserParams) (sqlc.Category, error) {
+	return sqlc.Category{ID: s.kuliahCatID, UserID: arg.UserID, Name: "Kuliah"}, nil
+}
+
+func (s *stubCourseTaskQuerier) CreateTask(_ context.Context, arg sqlc.CreateTaskParams) (sqlc.Task, error) {
+	s.capturedCatID = arg.CategoryID
+	now := time.Now().UTC()
+	return sqlc.Task{
+		ID:         arg.ID,
+		UserID:     arg.UserID,
+		CategoryID: arg.CategoryID,
+		CourseID:   arg.CourseID,
+		Title:      arg.Title,
+		Priority:   arg.Priority,
+		Status:     arg.Status,
+		CreatedAt:  now,
+		UpdatedAt:  now,
+	}, nil
+}
+
+func (s *stubCourseTaskQuerier) GetTaskByID(_ context.Context, arg sqlc.GetTaskByIDParams) (sqlc.GetTaskByIDRow, error) {
+	now := time.Now().UTC()
+	return sqlc.GetTaskByIDRow{
+		ID:         arg.ID,
+		UserID:     arg.UserID,
+		CategoryID: s.capturedCatID,
+		CourseID:   uuid.NullUUID{UUID: s.courseID, Valid: true},
+		Title:      "Tugas 1",
+		Priority:   "medium",
+		Status:     "todo",
+		CreatedAt:  now,
+		UpdatedAt:  now,
+	}, nil
+}
+
+func TestCreateCourseTaskAutoAssignsKuliahCategory(t *testing.T) {
+	courseID := uuid.New()
+	kuliahCatID := uuid.New()
+	stub := &stubCourseTaskQuerier{courseID: courseID, kuliahCatID: kuliahCatID}
+	svc := NewService(nil, stub)
+
+	dto, err := svc.Create(context.Background(), uuid.New(), CreateTaskRequest{
+		Title:    "Tugas 1",
+		CourseID: &courseID,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !stub.capturedCatID.Valid || stub.capturedCatID.UUID != kuliahCatID {
+		t.Fatalf("expected Kuliah category %s to be auto-assigned, got %+v", kuliahCatID, stub.capturedCatID)
+	}
+	if dto.CategoryID == nil || *dto.CategoryID != kuliahCatID {
+		t.Fatalf("expected returned DTO to include auto-assigned CategoryID")
+	}
+}

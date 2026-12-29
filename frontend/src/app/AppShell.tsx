@@ -128,23 +128,35 @@ export function AppShell() {
             </NavLink>
 
             {prefs?.show_academic_space !== false && (
-              <div className="flex items-center justify-between rounded-md px-3 py-2.5 text-sm font-medium text-ink-secondary/60">
-                <span className="flex items-center gap-3">
-                  <BookOpen className="h-4 w-4" strokeWidth={1.75} />
-                  <span>Kuliah</span>
-                </span>
-                <span className="font-mono text-[11px] tabular-nums">Sprint 3</span>
-              </div>
+              <NavLink
+                to="/courses"
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
+                    isActive
+                      ? 'bg-burgundy text-[#FFFDF9]'
+                      : 'text-ink-secondary hover:bg-canvas hover:text-ink'
+                  }`
+                }
+              >
+                <BookOpen className="h-4 w-4" strokeWidth={1.75} />
+                <span>Kuliah</span>
+              </NavLink>
             )}
 
             {prefs?.show_org_space !== false && (
-              <div className="flex items-center justify-between rounded-md px-3 py-2.5 text-sm font-medium text-ink-secondary/60">
-                <span className="flex items-center gap-3">
-                  <Users className="h-4 w-4" strokeWidth={1.75} />
-                  <span>Organisasi</span>
-                </span>
-                <span className="font-mono text-[11px] tabular-nums">Sprint 3</span>
-              </div>
+              <NavLink
+                to="/organisations"
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
+                    isActive
+                      ? 'bg-burgundy text-[#FFFDF9]'
+                      : 'text-ink-secondary hover:bg-canvas hover:text-ink'
+                  }`
+                }
+              >
+                <Users className="h-4 w-4" strokeWidth={1.75} />
+                <span>Organisasi</span>
+              </NavLink>
             )}
 
             <div className="flex items-center justify-between rounded-md px-3 py-2.5 text-sm font-medium text-ink-secondary/60">
@@ -302,6 +314,32 @@ export function AppShell() {
           <Compass className="h-5 w-5" strokeWidth={1.75} />
           <span>Planner</span>
         </NavLink>
+        {prefs?.show_academic_space !== false && (
+          <NavLink
+            to="/courses"
+            className={({ isActive }) =>
+              `flex flex-col items-center gap-1 px-2 text-xs font-medium ${
+                isActive ? 'text-burgundy' : 'text-ink-secondary'
+              }`
+            }
+          >
+            <BookOpen className="h-5 w-5" strokeWidth={1.75} />
+            <span>Kuliah</span>
+          </NavLink>
+        )}
+        {prefs?.show_org_space !== false && (
+          <NavLink
+            to="/organisations"
+            className={({ isActive }) =>
+              `flex flex-col items-center gap-1 px-2 text-xs font-medium ${
+                isActive ? 'text-burgundy' : 'text-ink-secondary'
+              }`
+            }
+          >
+            <Users className="h-5 w-5" strokeWidth={1.75} />
+            <span>Org</span>
+          </NavLink>
+        )}
         <NavLink
           to="/settings"
           className={({ isActive }) =>
