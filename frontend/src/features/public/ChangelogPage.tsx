@@ -66,6 +66,20 @@ const RELEASES: ReleaseEntry[] = [
       'Rencana Bulanan dengan Lazy Creation, progres N/A saat 0 item aktif, sinkronisasi status tugas, dan Carry Forward eksplisit.',
     ],
   },
+  {
+    version: 'v1.4.0-sprint5',
+    date: '2026-12-29',
+    status: 'Dirilis',
+    title: 'Kalender Pleriva, Navigasi Mobile 5-Tab, App Hub & Dashboard Recharts',
+    summary:
+      'Agregator kalender terpadu 7 sumber tanpa duplikasi, Full-Page Daily Detail dengan pemulihan konteks, navigasi 5-tab seluler dengan App Hub, serta grafik Dashboard real-time.',
+    highlights: [
+      'Migrasi 005_calendar_preferences.sql (personal_events, user_calendar_preferences, serta indeks komposit kalender).',
+      'Unified & Category Calendar (Day, Week Time-Blocking Grid, Month Compact Dot Grid), filter multi-select (OR dalam grup, AND antargrup), dan CRUD Acara Pribadi.',
+      'Full-Page Daily Detail (/calendar/day/:date) yang menjaga konteks kalender asal saat kembali atau browser di-refresh.',
+      'Dashboard Ringkas real-time dengan 4 kartu statistik, Bar Chart Ritme 7 Hari Terakhir, Donut Chart Distribusi Tugas Aktif, Jadwal Hari Ini, dan 5 Deadline Terdekat.',
+    ],
+  },
 ];
 
 export function ChangelogPage() {

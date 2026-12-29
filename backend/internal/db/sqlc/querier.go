@@ -2,6 +2,7 @@ package sqlc
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -36,6 +37,7 @@ type Querier interface {
 	CreateOrgAgenda(ctx context.Context, arg CreateOrgAgendaParams) (OrgAgenda, error)
 	CreateOrgMaterial(ctx context.Context, arg CreateOrgMaterialParams) (OrgMaterial, error)
 	CreateOrganisation(ctx context.Context, arg CreateOrganisationParams) (Organisation, error)
+	CreatePersonalEvent(ctx context.Context, arg CreatePersonalEventParams) (PersonalEvent, error)
 	CreateStudyQuestion(ctx context.Context, arg CreateStudyQuestionParams) (StudyQuestion, error)
 	CreateTask(ctx context.Context, arg CreateTaskParams) (Task, error)
 	CreateUpload(ctx context.Context, arg CreateUploadParams) (Upload, error)
@@ -60,6 +62,7 @@ type Querier interface {
 	GetCategoryBySlugOrNameForUser(ctx context.Context, arg GetCategoryBySlugOrNameForUserParams) (Category, error)
 	GetChecklistItemByID(ctx context.Context, arg GetChecklistItemByIDParams) (TaskChecklistItem, error)
 	GetCourseByID(ctx context.Context, arg GetCourseByIDParams) (GetCourseByIDRow, error)
+	GetDashboardCounts(ctx context.Context, userID uuid.UUID) (GetDashboardCountsRow, error)
 	GetExamByCourseAndType(ctx context.Context, arg GetExamByCourseAndTypeParams) (CourseExam, error)
 	GetExamByID(ctx context.Context, arg GetExamByIDParams) (CourseExam, error)
 	GetGoalByID(ctx context.Context, arg GetGoalByIDParams) (GetGoalByIDRow, error)
@@ -73,11 +76,13 @@ type Querier interface {
 	GetOrgAgendaByID(ctx context.Context, arg GetOrgAgendaByIDParams) (OrgAgenda, error)
 	GetOrgMaterialByID(ctx context.Context, arg GetOrgMaterialByIDParams) (OrgMaterial, error)
 	GetOrganisationByID(ctx context.Context, arg GetOrganisationByIDParams) (GetOrganisationByIDRow, error)
+	GetPersonalEventByID(ctx context.Context, arg GetPersonalEventByIDParams) (PersonalEventRow, error)
 	GetStudyQuestionByID(ctx context.Context, arg GetStudyQuestionByIDParams) (GetStudyQuestionByIDRow, error)
 	GetTaskByID(ctx context.Context, arg GetTaskByIDParams) (GetTaskByIDRow, error)
 	GetUploadByID(ctx context.Context, arg GetUploadByIDParams) (GetUploadByIDRow, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
+	GetUserCalendarPreferences(ctx context.Context, userID uuid.UUID) (UserCalendarPreference, error)
 	GetUserPreferences(ctx context.Context, userID uuid.UUID) (UserPreference, error)
 	GetWeeklyRoutineByID(ctx context.Context, arg GetWeeklyRoutineByIDParams) (GetWeeklyRoutineByIDRow, error)
 	GetWorkSessionByID(ctx context.Context, arg GetWorkSessionByIDParams) (TaskWorkSession, error)
@@ -85,9 +90,17 @@ type Querier interface {
 	LinkQuestionsToExam(ctx context.Context, arg LinkQuestionsToExamParams) error
 	LinkUploadToTask(ctx context.Context, arg LinkUploadToTaskParams) (Upload, error)
 	LinkUploadsToExam(ctx context.Context, arg LinkUploadsToExamParams) error
+	ListActiveTasksCategoryDistribution(ctx context.Context, userID uuid.UUID) ([]ListActiveTasksCategoryDistributionRow, error)
+	ListCalendarCourseExams(ctx context.Context, arg ListCalendarCourseExamsParams) ([]ListCalendarCourseExamsRow, error)
+	ListCalendarGoalMilestones(ctx context.Context, arg ListCalendarGoalMilestonesParams) ([]ListCalendarGoalMilestonesRow, error)
+	ListCalendarGoalTargets(ctx context.Context, arg ListCalendarGoalTargetsParams) ([]ListCalendarGoalTargetsRow, error)
+	ListCalendarOrgAgendas(ctx context.Context, arg ListCalendarOrgAgendasParams) ([]ListCalendarOrgAgendasRow, error)
+	ListCalendarTaskDeadlines(ctx context.Context, arg ListCalendarTaskDeadlinesParams) ([]ListCalendarTaskDeadlinesRow, error)
+	ListCalendarWorkSessions(ctx context.Context, arg ListCalendarWorkSessionsParams) ([]ListCalendarWorkSessionsRow, error)
 	ListCategoriesByUser(ctx context.Context, arg ListCategoriesByUserParams) ([]Category, error)
 	ListChecklistItemsByTask(ctx context.Context, arg ListChecklistItemsByTaskParams) ([]TaskChecklistItem, error)
 	ListChildGoals(ctx context.Context, arg ListChildGoalsParams) ([]GetGoalByIDRow, error)
+	ListCompletedTaskTimestampsInRange(ctx context.Context, arg ListCompletedTaskTimestampsInRangeParams) ([]*time.Time, error)
 	ListCoursesByUser(ctx context.Context, arg ListCoursesByUserParams) ([]ListCoursesByUserRow, error)
 	ListExamsByCourse(ctx context.Context, arg ListExamsByCourseParams) ([]CourseExam, error)
 	ListGoalsByUser(ctx context.Context, arg ListGoalsByUserParams) ([]GetGoalByIDRow, error)
@@ -106,9 +119,11 @@ type Querier interface {
 	ListOrgAgendasByOrg(ctx context.Context, arg ListOrgAgendasByOrgParams) ([]OrgAgenda, error)
 	ListOrgMaterialsByOrg(ctx context.Context, arg ListOrgMaterialsByOrgParams) ([]ListOrgMaterialsByOrgRow, error)
 	ListOrganisationsByUser(ctx context.Context, arg ListOrganisationsByUserParams) ([]ListOrganisationsByUserRow, error)
+	ListPersonalEventsByUser(ctx context.Context, arg ListPersonalEventsByUserParams) ([]PersonalEventRow, error)
 	ListStudyQuestionsByUser(ctx context.Context, arg ListStudyQuestionsByUserParams) ([]ListStudyQuestionsByUserRow, error)
 	ListTasksByUser(ctx context.Context, arg ListTasksByUserParams) ([]ListTasksByUserRow, error)
 	ListUploadsByUser(ctx context.Context, arg ListUploadsByUserParams) ([]ListUploadsByUserRow, error)
+	ListUpcomingTaskDeadlines(ctx context.Context, arg ListUpcomingTaskDeadlinesParams) ([]ListUpcomingTaskDeadlinesRow, error)
 	ListWeekDaySummaryByUser(ctx context.Context, arg ListWeekDaySummaryByUserParams) ([]ListWeekDaySummaryByUserRow, error)
 	ListWeeklyRoutinesByUser(ctx context.Context, arg ListWeeklyRoutinesByUserParams) ([]ListWeeklyRoutinesByUserRow, error)
 	ListWorkSessionsByTask(ctx context.Context, arg ListWorkSessionsByTaskParams) ([]TaskWorkSession, error)
@@ -121,6 +136,7 @@ type Querier interface {
 	SoftDeleteOrgAgenda(ctx context.Context, arg SoftDeleteOrgAgendaParams) (int64, error)
 	SoftDeleteOrgMaterial(ctx context.Context, arg SoftDeleteOrgMaterialParams) (int64, error)
 	SoftDeleteOrganisation(ctx context.Context, arg SoftDeleteOrganisationParams) (int64, error)
+	SoftDeletePersonalEvent(ctx context.Context, arg SoftDeletePersonalEventParams) (int64, error)
 	SoftDeleteStudyQuestion(ctx context.Context, arg SoftDeleteStudyQuestionParams) (int64, error)
 	SoftDeleteTask(ctx context.Context, arg SoftDeleteTaskParams) (int64, error)
 	SoftDeleteUpload(ctx context.Context, arg SoftDeleteUploadParams) (int64, error)
@@ -142,6 +158,7 @@ type Querier interface {
 	UpdateOrgAgenda(ctx context.Context, arg UpdateOrgAgendaParams) (OrgAgenda, error)
 	UpdateOrgMaterial(ctx context.Context, arg UpdateOrgMaterialParams) (OrgMaterial, error)
 	UpdateOrganisation(ctx context.Context, arg UpdateOrganisationParams) (Organisation, error)
+	UpdatePersonalEvent(ctx context.Context, arg UpdatePersonalEventParams) (PersonalEvent, error)
 	UpdateStudyQuestion(ctx context.Context, arg UpdateStudyQuestionParams) (StudyQuestion, error)
 	UpdateTask(ctx context.Context, arg UpdateTaskParams) (Task, error)
 	UpdateUpload(ctx context.Context, arg UpdateUploadParams) (Upload, error)
@@ -153,4 +170,5 @@ type Querier interface {
 	UpsertHabitException(ctx context.Context, arg UpsertHabitExceptionParams) (HabitScheduleException, error)
 	UpsertHabitScheduleDay(ctx context.Context, arg UpsertHabitScheduleDayParams) error
 	UpsertMonthlyPlan(ctx context.Context, arg UpsertMonthlyPlanParams) (MonthlyPlan, error)
+	UpsertUserCalendarPreferences(ctx context.Context, arg UpsertUserCalendarPreferencesParams) (UserCalendarPreference, error)
 }

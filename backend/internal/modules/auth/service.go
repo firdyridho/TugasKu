@@ -180,6 +180,15 @@ func (s *Service) Register(ctx context.Context, req RegisterRequest) (*SessionRe
 		return nil, err
 	}
 
+	if _, err := qtx.UpsertUserCalendarPreferences(ctx, sqlc.UpsertUserCalendarPreferencesParams{
+		UserID:             user.ID,
+		DefaultViewMobile:  "month",
+		DefaultViewDesktop: "week",
+		SavedFilters:       []byte("{}"),
+	}); err != nil {
+		return nil, err
+	}
+
 	_, err = qtx.CreateUserSession(ctx, sqlc.CreateUserSessionParams{
 		ID:           sessionID,
 		UserID:       user.ID,

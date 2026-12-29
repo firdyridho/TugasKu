@@ -356,3 +356,27 @@ type MonthlyChecklistItem struct {
 	CreatedAt      time.Time     `json:"created_at"`
 	UpdatedAt      time.Time     `json:"updated_at"`
 }
+
+type PersonalEvent struct {
+	ID          uuid.UUID     `json:"id"`
+	UserID      uuid.UUID     `json:"user_id"`
+	CategoryID  uuid.NullUUID `json:"category_id"`
+	Title       string        `json:"title"`
+	Description *string       `json:"description"`
+	Location    *string       `json:"location"`
+	IsAllDay    bool          `json:"is_all_day"`
+	EventDate   pgtype.Date   `json:"event_date"`
+	StartAt     *time.Time    `json:"start_at"`
+	EndAt       *time.Time    `json:"end_at"`
+	CreatedAt   time.Time     `json:"created_at"`
+	UpdatedAt   time.Time     `json:"updated_at"`
+	DeletedAt   *time.Time    `json:"deleted_at"`
+}
+
+type UserCalendarPreference struct {
+	UserID             uuid.UUID `json:"user_id"`
+	DefaultViewMobile  string    `json:"default_view_mobile"`
+	DefaultViewDesktop string    `json:"default_view_desktop"`
+	SavedFilters       []byte    `json:"saved_filters"`
+	UpdatedAt          time.Time `json:"updated_at"`
+}
