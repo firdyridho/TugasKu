@@ -1,5 +1,8 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import Lenis from 'lenis';
 import {
   ArrowRight,
   BookOpen,
@@ -185,42 +188,55 @@ export function LandingPage() {
     const items = Array.from(root.querySelectorAll<HTMLElement>('.reveal-item'));
     if (items.length === 0) return;
 
-    const revealInView = () => {
-      const vh = window.innerHeight || 900;
-      for (const el of items) {
-        const rect = el.getBoundingClientRect();
-        if (rect.top < vh * 1.05 && rect.bottom > -40) {
-          el.classList.add('is-visible');
-        }
-      }
-    };
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const rafId = requestAnimationFrame(() => {
-      requestAnimationFrame(revealInView);
-    });
-
-    if (typeof IntersectionObserver === 'undefined') {
+    if (prefersReducedMotion) {
       items.forEach((el) => el.classList.add('is-visible'));
-      return () => cancelAnimationFrame(rafId);
+      return;
     }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible');
-            observer.unobserve(entry.target);
-          }
-        }
-      },
-      { threshold: 0.08, rootMargin: '0px 0px -24px 0px' },
-    );
+    gsap.registerPlugin(ScrollTrigger);
 
-    items.forEach((el) => observer.observe(el));
+    const lenis = new Lenis({
+      duration: 1.05,
+      smoothWheel: true,
+    });
+
+    lenis.on('scroll', ScrollTrigger.update);
+    const tick = (time: number) => {
+      lenis.raf(time * 1000);
+    };
+    gsap.ticker.add(tick);
+    gsap.ticker.lagSmoothing(0);
+
+    const ctx = gsap.context(() => {
+      items.forEach((el) => {
+        el.classList.add('is-visible');
+        gsap.fromTo(
+          el,
+          { autoAlpha: 0, y: 20 },
+          {
+            autoAlpha: 1,
+            y: 0,
+            duration: 0.65,
+            ease: 'power2.out',
+            clearProps: 'transform,opacity,visibility',
+            scrollTrigger: {
+              trigger: el,
+              start: 'top 90%',
+              once: true,
+            },
+          },
+        );
+      });
+    }, root);
 
     return () => {
-      cancelAnimationFrame(rafId);
-      observer.disconnect();
+      ctx.revert();
+      gsap.ticker.remove(tick);
+      lenis.destroy();
     };
   }, []);
 

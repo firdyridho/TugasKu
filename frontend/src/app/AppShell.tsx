@@ -24,14 +24,25 @@ import { BrandLogo } from '@/components/common/BrandLogo';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Button } from '@/components/ui/button';
+import { PlerivaAiWidget } from '@/features/ai/PlerivaAiWidget';
 import { QuickAddDialog } from '@/features/tasks/QuickAddDialog';
 import { InboxDrawer } from '@/features/tasks/InboxDrawer';
+import { SpotlightTourProvider, useSpotlightTour } from '@/features/tour/SpotlightTourModal';
 import { useAuthMe, useLogout } from '@/lib/api/auth';
 import { useInboxCount } from '@/lib/api/tasks';
 import { useUpdatePreferences } from '@/lib/api/users';
 import type { ThemeMode } from '@/components/common/ThemeProvider';
 
 export function AppShell() {
+  return (
+    <SpotlightTourProvider>
+      <AppShellInner />
+    </SpotlightTourProvider>
+  );
+}
+
+function AppShellInner() {
+  const { openTour } = useSpotlightTour();
   const { data } = useAuthMe();
   const { data: inboxData } = useInboxCount();
   const logout = useLogout();
@@ -94,6 +105,7 @@ export function AppShell() {
           <nav aria-label="Menu utama" className="space-y-1">
             <NavLink
               to="/dashboard"
+              data-tour="nav-dashboard"
               className={({ isActive }) =>
                 `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
                   isActive
@@ -122,6 +134,7 @@ export function AppShell() {
 
             <NavLink
               to="/planner"
+              data-tour="nav-planner"
               className={({ isActive }) =>
                 `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
                   isActive
@@ -193,6 +206,7 @@ export function AppShell() {
             {prefs?.show_academic_space !== false && (
               <NavLink
                 to="/courses"
+                data-tour="nav-courses"
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
                     isActive
@@ -224,6 +238,7 @@ export function AppShell() {
 
             <NavLink
               to="/calendar"
+              data-tour="nav-calendar"
               className={({ isActive }) =>
                 `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
                   isActive
@@ -238,19 +253,19 @@ export function AppShell() {
 
             <div className="my-3 border-t border-subtle" />
 
-            <button
-              type="button"
-              onClick={() => toast.info('Ekspor Data CSV akan tersedia di Sprint 6.')}
-              className="flex w-full items-center justify-between rounded-md px-3 py-2.5 text-sm font-medium text-ink-secondary transition-colors duration-150 hover:bg-canvas hover:text-ink"
+            <NavLink
+              to="/export"
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
+                  isActive
+                    ? 'bg-burgundy text-[#FFFDF9]'
+                    : 'text-ink-secondary hover:bg-canvas hover:text-ink'
+                }`
+              }
             >
-              <span className="flex items-center gap-3">
-                <Download className="h-4 w-4" strokeWidth={1.75} />
-                <span>Ekspor Data</span>
-              </span>
-              <span className="font-mono text-[11px] tabular-nums text-ink-secondary/70">
-                Sprint 6
-              </span>
-            </button>
+              <Download className="h-4 w-4" strokeWidth={1.75} />
+              <span>Ekspor Data</span>
+            </NavLink>
 
             <NavLink
               to="/settings"
@@ -316,6 +331,7 @@ export function AppShell() {
               size="sm"
               className="h-9 gap-1.5 px-3"
               aria-label="Catat cepat"
+              data-tour="quick-add"
               onClick={() => openQuickAdd('inbox')}
             >
               <Plus className="h-4 w-4" strokeWidth={1.75} />
@@ -348,9 +364,7 @@ export function AppShell() {
                 size="sm"
                 className="h-9 gap-1.5 px-2.5 text-ink-secondary hover:text-ink"
                 aria-label="Panduan penggunaan Pleriva"
-                onClick={() =>
-                  toast.info('Panduan interaktif (Spotlight Tour) akan hadir di Sprint 6.')
-                }
+                onClick={openTour}
               >
                 <HelpCircle className="h-4 w-4" strokeWidth={1.75} />
                 <span className="text-xs font-medium">Panduan</span>
@@ -455,6 +469,8 @@ export function AppShell() {
           <span>Planner</span>
         </NavLink>
       </nav>
+
+      <PlerivaAiWidget />
 
       <QuickAddDialog
         open={quickAddOpen}

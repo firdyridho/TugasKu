@@ -14,11 +14,13 @@ import (
 	"github.com/firdyridho/pleriva/backend/internal/config"
 	"github.com/firdyridho/pleriva/backend/internal/db"
 	"github.com/firdyridho/pleriva/backend/internal/db/sqlc"
+	"github.com/firdyridho/pleriva/backend/internal/modules/ai"
 	"github.com/firdyridho/pleriva/backend/internal/modules/auth"
 	"github.com/firdyridho/pleriva/backend/internal/modules/calendar"
 	"github.com/firdyridho/pleriva/backend/internal/modules/categories"
 	"github.com/firdyridho/pleriva/backend/internal/modules/courses"
 	"github.com/firdyridho/pleriva/backend/internal/modules/dashboard"
+	"github.com/firdyridho/pleriva/backend/internal/modules/export"
 	"github.com/firdyridho/pleriva/backend/internal/modules/goals"
 	"github.com/firdyridho/pleriva/backend/internal/modules/habits"
 	"github.com/firdyridho/pleriva/backend/internal/modules/health"
@@ -93,6 +95,10 @@ func main() {
 	calendarHandler := calendar.NewHandler(calendarService)
 	dashboardService := dashboard.NewService(queries, calendarService)
 	dashboardHandler := dashboard.NewHandler(dashboardService)
+	exportService := export.NewService(queries)
+	exportHandler := export.NewHandler(exportService)
+	aiService := ai.NewService(queries, cfg.NvidiaAPIKey, cfg.NvidiaPrimaryModel, cfg.NvidiaFallbackModel)
+	aiHandler := ai.NewHandler(aiService)
 
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
@@ -244,6 +250,11 @@ func main() {
 			r.Delete("/personal-events/{id}", calendarHandler.DeletePersonalEvent)
 
 			r.Get("/dashboard/summary", dashboardHandler.GetSummary)
+
+			r.Get("/export/csv/summary", exportHandler.Summary)
+			r.Get("/export/csv", exportHandler.DownloadCSV)
+
+			r.Post("/ai/chat", aiHandler.Chat)
 		})
 	})
 

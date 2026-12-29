@@ -12,6 +12,7 @@ import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { AppHubPage } from '@/features/hub/AppHubPage';
 import { CalendarPage } from '@/features/calendar/CalendarPage';
 import { CalendarDailyDetailPage } from '@/features/calendar/CalendarDailyDetailPage';
+import { ExportPage } from '@/features/export/ExportPage';
 import { TasksPage } from '@/features/tasks/TasksPage';
 import { TaskDetailPage } from '@/features/tasks/TaskDetailPage';
 import { PlannerPage } from '@/features/tasks/PlannerPage';
@@ -89,6 +90,7 @@ export const router = createBrowserRouter([
           { path: '/goals/:id', element: <GoalDetailPage /> },
           { path: '/monthly', element: <MonthlyPlanPage /> },
           { path: '/monthly/:year/:month', element: <MonthlyPlanPage /> },
+          { path: '/export', element: <ExportPage /> },
           { path: '/settings', element: <SettingsPage /> },
         ],
       },

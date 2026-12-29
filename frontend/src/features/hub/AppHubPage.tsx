@@ -18,8 +18,8 @@ import {
   Target,
   Users,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { useTheme, type ThemeMode } from '@/components/common/ThemeProvider';
+import { useSpotlightTour } from '@/features/tour/SpotlightTourModal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -44,6 +44,7 @@ export function AppHubPage() {
   const { data: authData } = useAuthMe();
   const prefs = authData?.preferences;
   const { theme, setTheme } = useTheme();
+  const { openTour } = useSpotlightTour();
   const updatePrefs = useUpdatePreferences();
   const [query, setQuery] = useState('');
 
@@ -147,11 +148,9 @@ export function AppHubPage() {
         id: 'export',
         title: 'Ekspor Data CSV',
         description: 'Unduh ringkasan jadwal dan tugas format CSV UTF-8 BOM (8 kolom).',
+        to: '/export',
         icon: Download,
         keywords: 'ekspor csv download spreadsheet laporan',
-        badge: 'Sprint 6',
-        onAction: () =>
-          toast.info('Fitur Ekspor CSV akan diaktifkan pada tahap Sprint 6.'),
       },
       {
         id: 'tour',
@@ -159,12 +158,10 @@ export function AppHubPage() {
         description: 'Tur interaktif 6 langkah untuk mengenal seluruh fitur Pleriva.',
         icon: HelpCircle,
         keywords: 'panduan tour tutorial bantuan spotlight',
-        badge: 'Sprint 6',
-        onAction: () =>
-          toast.info('Spotlight Tour 6 langkah akan diaktifkan pada tahap Sprint 6.'),
+        onAction: openTour,
       },
     ],
-    [prefs?.show_academic_space, prefs?.show_org_space],
+    [prefs?.show_academic_space, prefs?.show_org_space, openTour],
   );
 
   const visibleFeatures = useMemo(() => {

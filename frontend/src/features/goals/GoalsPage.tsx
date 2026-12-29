@@ -330,7 +330,7 @@ export function GoalsPage({ embedded = false }: GoalsPageProps) {
                 <div className="h-2 w-full overflow-hidden rounded-full bg-elevated">
                   <div
                     className={cn(
-                      'h-full rounded-full transition-all duration-300',
+                      'h-full rounded-full transition-all duration-500 ease-out',
                       pct >= 100 ? 'bg-sage' : 'bg-burgundy',
                     )}
                     style={{ width: `${pct}%` }}

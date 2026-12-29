@@ -70,10 +70,29 @@
   transform: translateY(0);
 }
 
+@keyframes pleriva-pop {
+  0% {
+    transform: scale(0.92);
+  }
+  55% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-pop {
+  animation: pleriva-pop 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .reveal-item {
     opacity: 1;
     transform: none;
     transition: none;
+  }
+  .animate-pop {
+    animation: none;
   }
 }

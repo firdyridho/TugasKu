@@ -565,7 +565,7 @@ export function HabitsPage({ embedded = false }: HabitsPageProps) {
                         ) : !habit.today_scheduled ? (
                           <Badge variant="outline">Hari Libur Terjadwal</Badge>
                         ) : habit.today_completed ? (
-                          <Badge variant="success" className="gap-1">
+                          <Badge variant="success" className="animate-pop gap-1">
                             <Check className="h-3 w-3" strokeWidth={2} />
                             Tuntas Hari Ini
                           </Badge>
@@ -592,7 +592,7 @@ export function HabitsPage({ embedded = false }: HabitsPageProps) {
                           <div className="h-2 w-full overflow-hidden rounded-full bg-elevated">
                             <div
                               className={cn(
-                                'h-full rounded-full transition-all duration-300',
+                                'h-full rounded-full transition-all duration-500 ease-out',
                                 habit.today_percent >= 100 ? 'bg-sage' : 'bg-burgundy',
                               )}
                               style={{ width: `${clampedBar}%` }}

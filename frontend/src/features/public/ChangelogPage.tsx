@@ -80,6 +80,20 @@ const RELEASES: ReleaseEntry[] = [
       'Dashboard Ringkas real-time dengan 4 kartu statistik, Bar Chart Ritme 7 Hari Terakhir, Donut Chart Distribusi Tugas Aktif, Jadwal Hari Ini, dan 5 Deadline Terdekat.',
     ],
   },
+  {
+    version: 'v1.5.0-sprint6',
+    date: '2026-12-29',
+    status: 'Dirilis',
+    title: 'MVP v1.0 Lengkap: Ekspor CSV, Pleriva AI 4-Lapis, Spotlight Tour & Polish',
+    summary:
+      'Penutup MVP v1.0 dengan ekspor CSV UTF-8 BOM (8 kolom & 8 scope), asisten Pleriva AI kontekstual 4-lapis, panduan tur 6 langkah, serta animasi polish selektif.',
+    highlights: [
+      'Ekspor CSV UTF-8 BOM lengkap dengan ringkasan jumlah record per kategori & 8 cakupan data (/export).',
+      'Widget Floating Pleriva AI dengan 5 saran cepat, injeksi konteks PostgreSQL real-time, 6 turn riwayat, Markdown + salin blok kode, dan arsitektur fallback 4-lapis (NVIDIA NIM -> GPT-OSS -> Rule Engine -> Client Fallback).',
+      'Spotlight Onboarding Tour interaktif 6 langkah (Panduan) yang dapat diakses dari Header Desktop dan App Hub Mobile.',
+      'Polish animasi selektif menggunakan Lenis & GSAP di Landing Page, micro-interactions penyelesaian Task/Habit & progress bar, serta transisi halus permukaan mengambang.',
+    ],
+  },
 ];
 
 export function ChangelogPage() {
