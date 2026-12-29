@@ -381,7 +381,7 @@ function AppShellInner() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-24 md:px-8 md:py-8 md:pb-10">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-[calc(8rem+env(safe-area-inset-bottom))] md:px-8 md:py-8 md:pb-10">
           <Outlet />
         </main>
       </div>

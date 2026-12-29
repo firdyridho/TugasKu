@@ -18,6 +18,7 @@ import { PublicLayout } from '@/features/public/PublicLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuthMe } from '@/lib/api/auth';
+import { useHealthStatus } from '@/lib/api/health';
 import { cn } from '@/lib/utils';
 
 type WorkspaceTab = 'tasks' | 'timetable' | 'organization' | 'habits';
@@ -172,6 +173,7 @@ const PLATFORM_LEDGER = [
 
 export function LandingPage() {
   const { data } = useAuthMe();
+  const { data: healthData, isLoading: healthLoading, isError: healthError } = useHealthStatus();
   const isLoggedIn = Boolean(data?.user);
 
   const [activeTab, setActiveTab] = React.useState<WorkspaceTab>('tasks');
@@ -325,6 +327,33 @@ export function LandingPage() {
                 >
                   <a href="#fitur">Lihat Kemampuan</a>
                 </Button>
+                <Link
+                  to="/status"
+                  className="inline-flex items-center gap-2 px-3 py-2 text-xs text-[#FFFDF9]/85 underline-offset-4 hover:underline"
+                >
+                  <span
+                    className={cn(
+                      'h-2 w-2 rounded-full',
+                      healthError
+                        ? 'bg-[#C96C6C]'
+                        : healthData?.database?.connected
+                          ? 'bg-[#6C9878]'
+                          : 'bg-[#C9A46C]',
+                    )}
+                  />
+                  <span>
+                    {healthLoading
+                      ? 'Memeriksa layanan...'
+                      : healthError || !healthData?.database?.connected
+                        ? 'Status: Terdegradasi'
+                        : 'Sistem Operasional'}
+                  </span>
+                  {healthData?.database?.connected && (
+                    <code className="font-mono text-[11px] tabular-nums text-[#FFFDF9]/75"> {/* taste-skill-ignore */}
+                      {healthData.database.latency_ms} ms
+                    </code>
+                  )}
+                </Link>
               </div>
             </div>
           </div>

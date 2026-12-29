@@ -19,6 +19,7 @@ import { useAuthMe } from '@/lib/api/auth';
 import { useCategories } from '@/lib/api/categories';
 import {
   ACTIVITY_TYPE_OPTIONS,
+  type CalendarActivityType,
   CALENDAR_STATUS_OPTIONS,
   type CalendarFilters,
   type CalendarItemDTO,
@@ -93,6 +94,25 @@ function timeToMinutes(hm?: string | null): number {
   if (!hm) return 9 * 60;
   const [h, m] = hm.split(':').map(Number);
   return (h || 0) * 60 + (m || 0);
+}
+
+function getCalendarItemPriorityRank(activityType: CalendarActivityType): number {
+  switch (activityType) {
+    case 'exam':
+    case 'deadline_marker':
+      return 1;
+    case 'org_agenda':
+    case 'milestone':
+    case 'personal_event':
+      return 2;
+    case 'class_session':
+    case 'work_session':
+      return 3;
+    case 'weekly_routine':
+    case 'habit_occurrence':
+    default:
+      return 4;
+  }
 }
 
 export function CalendarPage() {
@@ -203,6 +223,18 @@ export function CalendarPage() {
       const list = map.get(item.date) ?? [];
       list.push(item);
       map.set(item.date, list);
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => {
+        const rankDiff =
+          getCalendarItemPriorityRank(a.activity_type) -
+          getCalendarItemPriorityRank(b.activity_type);
+        if (rankDiff !== 0) return rankDiff;
+        if (a.start_time && b.start_time && a.start_time !== b.start_time) {
+          return a.start_time.localeCompare(b.start_time);
+        }
+        return a.title.localeCompare(b.title);
+      });
     }
     return map;
   }, [items]);
@@ -594,12 +626,12 @@ export function CalendarPage() {
                   type="button"
                   onClick={() => openDailyDetail(iso)}
                   className={cn(
-                    'flex min-h-[72px] flex-col items-start justify-between border-b border-r border-subtle p-1.5 text-left transition-colors hover:bg-canvas/70 sm:min-h-[104px] sm:p-2',
+                    'flex h-[76px] flex-col items-start justify-between overflow-hidden border-b border-r border-subtle p-1 text-left transition-colors hover:bg-canvas/70 md:h-[112px] md:p-2',
                     !inCurrentMonth && 'bg-canvas/40 opacity-50',
                     isToday && 'bg-burgundy/5',
                   )}
                 >
-                  <div className="flex w-full items-center justify-between">
+                  <div className="flex w-full items-center justify-start">
                     <span
                       className={cn(
                         'inline-flex h-6 w-6 items-center justify-center rounded-full font-mono text-xs tabular-nums',
@@ -610,27 +642,27 @@ export function CalendarPage() {
                     >
                       {dayObj.getDate()}
                     </span>
-                    {dayItems.length > 0 && (
-                      <span className="font-mono text-[10px] tabular-nums text-ink-secondary">
-                        {dayItems.length}
+                  </div>
+
+                  {/* Mobile (< 768px): Strict Compact Dot Grid (max 4 dots + mini +N) */}
+                  <div className="mt-1 flex w-full flex-wrap items-center gap-1 md:hidden">
+                    {dayItems.slice(0, 4).map((item) => (
+                      <span
+                        key={item.id}
+                        className="h-1.5 w-1.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: item.color_hex }}
+                      />
+                    ))}
+                    {dayItems.length > 4 && (
+                      <span className="font-mono text-[9px] font-semibold leading-none tabular-nums text-ink-secondary">
+                        +{dayItems.length - 4}
                       </span>
                     )}
                   </div>
 
-                  {/* Mobile Compact Dot Grid */}
-                  <div className="mt-1 flex flex-wrap gap-1 sm:hidden">
-                    {dayItems.slice(0, 5).map((item) => (
-                      <span
-                        key={item.id}
-                        className="h-1.5 w-1.5 rounded-full"
-                        style={{ backgroundColor: item.color_hex }}
-                      />
-                    ))}
-                  </div>
-
-                  {/* Desktop Compact Event Chips */}
-                  <div className="mt-1 hidden w-full space-y-1 sm:block">
-                    {dayItems.slice(0, 3).map((item) => (
+                  {/* Desktop (>= 768px): Max 2 priority 1-line pills + +N lainnya */}
+                  <div className="mt-1 hidden w-full space-y-1 md:block">
+                    {dayItems.slice(0, 2).map((item) => (
                       <div
                         key={item.id}
                         className="flex items-center gap-1 truncate rounded px-1.5 py-0.5 text-[11px] font-medium text-ink"
@@ -643,9 +675,9 @@ export function CalendarPage() {
                         <span className="truncate">{item.title}</span>
                       </div>
                     ))}
-                    {dayItems.length > 3 && (
-                      <p className="px-1 font-mono text-[10px] tabular-nums text-ink-secondary">
-                        +{dayItems.length - 3} lainnya
+                    {dayItems.length > 2 && (
+                      <p className="truncate px-1 font-mono text-[10px] tabular-nums text-ink-secondary">
+                        +{dayItems.length - 2} lainnya
                       </p>
                     )}
                   </div>

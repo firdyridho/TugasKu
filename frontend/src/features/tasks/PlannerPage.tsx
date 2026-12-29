@@ -21,7 +21,7 @@ export function PlannerPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+    <div className="space-y-6">
       <div>
         <h1 className="font-display text-3xl text-ink">Planner Terpadu</h1>
         <p className="mt-1 text-sm text-ink-secondary">
@@ -30,22 +30,23 @@ export function PlannerPage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
-        <TabsList className="grid w-full max-w-xl grid-cols-4">
-          <TabsTrigger value="tasks" className="gap-1.5">
-            <CheckSquare className="h-4 w-4" strokeWidth={1.75} />
+        <TabsList className="no-scrollbar flex w-full justify-start overflow-x-auto sm:grid sm:max-w-xl sm:grid-cols-4">
+          <TabsTrigger value="tasks" className="shrink-0 gap-1.5">
+            <CheckSquare className="h-4 w-4 shrink-0" strokeWidth={1.75} />
             <span>Tasks</span>
           </TabsTrigger>
-          <TabsTrigger value="habits" className="gap-1.5">
-            <Flame className="h-4 w-4" strokeWidth={1.75} />
+          <TabsTrigger value="habits" className="shrink-0 gap-1.5">
+            <Flame className="h-4 w-4 shrink-0" strokeWidth={1.75} />
             <span>Habits</span>
           </TabsTrigger>
-          <TabsTrigger value="goals" className="gap-1.5">
-            <Target className="h-4 w-4" strokeWidth={1.75} />
+          <TabsTrigger value="goals" className="shrink-0 gap-1.5">
+            <Target className="h-4 w-4 shrink-0" strokeWidth={1.75} />
             <span>Goals</span>
           </TabsTrigger>
-          <TabsTrigger value="monthly" className="gap-1.5">
-            <CalendarRange className="h-4 w-4" strokeWidth={1.75} />
-            <span>Monthly Plan</span>
+          <TabsTrigger value="monthly" className="shrink-0 gap-1.5">
+            <CalendarRange className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+            <span className="sm:hidden">Bulanan</span>
+            <span className="hidden sm:inline">Monthly Plan</span>
           </TabsTrigger>
         </TabsList>
 
