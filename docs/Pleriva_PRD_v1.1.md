@@ -1,8 +1,8 @@
 # PLERIVA — PRODUCT REQUIREMENTS DOCUMENT (PRD)
 
 **Dokumen:** Final PRD / Blueprint Implementasi (*Antigravity AI-Ready — Single Source of Truth*)  
-**Versi:** 1.0 (Final Locked — Bahasa Indonesia)  
-**Status:** `LOCKED FOR MVP v1.0 IMPLEMENTATION — 0 OPEN BLOCKERS`  
+**Versi:** 1.1 (Updated — Native Non-Docker & Phase 2 Sprint Plan — Bahasa Indonesia)  
+**Status:** `LOCKED FOR MVP v1.0 & PHASE 2 IMPLEMENTATION — 0 OPEN BLOCKERS`  
 **Nama Produk:** Pleriva *(nama & merek dagang sementara)*  
 **Platform Utama:** Aplikasi web responsif *mobile-first*  
 **Audiens Utama:** Mahasiswa (Ruang Kuliah & Organisasi aktif default, dapat disembunyikan di Pengaturan)  
@@ -13,7 +13,7 @@
 
 ## 0. Aturan Baca untuk AI Coding Agent (WAJIB)
 
-Dokumen ini adalah **Single Source of Truth** final untuk implementasi **MVP v1.0** yang menggabungkan fondasi Pleriva (v0.5–v0.9), **adopsi penuh 100% fitur TugasKu**, serta **Kontrak Teknis v1.0** secara native di atas tech stack **React + TypeScript + Go + PostgreSQL**.
+Dokumen ini adalah **Single Source of Truth** final untuk implementasi **MVP v1.0 (Sprint 1–6)** dan **Phase 2 (Sprint 7–10)** yang menggabungkan fondasi Pleriva (v0.5–v0.9), **adopsi penuh 100% fitur TugasKu**, serta **Kontrak Teknis v1.0–v1.1** secara native di atas tech stack **React + TypeScript + Go + PostgreSQL + Redis 7.0 (Phase 2)**.
 
 ### 0.1 Label Keputusan
 * **`AGREED`** — Disetujui secara eksplisit. Wajib diimplementasikan sesuai fase rilisnya.
@@ -21,13 +21,15 @@ Dokumen ini adalah **Single Source of Truth** final untuk implementasi **MVP v1.
 * **`OUT OF SCOPE`** — Tidak masuk ruang lingkup produk.
 
 ### 0.2 Guardrails Keras untuk Antigravity AI Agent
-1. **Ikuti Urutan Sprint 1–6 (Bagian 10):** Bangun secara bertahap per sprint. Jangan men-generate seluruh 13 modul sekaligus dalam satu langkah.
+1. **Ikuti Urutan Sprint 1–10 (Bagian 10):** Bangun secara bertahap per sprint (Sprint 1–6 untuk MVP v1.0, lalu Sprint 7–10 untuk Phase 2). Jangan men-generate seluruh modul sekaligus dalam satu langkah.
 2. **Backend memegang logika bisnis & otorisasi:** Validasi frontend hanya untuk UX. Setiap query PostgreSQL wajib memfilter kepemilikan `user_id` di backend Go.
 3. **Standar Bahasa Sistem vs UI (`AGREED`):** Seluruh nama tabel PostgreSQL, kolom, nilai `CHECK`/enum, struct Go, route API, dan JSON key **wajib Bahasa Inggris (`snake_case`)**. Seluruh teks tampilan UI (label, tombol, pesan error/toast) default **Bahasa Indonesia**.
-4. **PostgreSQL adalah satu-satunya *Source of Truth* persisten:** Redis + Asynq baru diaktifkan di Phase 2.
+4. **PostgreSQL adalah satu-satunya *Source of Truth* persisten:** Redis + Asynq baru diaktifkan di Phase 2 (Sprint 10).
 5. **Dilarang mutasi diam-diam:** Jangan pernah menggeser deadline otomatis, menjadwal ulang *work session* otomatis, atau *rollover* *monthly goal* otomatis tanpa persetujuan eksplisit pengguna.
-6. **Arsitektur Modular Monolith (Go):** Dilarang memperkenalkan microservices, Kubernetes, Kafka, GraphQL, PHP, MySQL, atau `.htaccess`.
-7. **Kredensial & Keamanan:** Seluruh kredensial database dan API key LLM wajib dari *environment variables* (dilarang *hardcoded*).
+6. **Arsitektur Modular Monolith (Go):** Dilarang memperkenalkan microservices, Docker, Kubernetes, Kafka, GraphQL, PHP, MySQL, atau `.htaccess`.
+7. **Kredensial & Keamanan:** Seluruh kredensial database, Redis, dan API key LLM wajib dari *environment variables* (dilarang *hardcoded*).
+8. **Aturan Git Branching (`main` & `staging` — `BARU v1.1`):** Repository produksi telah aktif menggunakan branch `main`. Setiap perubahan yang selesai dan lolos verifikasi build/test **wajib di-push ke `main` dan `staging`** agar kedua branch selalu sinkron.
+9. **Guardrail Infrastruktur Native Non-Docker (`BARU v1.1`):** Deployment berjalan native di **Debian 12 Bookworm 32-bit (`i386` / `GOARCH=386`, Intel Atom 2 thread, RAM 2.0 GiB + ZRAM 50%, Redis 7.0 64 MB)**. Dilarang membuat `Dockerfile` atau `docker-compose.yml`. Seluruh kalkulasi timestamp, ukuran berkas, dan proyeksi jadwal di Go wajib menggunakan `int64` / `time.Time` eksplisit agar aman di 32-bit, serta konfigurasi Redis + Asynq wajib hemat memori (`Concurrency: 2`, payload tipis hanya ID, retensi task selesai singkat).
 
 ---
 
@@ -187,26 +189,25 @@ Berlaku untuk **seluruh form pembuatan item** di Pleriva:
 ### 6.1 Core Stack
 * **Frontend:** React + TypeScript + Vite + Tailwind CSS + shadcn/ui + Lucide React + TanStack Query + React Hook Form + Zod + Recharts *(GSAP + Lenis dipasang di Sprint 6)*.
 * **Backend:** Go (Modular Monolith) + Chi + `pgx/v5` + **SQLC** (`backend/sqlc.yaml`) + **Goose** migrations.
-* **Database:** **PostgreSQL** (Single Source of Truth). *(Redis + `go-redis` + Asynq aktif di Phase 2)*.
-* **Infrastruktur:** Docker + Docker Compose (`docker-compose.yml` tunggal di root) + Reverse Proxy (Caddy/Nginx) + Private File Storage.
+* **Database:** **PostgreSQL** (Single Source of Truth). *(Redis 7.0 + `go-redis` + Asynq aktif di Phase 2)*.
+* **Infrastruktur (Native Non-Docker — `DIPERBARUI v1.1`):** Deployment native di Linux (**Debian 12 Bookworm 32-bit `i386`**, Intel Atom 2 thread, RAM 2.0 GiB + ZRAM 50%) — binary Go (`GOOS=linux GOARCH=386`) dijalankan via `systemd`, build statis Vite disajikan oleh **Nginx** (dengan `client_max_body_size 30M;`), PostgreSQL & Redis 7.0 (batas 64 MB) berjalan native, serta Private File Storage lokal di `/srv/apps`.
 
-### 6.2 Struktur Folder Monorepo (`AGREED — BARU v1.0`)
+### 6.2 Struktur Folder Monorepo (`AGREED — DIPERBARUI v1.1`)
 ```text
 pleriva/
 ├── .github/
 │   └── workflows/
 │       ├── backend-ci.yml      # Test, vet & build khusus Go (trigger: backend/**)
 │       ├── frontend-ci.yml     # Lint, typecheck & build React (trigger: frontend/**)
-│       └── deploy.yml          # Pipeline deploy produksi
-├── docs/                       # Dokumentasi produk (Pleriva_PRD_v1.0.md, ERD.md, ADR, dll.)
+│       └── deploy.yml          # Pipeline build native (linux/386 + Vite dist) & deploy SSH
+├── docs/                       # Dokumentasi produk (Pleriva_PRD_v1.1.md, ERD.md, ADR, dll.)
 ├── backend/                    # Go Modular Monolith
 │   ├── cmd/api/
 │   ├── internal/
 │   │   ├── modules/
 │   │   └── db/sqlc/
-│   ├── migrations/             # 001–005 migrasi Goose PostgreSQL
+│   ├── migrations/             # 001–005 (MVP v1.0) & 006–009 (Phase 2) migrasi Goose PostgreSQL
 │   ├── sqlc.yaml               # Konfigurasi YAML khusus SQLC Go
-│   ├── Dockerfile              # Container Go
 │   └── go.mod
 ├── frontend/                   # React + Vite + TypeScript
 │   ├── src/
@@ -215,11 +216,9 @@ pleriva/
 │   │   ├── components/ui/
 │   │   └── lib/api/
 │   ├── vite.config.ts          # Dev proxy /api -> http://localhost:8080
-│   ├── Dockerfile              # Container React
 │   └── package.json
-├── docker-compose.yml          # Orkestrasi lokal (postgres + backend + frontend)
 ├── RULES.md                    # Aturan keras AI Coding Agent
-└── .env.example                # Template environment variables (DB, CSRF, LLM API key)
+└── .env.example                # Template environment variables (DB, Redis, CSRF, LLM API key)
 ```
 
 ### 6.3 Kontrak Respons JSON, Pagination, CSRF & Standar Database (`AGREED — BARU v1.0`)
@@ -311,7 +310,7 @@ pleriva/
 
 ## 8. Spesifikasi Lengkap Tabel PostgreSQL (Siap Goose + SQLC)
 
-Pecah menjadi **5 file migrasi Goose** di `backend/migrations/`:
+Pecah menjadi **5 file migrasi Goose** untuk MVP v1.0 (dilanjutkan `006`–`009` pada Phase 2) di `backend/migrations/`:
 
 ### `001_auth_users.sql`
 * **`users`**: `id UUID PK`, `full_name VARCHAR(120) NOT NULL`, `email VARCHAR(150) NOT NULL`, `password_hash VARCHAR(255) NOT NULL`, `student_id VARCHAR(30)`, `major VARCHAR(120)`, `cohort_year SMALLINT`, `created_at TIMESTAMPTZ`, `updated_at TIMESTAMPTZ`, `deleted_at TIMESTAMPTZ`. *(Partial unique index `email WHERE deleted_at IS NULL`)*.
@@ -372,17 +371,35 @@ Pecah menjadi **5 file migrasi Goose** di `backend/migrations/`:
 
 ---
 
-## 10. Urutan Build Bertahap (*Sprint Plan 1–6*) untuk Antigravity
+## 10. Urutan Build Bertahap (*Sprint Plan 1–10*) untuk Antigravity
 
-1. **Sprint 1 — Fondasi, Auth & Halaman Publik:** Setup monorepo (`docs/`, `RULES.md`, `backend/sqlc.yaml`, `docker-compose.yml`, `.github/workflows/{backend-ci.yml, frontend-ci.yml, deploy.yml}`), PostgreSQL + Goose (`001_auth_users.sql`) + SQLC, React + Vite Proxy (`/api` → `:8080`) + Tailwind (*Elegant Editorial* Light & Dark Mode tokens + Tipografi `Instrument Serif`, `Plus Jakarta Sans`, `JetBrains Mono`), Auth (`HttpOnly` Session + Remember Me + Double-Submit CSRF + Dual-panel UI + Strength Meter), Profil/Password, UX Global (Toast, Confirm Modal, Top Progress Line, *Soft Incomplete Badge*), dan 4 Halaman Publik (`/`, `/status`, `/changelog`, `/privacy`).
+### Phase 1 — MVP v1.0 (Sprint 1–6)
+1. **Sprint 1 — Fondasi, Auth & Halaman Publik:** Setup monorepo (`docs/`, `RULES.md`, `backend/sqlc.yaml`, `.github/workflows/{backend-ci.yml, frontend-ci.yml, deploy.yml}`), PostgreSQL + Goose (`001_auth_users.sql`) + SQLC, React + Vite Proxy (`/api` → `:8080`) + Tailwind (*Elegant Editorial* Light & Dark Mode tokens + Tipografi `Instrument Serif`, `Plus Jakarta Sans`, `JetBrains Mono`), Auth (`HttpOnly` Session + Remember Me + Double-Submit CSRF + Dual-panel UI + Strength Meter), Profil/Password, UX Global (Toast, Confirm Modal, Top Progress Line, *Soft Incomplete Badge*), dan 4 Halaman Publik (`/`, `/status`, `/changelog`, `/privacy`).
 2. **Sprint 2 — Categories, Inbox, Tasks & Work Sessions:** Migrasi `002`, starter categories + warna default + custom warna, Header Quick Add & Inbox, Tasks Terpadu (auto-assign kategori, 7-Day Week Strip & Progress Bar Harian), Subtask Checklist, Detail Tugas (`/tasks/:id` lengkap dengan badge urgensi & portal), dan Work Sessions + overlap warning + auto-cancel saat complete.
 3. **Sprint 3 — Ruang Kuliah, Organisasi & Upload 25 MB:** Migrasi `003` (`uploads` sebelum `org_materials` + `ALTER TABLE tasks` FK `course_id`/`org_id`), Daftar MK (Card/Timetable), Detail MK 5 Tab (Tugas, Materi + 5 sub-filter + auto-label platform, UTS/UAS, Bank Soal + 5 sub-filter, Riwayat), Organisasi 3 Tab, Upload 25 MB + Streaming Preview PDF/Gambar/YouTube (termasuk lampiran Bank Soal) + panel Bank Soal & Berkas di `/tasks/:id`.
 4. **Sprint 4 — Habit Tracker, Weekly Routines, Goals & Monthly Planning:** Migrasi `004` (+ `ALTER TABLE tasks` FK `goal_id`/`milestone_id`), Habit (Binary/Measurable, Rest/Skip, Streak, Retroaktif 30 hari, hapus exception), Weekly Routines (`Copy to Task`), Goals 2 tingkat + 3 mode progres, Monthly Planning (Lazy Creation, Sections, `main_focus`, Checklist-Task Link, Carry Forward).
 5. **Sprint 5 — Kalender Pleriva, Navigasi Mobile/Desktop & Dashboard:** Migrasi `005`, Unified + Category Calendar (Day/Week/Month, Mobile default `Month` dot grid, Desktop default `Week`), Full-Page Daily Detail + Return Context, 5 Tab Footer Mobile (`Home`, `Kuliah`, `[⊞ Fitur]`, `Kalender`, `Planner`), dan Dashboard Ringkas (4 Kartu + Bar Chart 7 Hari + Donut Chart Kategori + Jadwal Hari Ini + Deadline).
 6. **Sprint 6 — Ekspor CSV, Pleriva AI, Spotlight Tour, Animasi Polish & Audit:** Ekspor CSV UTF-8 BOM (8 kolom standar + 8 scope + ringkasan record), Widget `Pleriva AI` + PostgreSQL context + arsitektur model & fallback 4-lapis (NVIDIA NIM Llama 3.2 11B → GPT-OSS 20B → DB Rule Engine → Pollinations Client Fallback), Spotlight Onboarding Tour 6 langkah (`Panduan`), **Animasi Polish selektif (GSAP + Lenis di Landing Page, micro-interactions, transisi modal/drawer, hormati `prefers-reduced-motion`)**, serta pengujian end-to-end.
 
+### Phase 2 — My Growth, Recurrence, Multi-View Tasks & Reminders (Sprint 7–10 — `BARU v1.1`)
+Seluruh sprint Phase 2 wajib mematuhi aturan infrastruktur native (`GOOS=linux GOARCH=386`, bebas Docker) dan sinkronisasi push ke `main` + `staging`:
+
+7. **Sprint 7 — My Growth: Reflection (SSCC & Custom Template):**
+   * **Database & Backend:** Migrasi `006_reflections.sql` (`reflection_templates` dan `reflection_entries` terpisah, filter `user_id`, soft-delete `deleted_at`, partial unique index). Seed template bawaan **SSCC** (*Start, Stop, Continue, Change*) + CRUD template kustom + CRUD entry refleksi privat dengan dukungan *auto-save* (`PATCH`).
+   * **Frontend:** Halaman `/growth/reflections`, pemilih template (SSCC & kustom), editor tenang bergaya *Elegant Editorial* dengan indikator *debounced auto-save* (nada bahasa suportif & non-punitif), riwayat refleksi + filter tanggal, serta penambahan grup `MY GROWTH` pada Sidebar Desktop dan kartu akses cepat di `/hub`.
+8. **Sprint 8 — My Growth: Personal Notes (`JSONB` Block Editor):**
+   * **Database & Backend:** Migrasi `007_personal_notes.sql` (`personal_notes` dengan `content_blocks JSONB`, `category_id`, `is_pinned`, `archived_at`, `deleted_at`). Endpoint CRUD, pin/unpin, arsip seragam (`PATCH /api/v1/notes/:id/archive`), pencarian judul/konten, dan *auto-save*.
+   * **Frontend:** Halaman `/growth/notes` & `/growth/notes/:id`, *lightweight block editor* (heading, paragraf, bullet/numbered list, checklist, kutipan, blok kode `JetBrains Mono`, pemisah), fitur pin/arsip, filter kategori, dan pencarian cepat.
+9. **Sprint 9 — Recurring Tasks, Calendar Recurrence & Tampilan Task Kanban/Timeline:**
+   * **Database & Backend:** Migrasi `008_recurrence.sql` (`recurrence_rules`, `recurrence_exceptions` untuk `tasks` dan `personal_events`). Mesin proyeksi *series + exception* yang aman 32-bit (`int64`/`time.Time`) pada agregator `GET /api/v1/calendar`, serta dukungan aksi edit/lewati *"kejadian ini saja"* vs *"seri ini & seterusnya"* tanpa mutasi diam-diam.
+   * **Frontend:** Switcher tampilan pada `/tasks` (**List | Kanban | Timeline**); papan Kanban (pindah status via drag-and-drop di Desktop & tombol aksi cepat di Mobile); tampilan Timeline kronologis; serta pengaturan pengulangan (*harian, mingguan, bulanan, batas akhir*) pada modal Task & Personal Event.
+10. **Sprint 10 — Notifications & Reminders (Redis 7.0 + Asynq) & Audit Phase 2:**
+    * **Database & Backend:** Migrasi `009_notifications_reminders.sql` (`reminders`, `notifications`, preferensi pengingat). Aktivasi `go-redis` + **Asynq** terhubung ke **Redis 7.0 lokal (batas 64 MB)** dengan konfigurasi hemat resource (`REDIS_ADDR`, `REDIS_PASSWORD`, `REDIS_DB` terisolasi, `Concurrency: 2`, payload antrean tipis hanya `reminder_id`, retensi task selesai singkat). Auto-cancel reminder saat task selesai/dihapus, serta endpoint daftar notifikasi, unread count, dan *mark-as-read*.
+    * **Frontend & Audit:** Pusat Notifikasi In-App (ikon lonceng + badge angka di Desktop; integrasi rapi di Mobile tanpa melanggar batas 3 ikon Header Atas), pengaturan waktu pengingat pada form Task/Ujian/Agenda, verifikasi kompilasi `GOOS=linux GOARCH=386 go build ./...`, serta **Audit Read-Only + Gap Closure Phase 2**.
+
 ---
 
 ## 11. Change Log
 * **v0.1 – v0.9:** Fondasi Pleriva, migrasi PostgreSQL, batas MVP, standar teknis, Poin 1–6, Global UX Rule, penyeragaman DB/API Inggris `snake_case`, adopsi penuh TugasKu, skema PostgreSQL, peta API, dan Sprint Plan 1–6.
-* **v1.0 (Final Locked — Saat Ini):** Penambahan lengkap Kontrak Teknis untuk menutup seluruh celah AI: Palet Warna **Dark Mode** (*Elegant Editorial*), **Sistem Tipografi Final (`Instrument Serif` + `Plus Jakarta Sans` + `JetBrains Mono`)**, format respons JSON sukses & pagination seragam, pola **Double-Submit CSRF** + Vite dev proxy, penutupan 5 celah SQL/API, definisi pasti **Bar Chart 7 Hari & Donut Chart Kategori** di Dashboard, batas pemicu *Soft Incomplete Badge* + 5 warna default kategori + auto-assign kategori, struktur monorepo lengkap (`docs/`, `RULES.md`, `backend/sqlc.yaml`, `docker-compose.yml`, `.github/workflows/*.yml`), peta route React, kebijakan **Animasi Polish di Sprint 6**, serta **paritas penuh 100% detail TugasKu** (Detail Tugas `/tasks/:id`, 7-Day Week Strip & Progress Bar harian, 5 sub-filter MK & auto-label tautan, 8 kolom & scope CSV, arsitektur model AI & fallback 4-lapis, Top Progress Line, serta `ALTER TABLE` FK `tasks` pada migrasi `003` & `004`).
+* **v1.0 (Final Locked):** Penambahan lengkap Kontrak Teknis untuk menutup seluruh celah AI: Palet Warna **Dark Mode** (*Elegant Editorial*), **Sistem Tipografi Final (`Instrument Serif` + `Plus Jakarta Sans` + `JetBrains Mono`)**, format respons JSON sukses & pagination seragam, pola **Double-Submit CSRF** + Vite dev proxy, penutupan 5 celah SQL/API, definisi pasti **Bar Chart 7 Hari & Donut Chart Kategori** di Dashboard, batas pemicu *Soft Incomplete Badge* + 5 warna default kategori + auto-assign kategori, struktur monorepo lengkap, peta route React, kebijakan **Animasi Polish di Sprint 6**, serta **paritas penuh 100% detail TugasKu** (Detail Tugas `/tasks/:id`, 7-Day Week Strip & Progress Bar harian, 5 sub-filter MK & auto-label tautan, 8 kolom & scope CSV, arsitektur model AI & fallback 4-lapis, Top Progress Line, serta `ALTER TABLE` FK `tasks` pada migrasi `003` & `004`).
+* **v1.1 (Saat Ini):** Menghapus seluruh referensi Docker (`Dockerfile`, `docker-compose.yml`) dan beralih penuh ke spesifikasi deployment native Linux (`Debian 12 Bookworm 32-bit i386`, Atom 2 thread, RAM 2.0 GiB + ZRAM 50%, Nginx `30M`, PostgreSQL, Redis 7.0 64 MB); menambahkan aturan Git branching wajib push ke `main` dan `staging`; serta menambahkan rancangan lengkap **Sprint Phase 2 (Sprint 7–10)** di Bagian 10 tanpa mengubah konten MVP v1.0 lainnya.
