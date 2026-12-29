@@ -28,6 +28,10 @@ type Config struct {
 	NvidiaAPIKey        string
 	NvidiaPrimaryModel  string
 	NvidiaFallbackModel string
+	RedisAddr           string
+	RedisPassword       string
+	RedisDB             int
+	AsynqEnabled        bool
 }
 
 // Load reads environment variables into a validated Config struct.
@@ -51,6 +55,10 @@ func Load() (*Config, error) {
 	nvidiaAPIKey := strings.TrimSpace(os.Getenv("NVIDIA_API_KEY"))
 	nvidiaPrimaryModel := getEnv("NVIDIA_PRIMARY_MODEL", "meta/llama-3.2-11b-vision-instruct")
 	nvidiaFallbackModel := getEnv("NVIDIA_FALLBACK_MODEL", "openai/gpt-oss-20b")
+	redisAddr := getEnv("REDIS_ADDR", "127.0.0.1:6379")
+	redisPassword := os.Getenv("REDIS_PASSWORD")
+	redisDB := parseNonNegativeInt(getEnv("REDIS_DB", "0"), 0)
+	asynqEnabled := parseBoolWithDefault(os.Getenv("ASYNQ_ENABLED"), true)
 
 	dbMaxConns := parseInt32(getEnv("DB_MAX_CONNS", "5"), 5)
 	dbMinConns := parseInt32(getEnv("DB_MIN_CONNS", "1"), 1)
@@ -104,6 +112,10 @@ func Load() (*Config, error) {
 		NvidiaAPIKey:        nvidiaAPIKey,
 		NvidiaPrimaryModel:  nvidiaPrimaryModel,
 		NvidiaFallbackModel: nvidiaFallbackModel,
+		RedisAddr:           redisAddr,
+		RedisPassword:       redisPassword,
+		RedisDB:             redisDB,
+		AsynqEnabled:        asynqEnabled,
 	}, nil
 }
 
@@ -120,6 +132,26 @@ func parseBool(v string) bool {
 		return false
 	}
 	return b
+}
+
+func parseBoolWithDefault(v string, fallback bool) bool {
+	trimmed := strings.TrimSpace(v)
+	if trimmed == "" {
+		return fallback
+	}
+	b, err := strconv.ParseBool(trimmed)
+	if err != nil {
+		return fallback
+	}
+	return b
+}
+
+func parseNonNegativeInt(v string, fallback int) int {
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || n < 0 {
+		return fallback
+	}
+	return n
 }
 
 func parseInt32(v string, fallback int32) int32 {

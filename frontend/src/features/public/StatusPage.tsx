@@ -227,11 +227,42 @@ export function StatusPage() {
                 <Database className="h-4 w-4 text-muted-foreground" />
                 <div>
                   <p className="text-sm font-medium text-foreground">Basis Data PostgreSQL &amp; Skema Inti</p>
-                  <p className="text-xs text-muted-foreground">Skema PostgreSQL 16 (migrasi 001–005) + query SQLC type-safe</p>
+                  <p className="text-xs text-muted-foreground">Skema PostgreSQL 16 (migrasi 001–009) + query SQLC type-safe</p>
                 </div>
               </div>
               <Badge variant={isError ? 'outline' : data?.database?.connected ? 'success' : 'destructive'}>
                 {isError ? 'Tidak Diketahui' : data?.database?.connected ? 'Terhubung' : 'Terputus'}
+              </Badge>
+            </div>
+
+            <div className="flex items-center justify-between rounded-md bg-canvas px-4 py-3.5">
+              <div className="flex items-center gap-3">
+                <Activity className="h-4 w-4 text-muted-foreground" />
+                <div>
+                  <p className="text-sm font-medium text-foreground">Redis 7.0 &amp; Worker Asynq (Pengingat)</p>
+                  <p className="text-xs text-muted-foreground">
+                    Antrean pengingat terjadwal hemat memori (Concurrency 2, batas 64 MB)
+                  </p>
+                </div>
+              </div>
+              <Badge
+                variant={
+                  isError
+                    ? 'outline'
+                    : data?.redis_status === 'ok'
+                      ? 'success'
+                      : data?.redis_status === 'disabled'
+                        ? 'secondary'
+                        : 'warning'
+                }
+              >
+                {isError
+                  ? 'Tidak Diketahui'
+                  : data?.redis_status === 'ok'
+                    ? 'Aktif'
+                    : data?.redis_status === 'disabled'
+                      ? 'Nonaktif'
+                      : 'Tidak Terjangkau'}
               </Badge>
             </div>
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Bell,
   BookMarked,
   BookOpen,
   Calendar,
@@ -27,6 +28,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useAuthMe } from '@/lib/api/auth';
+import { useUnreadNotificationCount } from '@/lib/api/notifications';
 import { useUpdatePreferences } from '@/lib/api/users';
 import { cn } from '@/lib/utils';
 
@@ -44,7 +46,9 @@ interface HubFeatureItem {
 
 export function AppHubPage() {
   const { data: authData } = useAuthMe();
+  const { data: unreadData } = useUnreadNotificationCount();
   const prefs = authData?.preferences;
+  const unreadNotifCount = unreadData?.unread_count ?? 0;
   const { theme, setTheme } = useTheme();
   const { openTour } = useSpotlightTour();
   const updatePrefs = useUpdatePreferences();
@@ -155,6 +159,15 @@ export function AppHubPage() {
         keywords: 'catatan notes personal block editor kode checklist',
       },
       {
+        id: 'notifications',
+        title: 'Notifikasi & Pengingat',
+        description: 'Lihat riwayat notifikasi in-app untuk tugas, ujian, agenda, dan acara.',
+        icon: Bell,
+        badge: unreadNotifCount > 0 ? `${unreadNotifCount} baru` : undefined,
+        keywords: 'notifikasi pengingat reminder bell lonceng',
+        onAction: () => window.dispatchEvent(new CustomEvent('pleriva:open-notifications')),
+      },
+      {
         id: 'settings',
         title: 'Pengaturan Lengkap',
         description: 'Profil mahasiswa, kata sandi, kategori kustom, dan preferensi ruang.',
@@ -179,7 +192,7 @@ export function AppHubPage() {
         onAction: openTour,
       },
     ],
-    [prefs?.show_academic_space, prefs?.show_org_space, openTour],
+    [prefs?.show_academic_space, prefs?.show_org_space, openTour, unreadNotifCount],
   );
 
   const visibleFeatures = useMemo(() => {

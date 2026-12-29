@@ -34,6 +34,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { EntityReminderCard } from '@/components/common/EntityReminderCard';
 import { RecurrenceFields } from '@/components/common/RecurrenceFields';
 import { SoftIncompleteBadge } from '@/components/common/SoftIncompleteBadge';
 import { TaskAttachmentsPanel } from '@/features/tasks/TaskAttachmentsPanel';
@@ -1057,6 +1058,13 @@ export function TaskDetailPage() {
               </div>
             </CardContent>
           </Card>
+
+          <EntityReminderCard
+            sourceType="task"
+            sourceId={task.id}
+            targetLabel="tugas ini"
+            hasAnchorTime={Boolean(task.due_at || task.due_date)}
+          />
         </div>
       </div>
 

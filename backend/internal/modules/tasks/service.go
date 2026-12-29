@@ -32,9 +32,14 @@ func (v *ValidationError) Error() string {
 	return "validation failed"
 }
 
+type ReminderCanceller interface {
+	CancelForTask(ctx context.Context, userID, taskID uuid.UUID)
+}
+
 type Service struct {
-	pool    *pgxpool.Pool
-	queries sqlc.Querier
+	pool              *pgxpool.Pool
+	queries           sqlc.Querier
+	reminderCanceller ReminderCanceller
 }
 
 func NewService(pool *pgxpool.Pool, queries sqlc.Querier) *Service {
@@ -42,6 +47,10 @@ func NewService(pool *pgxpool.Pool, queries sqlc.Querier) *Service {
 		pool:    pool,
 		queries: queries,
 	}
+}
+
+func (s *Service) SetReminderCanceller(rc ReminderCanceller) {
+	s.reminderCanceller = rc
 }
 
 func isValidPriority(p string) bool {
@@ -782,6 +791,10 @@ func (s *Service) Update(ctx context.Context, userID, taskID uuid.UUID, req Upda
 		}
 	}
 
+	if s.reminderCanceller != nil && (updated.Status == "completed" || updated.Status == "cancelled") {
+		s.reminderCanceller.CancelForTask(ctx, userID, taskID)
+	}
+
 	row, err := s.queries.GetTaskByID(ctx, sqlc.GetTaskByIDParams{ID: updated.ID, UserID: userID})
 	if err != nil {
 		dto := TaskFromModel(updated, nil, nil, 0, 0, 0)
@@ -804,6 +817,10 @@ func (s *Service) Archive(ctx context.Context, userID, taskID uuid.UUID, archive
 			return nil, ErrTaskNotFound
 		}
 		return nil, err
+	}
+
+	if s.reminderCanceller != nil && archived {
+		s.reminderCanceller.CancelForTask(ctx, userID, taskID)
 	}
 
 	row, err := s.queries.GetTaskByID(ctx, sqlc.GetTaskByIDParams{ID: updated.ID, UserID: userID})
@@ -832,13 +849,20 @@ func (s *Service) Delete(ctx context.Context, userID, taskID uuid.UUID) error {
 		UserID:         userID,
 		UnlinkedReason: &reason,
 	})
+	if s.reminderCanceller != nil {
+		s.reminderCanceller.CancelForTask(ctx, userID, taskID)
+	}
 	return nil
 }
 
 // Complete marks a task completed and atomically cancels its future planned work sessions inside a transaction.
 func (s *Service) Complete(ctx context.Context, userID, taskID uuid.UUID) (*CompleteTaskResult, error) {
 	if s.pool == nil {
-		return s.completeWithQuerier(ctx, s.queries, userID, taskID)
+		res, err := s.completeWithQuerier(ctx, s.queries, userID, taskID)
+		if err == nil && s.reminderCanceller != nil {
+			s.reminderCanceller.CancelForTask(ctx, userID, taskID)
+		}
+		return res, err
 	}
 
 	tx, err := s.pool.Begin(ctx)
@@ -854,6 +878,9 @@ func (s *Service) Complete(ctx context.Context, userID, taskID uuid.UUID) (*Comp
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
+	}
+	if s.reminderCanceller != nil {
+		s.reminderCanceller.CancelForTask(ctx, userID, taskID)
 	}
 	return res, nil
 }
@@ -1390,7 +1417,14 @@ func (s *Service) ConvertToGoal(ctx context.Context, userID, taskID uuid.UUID, r
 		if errCommit := tx.Commit(ctx); errCommit != nil {
 			return nil, errCommit
 		}
+		if s.reminderCanceller != nil {
+			s.reminderCanceller.CancelForTask(ctx, userID, taskID)
+		}
 		return res, nil
 	}
-	return execConvert(s.queries)
+	res, err := execConvert(s.queries)
+	if err == nil && s.reminderCanceller != nil {
+		s.reminderCanceller.CancelForTask(ctx, userID, taskID)
+	}
+	return res, err
 }

@@ -29,6 +29,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { EntityReminderCard } from '@/components/common/EntityReminderCard';
 import {
   Dialog,
   DialogContent,
@@ -630,6 +631,16 @@ export function CourseDetailPage() {
                           : 'Simpan Jadwal/Ujian Terlebih Dahulu'}
                       </span>
                     </Button>
+
+                    {exam && (
+                      <EntityReminderCard
+                        sourceType="exam"
+                        sourceId={exam.id}
+                        targetLabel={exam.title}
+                        hasAnchorTime={Boolean(exam.exam_at)}
+                        compact
+                      />
+                    )}
                   </CardContent>
                 </Card>
               );

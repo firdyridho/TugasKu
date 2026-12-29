@@ -455,3 +455,48 @@ type RecurrenceException struct {
 	CreatedAt       time.Time   `json:"created_at"`
 	UpdatedAt       time.Time   `json:"updated_at"`
 }
+
+type Reminder struct {
+	ID              uuid.UUID     `json:"id"`
+	UserID          uuid.UUID     `json:"user_id"`
+	TaskID          uuid.NullUUID `json:"task_id"`
+	ExamID          uuid.NullUUID `json:"exam_id"`
+	OrgAgendaID     uuid.NullUUID `json:"org_agenda_id"`
+	PersonalEventID uuid.NullUUID `json:"personal_event_id"`
+	Title           string        `json:"title"`
+	Message         *string       `json:"message"`
+	RemindAt        time.Time     `json:"remind_at"`
+	OffsetMinutes   *int32        `json:"offset_minutes"`
+	Status          string        `json:"status"`
+	AsynqTaskID     *string       `json:"asynq_task_id"`
+	SentAt          *time.Time    `json:"sent_at"`
+	CreatedAt       time.Time     `json:"created_at"`
+	UpdatedAt       time.Time     `json:"updated_at"`
+	DeletedAt       *time.Time    `json:"deleted_at"`
+}
+
+type Notification struct {
+	ID         uuid.UUID     `json:"id"`
+	UserID     uuid.UUID     `json:"user_id"`
+	ReminderID uuid.NullUUID `json:"reminder_id"`
+	SourceType string        `json:"source_type"`
+	SourceID   uuid.NullUUID `json:"source_id"`
+	Title      string        `json:"title"`
+	Body       string        `json:"body"`
+	ActionURL  *string       `json:"action_url"`
+	IsRead     bool          `json:"is_read"`
+	ReadAt     *time.Time    `json:"read_at"`
+	CreatedAt  time.Time     `json:"created_at"`
+	DeletedAt  *time.Time    `json:"deleted_at"`
+}
+
+type UserReminderPreference struct {
+	UserID               uuid.UUID `json:"user_id"`
+	InAppEnabled         bool      `json:"in_app_enabled"`
+	DefaultOffsetMinutes int32     `json:"default_offset_minutes"`
+	RemindTasks          bool      `json:"remind_tasks"`
+	RemindExams          bool      `json:"remind_exams"`
+	RemindOrgAgendas     bool      `json:"remind_org_agendas"`
+	RemindPersonalEvents bool      `json:"remind_personal_events"`
+	UpdatedAt            time.Time `json:"updated_at"`
+}

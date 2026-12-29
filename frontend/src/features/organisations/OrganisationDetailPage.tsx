@@ -41,6 +41,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { EntityReminderCard } from '@/components/common/EntityReminderCard';
 import { SoftIncompleteBadge } from '@/components/common/SoftIncompleteBadge';
 import { UploadProgressModal } from '@/components/common/UploadProgressModal';
 import {
@@ -1286,6 +1287,15 @@ export function OrganisationDetailPage() {
                 onChange={(e) => setAgDescription(e.target.value)}
               />
             </div>
+            {editingAgenda && (
+              <EntityReminderCard
+                sourceType="org_agenda"
+                sourceId={editingAgenda.id}
+                targetLabel={editingAgenda.title}
+                hasAnchorTime={Boolean(editingAgenda.agenda_date)}
+                compact
+              />
+            )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setAgendaDialogOpen(false)}>
                 Batal
