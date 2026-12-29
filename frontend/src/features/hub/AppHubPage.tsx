@@ -9,6 +9,7 @@ import {
   CheckSquare,
   Compass,
   Download,
+  FileText,
   Flame,
   HelpCircle,
   Monitor,
@@ -144,6 +145,14 @@ export function AppHubPage() {
         to: '/growth/reflections',
         icon: BookMarked,
         keywords: 'refleksi reflection sscc my growth jurnal evaluasi',
+      },
+      {
+        id: 'notes',
+        title: 'Catatan (My Growth)',
+        description: 'Editor catatan blok ringan untuk ringkasan materi, checklist, dan kode.',
+        to: '/growth/notes',
+        icon: FileText,
+        keywords: 'catatan notes personal block editor kode checklist',
       },
       {
         id: 'settings',

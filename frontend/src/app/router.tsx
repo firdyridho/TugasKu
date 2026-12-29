@@ -28,6 +28,8 @@ import { GoalDetailPage } from '@/features/goals/GoalDetailPage';
 import { MonthlyPlanPage } from '@/features/monthly/MonthlyPlanPage';
 import { ReflectionsPage } from '@/features/growth/ReflectionsPage';
 import { ReflectionEditorPage } from '@/features/growth/ReflectionEditorPage';
+import { NotesPage } from '@/features/growth/NotesPage';
+import { NoteEditorPage } from '@/features/growth/NoteEditorPage';
 
 function AuthLoadingScreen() {
   return (
@@ -94,6 +96,8 @@ export const router = createBrowserRouter([
           { path: '/monthly/:year/:month', element: <MonthlyPlanPage /> },
           { path: '/growth/reflections', element: <ReflectionsPage /> },
           { path: '/growth/reflections/:id', element: <ReflectionEditorPage /> },
+          { path: '/growth/notes', element: <NotesPage /> },
+          { path: '/growth/notes/:id', element: <NoteEditorPage /> },
           { path: '/export', element: <ExportPage /> },
           { path: '/settings', element: <SettingsPage /> },
         ],
