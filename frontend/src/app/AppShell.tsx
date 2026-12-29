@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   Calendar,
@@ -18,6 +18,7 @@ import {
   Settings,
   Target,
   Users,
+  type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { BrandLogo } from '@/components/common/BrandLogo';
@@ -31,7 +32,29 @@ import { SpotlightTourProvider, useSpotlightTour } from '@/features/tour/Spotlig
 import { useAuthMe, useLogout } from '@/lib/api/auth';
 import { useInboxCount } from '@/lib/api/tasks';
 import { useUpdatePreferences } from '@/lib/api/users';
+import { cn } from '@/lib/utils';
 import type { ThemeMode } from '@/components/common/ThemeProvider';
+
+interface SidebarNavItem {
+  label: string;
+  to: string;
+  icon: LucideIcon;
+  matchPrefixes: string[];
+  dataTour?: string;
+}
+
+interface SidebarNavGroup {
+  id: string;
+  label: string;
+  dataTour?: string;
+  items: SidebarNavItem[];
+}
+
+function isSidebarItemActive(pathname: string, matchPrefixes: string[]) {
+  return matchPrefixes.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
 
 export function AppShell() {
   return (
@@ -48,16 +71,167 @@ function AppShellInner() {
   const logout = useLogout();
   const updatePrefs = useUpdatePreferences();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [logoutOpen, setLogoutOpen] = React.useState(false);
   const [quickAddOpen, setQuickAddOpen] = React.useState(false);
   const [quickAddDefaultMode, setQuickAddDefaultMode] = React.useState<'inbox' | 'todo'>('inbox');
   const [inboxOpen, setInboxOpen] = React.useState(false);
+  const [sidebarExpanded, setSidebarExpanded] = React.useState(false);
+  const collapseTimerRef = React.useRef<number | null>(null);
 
   const user = data?.user;
   const prefs = data?.preferences;
   const initial = (user?.full_name?.[0] ?? 'P').toUpperCase();
   const inboxCount = inboxData?.count ?? 0;
+
+  const cancelCollapseTimer = React.useCallback(() => {
+    if (collapseTimerRef.current !== null) {
+      window.clearTimeout(collapseTimerRef.current);
+      collapseTimerRef.current = null;
+    }
+  }, []);
+
+  const handleSidebarEnter = React.useCallback(() => {
+    cancelCollapseTimer();
+    setSidebarExpanded(true);
+  }, [cancelCollapseTimer]);
+
+  const handleSidebarLeave = React.useCallback(() => {
+    cancelCollapseTimer();
+    collapseTimerRef.current = window.setTimeout(() => {
+      setSidebarExpanded(false);
+      collapseTimerRef.current = null;
+    }, 120);
+  }, [cancelCollapseTimer]);
+
+  const handleSidebarFocus = React.useCallback(() => {
+    cancelCollapseTimer();
+    setSidebarExpanded(true);
+  }, [cancelCollapseTimer]);
+
+  const handleSidebarBlur = React.useCallback(
+    (event: React.FocusEvent<HTMLElement>) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+        handleSidebarLeave();
+      }
+    },
+    [handleSidebarLeave],
+  );
+
+  React.useEffect(() => {
+    return () => cancelCollapseTimer();
+  }, [cancelCollapseTimer]);
+
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
+
+  const campusItems: SidebarNavItem[] = [];
+  if (prefs?.show_academic_space !== false) {
+    campusItems.push({
+      label: 'Kuliah',
+      to: '/courses',
+      icon: BookOpen,
+      matchPrefixes: ['/courses'],
+      dataTour: 'nav-courses',
+    });
+  }
+  if (prefs?.show_org_space !== false) {
+    campusItems.push({
+      label: 'Organisasi',
+      to: '/organisations',
+      icon: Users,
+      matchPrefixes: ['/organisations'],
+    });
+  }
+
+  const sidebarGroups: SidebarNavGroup[] = [
+    {
+      id: 'utama',
+      label: 'UTAMA',
+      items: [
+        {
+          label: 'Dashboard',
+          to: '/dashboard',
+          icon: LayoutDashboard,
+          matchPrefixes: ['/dashboard'],
+          dataTour: 'nav-dashboard',
+        },
+        {
+          label: 'Kalender',
+          to: '/calendar',
+          icon: Calendar,
+          matchPrefixes: ['/calendar'],
+          dataTour: 'nav-calendar',
+        },
+      ],
+    },
+    ...(campusItems.length > 0
+      ? [
+          {
+            id: 'kampus',
+            label: 'KAMPUS',
+            items: campusItems,
+          },
+        ]
+      : []),
+    {
+      id: 'planner',
+      label: 'PLANNER',
+      dataTour: 'nav-planner',
+      items: [
+        {
+          label: 'Tugas',
+          to: '/tasks',
+          icon: CheckSquare,
+          matchPrefixes: ['/tasks'],
+        },
+        {
+          label: 'Kebiasaan',
+          to: '/habits',
+          icon: Flame,
+          matchPrefixes: ['/habits'],
+        },
+        {
+          label: 'Target',
+          to: '/goals',
+          icon: Target,
+          matchPrefixes: ['/goals'],
+        },
+        {
+          label: 'Rencana Bulanan',
+          to: `/monthly/${currentYear}/${currentMonth}`,
+          icon: CalendarRange,
+          matchPrefixes: ['/monthly'],
+        },
+        {
+          label: 'Rutinitas Mingguan',
+          to: '/routines',
+          icon: CalendarClock,
+          matchPrefixes: ['/routines'],
+        },
+      ],
+    },
+    {
+      id: 'sistem',
+      label: 'SISTEM',
+      items: [
+        {
+          label: 'Ekspor Data',
+          to: '/export',
+          icon: Download,
+          matchPrefixes: ['/export'],
+        },
+        {
+          label: 'Pengaturan',
+          to: '/settings',
+          icon: Settings,
+          matchPrefixes: ['/settings'],
+        },
+      ],
+    },
+  ];
 
   const openQuickAdd = (mode: 'inbox' | 'todo' = 'inbox') => {
     setQuickAddDefaultMode(mode);
@@ -95,226 +269,136 @@ function AppShellInner() {
 
   return (
     <div className="flex min-h-screen bg-canvas text-ink">
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-subtle bg-surface p-5 md:flex">
-        <div className="space-y-6">
-          <div className="px-2">
-            <BrandLogo to="/dashboard" sizeClass="text-2xl" />
-          </div>
-
-          <nav aria-label="Menu utama" className="space-y-1">
-            <NavLink
+      {/* Desktop Hover-Expand Icon Rail Sidebar */}
+      <aside
+        aria-label="Navigasi desktop"
+        onMouseEnter={handleSidebarEnter}
+        onMouseLeave={handleSidebarLeave}
+        onFocus={handleSidebarFocus}
+        onBlur={handleSidebarBlur}
+        className={cn(
+          'fixed bottom-0 left-0 top-0 z-40 hidden flex-col border-r border-subtle bg-surface transition-[width,box-shadow] duration-200 ease-out motion-reduce:transition-none md:flex',
+          sidebarExpanded ? 'w-64 shadow-xl' : 'w-[72px]',
+        )}
+      >
+        <div className="flex h-16 shrink-0 items-center border-b border-subtle px-3">
+          {sidebarExpanded ? (
+            <div className="flex w-full items-center overflow-hidden px-2">
+              <BrandLogo to="/dashboard" sizeClass="whitespace-nowrap text-2xl" />
+            </div>
+          ) : (
+            <Link
               to="/dashboard"
-              data-tour="nav-dashboard"
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
-                  isActive
-                    ? 'bg-burgundy text-[#FFFDF9]'
-                    : 'text-ink-secondary hover:bg-canvas hover:text-ink'
-                }`
-              }
+              title="Pleriva"
+              aria-label="Pleriva Dashboard"
+              className="mx-auto flex h-10 w-10 select-none items-center justify-center rounded-xl font-display text-2xl tracking-tight text-ink transition-colors hover:bg-canvas"
             >
-              <LayoutDashboard className="h-4 w-4" strokeWidth={1.75} />
-              <span>Dashboard</span>
-            </NavLink>
-
-            <NavLink
-              to="/tasks"
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
-                  isActive
-                    ? 'bg-burgundy text-[#FFFDF9]'
-                    : 'text-ink-secondary hover:bg-canvas hover:text-ink'
-                }`
-              }
-            >
-              <CheckSquare className="h-4 w-4" strokeWidth={1.75} />
-              <span>Tasks</span>
-            </NavLink>
-
-            <NavLink
-              to="/planner"
-              data-tour="nav-planner"
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
-                  isActive
-                    ? 'bg-burgundy text-[#FFFDF9]'
-                    : 'text-ink-secondary hover:bg-canvas hover:text-ink'
-                }`
-              }
-            >
-              <Compass className="h-4 w-4" strokeWidth={1.75} />
-              <span>Planner</span>
-            </NavLink>
-
-            <NavLink
-              to="/habits"
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
-                  isActive
-                    ? 'bg-burgundy text-[#FFFDF9]'
-                    : 'text-ink-secondary hover:bg-canvas hover:text-ink'
-                }`
-              }
-            >
-              <Flame className="h-4 w-4" strokeWidth={1.75} />
-              <span>Habits</span>
-            </NavLink>
-
-            <NavLink
-              to="/routines"
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
-                  isActive
-                    ? 'bg-burgundy text-[#FFFDF9]'
-                    : 'text-ink-secondary hover:bg-canvas hover:text-ink'
-                }`
-              }
-            >
-              <CalendarClock className="h-4 w-4" strokeWidth={1.75} />
-              <span>Rutinitas</span>
-            </NavLink>
-
-            <NavLink
-              to="/goals"
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
-                  isActive
-                    ? 'bg-burgundy text-[#FFFDF9]'
-                    : 'text-ink-secondary hover:bg-canvas hover:text-ink'
-                }`
-              }
-            >
-              <Target className="h-4 w-4" strokeWidth={1.75} />
-              <span>Goals</span>
-            </NavLink>
-
-            <NavLink
-              to="/monthly"
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
-                  isActive
-                    ? 'bg-burgundy text-[#FFFDF9]'
-                    : 'text-ink-secondary hover:bg-canvas hover:text-ink'
-                }`
-              }
-            >
-              <CalendarRange className="h-4 w-4" strokeWidth={1.75} />
-              <span>Bulanan</span>
-            </NavLink>
-
-            {prefs?.show_academic_space !== false && (
-              <NavLink
-                to="/courses"
-                data-tour="nav-courses"
-                className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
-                    isActive
-                      ? 'bg-burgundy text-[#FFFDF9]'
-                      : 'text-ink-secondary hover:bg-canvas hover:text-ink'
-                  }`
-                }
-              >
-                <BookOpen className="h-4 w-4" strokeWidth={1.75} />
-                <span>Kuliah</span>
-              </NavLink>
-            )}
-
-            {prefs?.show_org_space !== false && (
-              <NavLink
-                to="/organisations"
-                className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
-                    isActive
-                      ? 'bg-burgundy text-[#FFFDF9]'
-                      : 'text-ink-secondary hover:bg-canvas hover:text-ink'
-                  }`
-                }
-              >
-                <Users className="h-4 w-4" strokeWidth={1.75} />
-                <span>Organisasi</span>
-              </NavLink>
-            )}
-
-            <NavLink
-              to="/calendar"
-              data-tour="nav-calendar"
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
-                  isActive
-                    ? 'bg-burgundy text-[#FFFDF9]'
-                    : 'text-ink-secondary hover:bg-canvas hover:text-ink'
-                }`
-              }
-            >
-              <Calendar className="h-4 w-4" strokeWidth={1.75} />
-              <span>Kalender</span>
-            </NavLink>
-
-            <div className="my-3 border-t border-subtle" />
-
-            <NavLink
-              to="/export"
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
-                  isActive
-                    ? 'bg-burgundy text-[#FFFDF9]'
-                    : 'text-ink-secondary hover:bg-canvas hover:text-ink'
-                }`
-              }
-            >
-              <Download className="h-4 w-4" strokeWidth={1.75} />
-              <span>Ekspor Data</span>
-            </NavLink>
-
-            <NavLink
-              to="/settings"
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors duration-150 ${
-                  isActive
-                    ? 'bg-burgundy text-[#FFFDF9]'
-                    : 'text-ink-secondary hover:bg-canvas hover:text-ink'
-                }`
-              }
-            >
-              <Settings className="h-4 w-4" strokeWidth={1.75} />
-              <span>Pengaturan</span>
-            </NavLink>
-          </nav>
+              <span className="inline-flex items-baseline leading-none">
+                <span>P</span>
+                <span className="italic text-burgundy">.</span>
+              </span>
+            </Link>
+          )}
         </div>
 
-        <div className="space-y-3 border-t border-subtle pt-4">
+        <nav
+          aria-label="Menu utama"
+          className="no-scrollbar flex-1 overflow-y-auto overflow-x-hidden px-3 py-4"
+        >
+          <div className="space-y-4">
+            {sidebarGroups.map((group, groupIndex) => (
+              <div key={group.id} data-tour={group.dataTour} className="space-y-1">
+                {groupIndex > 0 && !sidebarExpanded && (
+                  <div
+                    role="separator"
+                    aria-hidden="true"
+                    className="mx-auto my-2 h-px w-6 bg-subtle"
+                  />
+                )}
+                {sidebarExpanded && (
+                  <p className="overflow-hidden whitespace-nowrap px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-secondary/75">
+                    {group.label}
+                  </p>
+                )}
+
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = isSidebarItemActive(location.pathname, item.matchPrefixes);
+
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      data-tour={item.dataTour}
+                      title={!sidebarExpanded ? item.label : undefined}
+                      aria-label={item.label}
+                      className={cn(
+                        'flex h-10 items-center overflow-hidden rounded-xl text-sm font-medium transition-colors duration-150 motion-reduce:transition-none',
+                        sidebarExpanded
+                          ? 'w-full justify-start gap-3 px-3'
+                          : 'mx-auto w-10 justify-center',
+                        active
+                          ? 'bg-burgundy/[0.12] font-semibold text-burgundy'
+                          : 'text-ink-secondary hover:bg-canvas hover:text-ink',
+                      )}
+                    >
+                      <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+                      {sidebarExpanded && (
+                        <span className="overflow-hidden whitespace-nowrap">{item.label}</span>
+                      )}
+                    </NavLink>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </nav>
+
+        <div className="shrink-0 space-y-2 border-t border-subtle p-3">
           <Link
             to="/settings"
-            className="flex items-center gap-3 rounded-md p-2 transition-colors hover:bg-canvas"
+            title={!sidebarExpanded ? user?.full_name ?? 'Pengaturan Profil' : undefined}
+            aria-label={user?.full_name ?? 'Pengaturan Profil'}
+            className={cn(
+              'flex items-center overflow-hidden rounded-xl transition-colors hover:bg-canvas',
+              sidebarExpanded ? 'w-full gap-3 p-2' : 'mx-auto h-10 w-10 justify-center',
+            )}
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-burgundy text-sm font-semibold text-[#FFFDF9]">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-burgundy text-xs font-semibold text-[#FFFDF9]">
               {initial}
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-ink">
-                {user?.full_name ?? 'Pengguna'}
-              </p>
-              <p className="truncate text-xs text-ink-secondary">
-                {user?.student_id ? `NIM ${user.student_id}` : user?.email}
-              </p>
-            </div>
+            {sidebarExpanded && (
+              <div className="min-w-0 flex-1 overflow-hidden">
+                <p className="truncate whitespace-nowrap text-sm font-semibold text-ink">
+                  {user?.full_name ?? 'Pengguna'}
+                </p>
+                <p className="truncate whitespace-nowrap text-xs text-ink-secondary">
+                  {user?.student_id ? `NIM ${user.student_id}` : user?.email}
+                </p>
+              </div>
+            )}
           </Link>
 
-          <Button
+          <button
             type="button"
-            variant="ghost"
-            className="w-full justify-start text-ink-secondary hover:text-danger"
+            title={!sidebarExpanded ? 'Keluar dari Akun' : undefined}
+            aria-label="Keluar dari Akun"
             onClick={() => setLogoutOpen(true)}
+            className={cn(
+              'flex h-10 items-center overflow-hidden rounded-xl text-sm font-medium text-ink-secondary transition-colors duration-150 hover:bg-canvas hover:text-danger motion-reduce:transition-none',
+              sidebarExpanded ? 'w-full justify-start gap-3 px-3' : 'mx-auto w-10 justify-center',
+            )}
           >
-            <LogOut className="h-4 w-4" strokeWidth={1.75} />
-            <span>Keluar dari Akun</span>
-          </Button>
+            <LogOut className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+            {sidebarExpanded && (
+              <span className="overflow-hidden whitespace-nowrap">Keluar dari Akun</span>
+            )}
+          </button>
         </div>
       </aside>
 
-      {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* Main Content (locked to md:pl-[72px] so hover-expand never shifts layout) */}
+      <div className="flex min-w-0 flex-1 flex-col md:pl-[72px]">
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-subtle bg-surface px-4 md:px-8">
           <div className="flex items-center gap-3 md:hidden">
             <BrandLogo to="/dashboard" sizeClass="text-xl" />
