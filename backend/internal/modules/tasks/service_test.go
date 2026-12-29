@@ -120,6 +120,10 @@ func (s *stubCompleteQuerier) CancelFuturePlannedWorkSessionsByTask(_ context.Co
 	return 0, nil
 }
 
+func (s *stubCompleteQuerier) SyncMonthlyChecklistsByTaskStatus(_ context.Context, _ sqlc.SyncMonthlyChecklistsByTaskStatusParams) error {
+	return nil
+}
+
 func (s *stubCompleteQuerier) GetTaskByID(_ context.Context, arg sqlc.GetTaskByIDParams) (sqlc.GetTaskByIDRow, error) {
 	now := time.Now().UTC()
 	return sqlc.GetTaskByIDRow{
@@ -216,5 +220,65 @@ func TestCreateCourseTaskAutoAssignsKuliahCategory(t *testing.T) {
 	}
 	if dto.CategoryID == nil || *dto.CategoryID != kuliahCatID {
 		t.Fatalf("expected returned DTO to include auto-assigned CategoryID")
+	}
+}
+
+type stubConvertGoalQuerier struct {
+	sqlc.Querier
+	taskID         uuid.UUID
+	goalCreated    bool
+	archivedCalled bool
+	deletedCalled  bool
+}
+
+func (s *stubConvertGoalQuerier) GetTaskByID(_ context.Context, arg sqlc.GetTaskByIDParams) (sqlc.GetTaskByIDRow, error) {
+	return sqlc.GetTaskByIDRow{
+		ID:     arg.ID,
+		UserID: arg.UserID,
+		Title:  "Riset Beasiswa LPDP",
+		Status: "inbox",
+	}, nil
+}
+
+func (s *stubConvertGoalQuerier) CreateGoal(_ context.Context, arg sqlc.CreateGoalParams) (sqlc.Goal, error) {
+	s.goalCreated = true
+	return sqlc.Goal{
+		ID:           arg.ID,
+		UserID:       arg.UserID,
+		Title:        arg.Title,
+		GoalType:     arg.GoalType,
+		ProgressMode: arg.ProgressMode,
+		Status:       arg.Status,
+	}, nil
+}
+
+func (s *stubConvertGoalQuerier) ArchiveTask(_ context.Context, arg sqlc.ArchiveTaskParams) (sqlc.Task, error) {
+	s.archivedCalled = arg.Archived
+	return sqlc.Task{ID: arg.ID, UserID: arg.UserID}, nil
+}
+
+func (s *stubConvertGoalQuerier) SoftDeleteTask(_ context.Context, _ sqlc.SoftDeleteTaskParams) (int64, error) {
+	s.deletedCalled = true
+	return 1, nil
+}
+
+func (s *stubConvertGoalQuerier) AutoUnlinkMonthlyChecklistsByTask(_ context.Context, _ sqlc.AutoUnlinkMonthlyChecklistsByTaskParams) error {
+	return nil
+}
+
+func TestConvertInboxTaskToGoal(t *testing.T) {
+	taskID := uuid.New()
+	stub := &stubConvertGoalQuerier{taskID: taskID}
+	svc := NewService(nil, stub)
+
+	res, err := svc.ConvertToGoal(context.Background(), uuid.New(), taskID, ConvertToGoalRequest{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !stub.goalCreated || !stub.archivedCalled || !stub.deletedCalled {
+		t.Fatalf("expected goal created (%v) and inbox archived (%v) + deleted (%v)", stub.goalCreated, stub.archivedCalled, stub.deletedCalled)
+	}
+	if res.Title != "Riset Beasiswa LPDP" || res.ProgressMode != "milestone" {
+		t.Fatalf("unexpected convert result: %+v", res)
 	}
 }

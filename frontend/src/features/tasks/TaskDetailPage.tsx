@@ -15,6 +15,7 @@ import {
   Link2,
   Plus,
   Save,
+  Target,
   Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -44,9 +45,11 @@ import {
   toDatetimeLocalValue,
 } from '@/features/tasks/taskUtils';
 import { useCategories } from '@/lib/api/categories';
+import { useGoalDetail, useGoals } from '@/lib/api/goals';
 import {
   useArchiveTask,
   useCompleteTask,
+  useConvertTaskToGoal,
   useCreateChecklistItem,
   useCreateWorkSession,
   useDeleteChecklistItem,
@@ -71,12 +74,16 @@ export function TaskDetailPage() {
 
   const { data: task, isLoading, isError } = useTaskDetail(id);
   const { data: categories = [] } = useCategories(false);
+  const { data: goals = [] } = useGoals({ includeArchived: false });
+  const { data: linkedGoalDetail } = useGoalDetail(task?.goal_id ?? undefined);
+  const goalMilestones = linkedGoalDetail?.milestones ?? [];
 
   const updateTask = useUpdateTask();
   const archiveTask = useArchiveTask();
   const deleteTask = useDeleteTask();
   const completeTask = useCompleteTask();
   const reopenTask = useReopenTask();
+  const convertToGoal = useConvertTaskToGoal();
 
   const createChecklist = useCreateChecklistItem();
   const updateChecklist = useUpdateChecklistItem();
@@ -826,6 +833,123 @@ export function TaskDetailPage() {
                   </Button>
                 )}
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Goal & Milestone Card */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between text-base">
+                <span className="flex items-center gap-2">
+                  <Target className="h-4 w-4 text-burgundy" strokeWidth={1.75} />
+                  <span>Goal &amp; Milestone</span>
+                </span>
+                {task.goal_id && (
+                  <Link
+                    to={`/goals/${task.goal_id}`}
+                    className="text-xs font-medium text-burgundy hover:underline"
+                  >
+                    Buka Goal
+                  </Link>
+                )}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-1.5">
+                <Label>Goal Tertaut (Maks. 1)</Label>
+                <Select
+                  value={task.goal_id ?? 'none'}
+                  onValueChange={(val) =>
+                    void updateTask
+                      .mutateAsync({
+                        id: task.id,
+                        data: {
+                          goal_id: val === 'none' ? null : val,
+                          milestone_id: null,
+                        },
+                      })
+                      .then(() => toast.success('Tautan goal diperbarui'))
+                      .catch((err) =>
+                        toast.error(err instanceof ApiError ? err.message : 'Gagal menautkan goal'),
+                      )
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Pilih goal" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Tanpa Goal</SelectItem>
+                    {goals.map((g) => (
+                      <SelectItem key={g.id} value={g.id}>
+                        {g.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {task.goal_id && (
+                <div className="space-y-1.5">
+                  <Label>Milestone (Opsional)</Label>
+                  <Select
+                    value={task.milestone_id ?? 'none'}
+                    onValueChange={(val) =>
+                      void updateTask
+                        .mutateAsync({
+                          id: task.id,
+                          data: {
+                            goal_id: task.goal_id,
+                            milestone_id: val === 'none' ? null : val,
+                          },
+                        })
+                        .then(() => toast.success('Tautan milestone diperbarui'))
+                        .catch((err) =>
+                          toast.error(
+                            err instanceof ApiError ? err.message : 'Gagal menautkan milestone',
+                          ),
+                        )
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Pilih milestone" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Tanpa Milestone</SelectItem>
+                      {goalMilestones.map((m) => (
+                        <SelectItem key={m.id} value={m.id}>
+                          {m.title}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {!task.goal_id && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="w-full"
+                  disabled={convertToGoal.isPending}
+                  onClick={() =>
+                    void convertToGoal
+                      .mutateAsync({ taskId: task.id })
+                      .then((res) => {
+                        toast.success('Tugas dikonversi menjadi Goal baru');
+                        navigate(`/goals/${res.goal_id}`);
+                      })
+                      .catch((err) =>
+                        toast.error(
+                          err instanceof ApiError ? err.message : 'Gagal mengonversi ke Goal',
+                        ),
+                      )
+                  }
+                >
+                  <Target className="mr-1.5 h-3.5 w-3.5" strokeWidth={1.75} />
+                  Konversi ke Goal
+                </Button>
+              )}
             </CardContent>
           </Card>
 

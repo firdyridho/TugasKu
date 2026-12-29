@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useCategories } from '@/lib/api/categories';
+import { useGoalDetail, useGoals } from '@/lib/api/goals';
 import { useCreateTask, type TaskPriority } from '@/lib/api/tasks';
 import { ApiError } from '@/lib/api/client';
 
@@ -40,11 +41,14 @@ export function QuickAddDialog({
   defaultDueDate = '',
 }: QuickAddDialogProps) {
   const { data: categories = [] } = useCategories(false);
+  const { data: goals = [] } = useGoals({ includeArchived: false });
   const createTask = useCreateTask();
 
   const [mode, setMode] = React.useState<'inbox' | 'todo'>(defaultMode);
   const [title, setTitle] = React.useState('');
   const [categoryId, setCategoryId] = React.useState<string>('none');
+  const [goalId, setGoalId] = React.useState<string>('none');
+  const [milestoneId, setMilestoneId] = React.useState<string>('none');
   const [priority, setPriority] = React.useState<TaskPriority>('medium');
   const [deadlineMode, setDeadlineMode] = React.useState<DeadlineMode>(
     defaultDueDate ? 'date' : 'none',
@@ -54,11 +58,18 @@ export function QuickAddDialog({
   const [submissionLocation, setSubmissionLocation] = React.useState('');
   const [description, setDescription] = React.useState('');
 
+  const { data: selectedGoalDetail } = useGoalDetail(
+    goalId !== 'none' ? goalId : undefined,
+  );
+  const availableMilestones = selectedGoalDetail?.milestones ?? [];
+
   React.useEffect(() => {
     if (open) {
       setMode(defaultMode);
       setTitle('');
       setCategoryId('none');
+      setGoalId('none');
+      setMilestoneId('none');
       setPriority('medium');
       setDeadlineMode(defaultDueDate ? 'date' : 'none');
       setDueDate(defaultDueDate);
@@ -86,6 +97,8 @@ export function QuickAddDialog({
         title: trimmedTitle,
         status: mode,
         category_id: categoryId !== 'none' ? categoryId : null,
+        goal_id: goalId !== 'none' ? goalId : null,
+        milestone_id: goalId !== 'none' && milestoneId !== 'none' ? milestoneId : null,
         priority,
         due_date: parsedDueDate,
         due_at: parsedDueAt,
@@ -241,6 +254,50 @@ export function QuickAddDialog({
 
           {mode === 'todo' && (
             <>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label>Tautkan Goal (Opsional)</Label>
+                  <Select
+                    value={goalId}
+                    onValueChange={(val) => {
+                      setGoalId(val);
+                      setMilestoneId('none');
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Pilih goal" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Tanpa Goal</SelectItem>
+                      {goals.map((g) => (
+                        <SelectItem key={g.id} value={g.id}>
+                          {g.title}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {goalId !== 'none' && (
+                  <div className="space-y-1.5">
+                    <Label>Milestone (Opsional)</Label>
+                    <Select value={milestoneId} onValueChange={setMilestoneId}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Pilih milestone" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Tanpa Milestone</SelectItem>
+                        {availableMilestones.map((m) => (
+                          <SelectItem key={m.id} value={m.id}>
+                            {m.title}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </div>
+
               <div className="space-y-1.5">
                 <Label htmlFor="quick_submission">Portal / Lokasi Pengumpulan (Opsional)</Label>
                 <Input

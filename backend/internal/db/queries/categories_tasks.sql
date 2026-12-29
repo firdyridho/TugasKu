@@ -117,11 +117,15 @@ SELECT
     co.title AS course_title,
     co.lecturer AS course_lecturer,
     co.class_code AS course_class_code,
-    o.name AS org_name
+    o.name AS org_name,
+    g.title AS goal_title,
+    gm.title AS milestone_title
 FROM tasks t
 LEFT JOIN categories c ON c.id = t.category_id AND c.deleted_at IS NULL
 LEFT JOIN courses co ON co.id = t.course_id AND co.deleted_at IS NULL
 LEFT JOIN organisations o ON o.id = t.org_id AND o.deleted_at IS NULL
+LEFT JOIN goals g ON g.id = t.goal_id AND g.deleted_at IS NULL
+LEFT JOIN goal_milestones gm ON gm.id = t.milestone_id
 WHERE t.id = $1 AND t.user_id = $2 AND t.deleted_at IS NULL
 LIMIT 1;
 
@@ -153,6 +157,8 @@ SELECT
     co.lecturer AS course_lecturer,
     co.class_code AS course_class_code,
     o.name AS org_name,
+    g.title AS goal_title,
+    gm.title AS milestone_title,
     (SELECT COUNT(*)::BIGINT FROM task_checklist_items ci WHERE ci.task_id = t.id) AS checklist_total,
     (SELECT COUNT(*)::BIGINT FROM task_checklist_items ci WHERE ci.task_id = t.id AND ci.is_completed = TRUE) AS checklist_completed,
     (SELECT COUNT(*)::BIGINT FROM task_work_sessions ws WHERE ws.task_id = t.id AND ws.status != 'cancelled') AS session_count,
@@ -162,6 +168,8 @@ FROM tasks t
 LEFT JOIN categories c ON c.id = t.category_id AND c.deleted_at IS NULL
 LEFT JOIN courses co ON co.id = t.course_id AND co.deleted_at IS NULL
 LEFT JOIN organisations o ON o.id = t.org_id AND o.deleted_at IS NULL
+LEFT JOIN goals g ON g.id = t.goal_id AND g.deleted_at IS NULL
+LEFT JOIN goal_milestones gm ON gm.id = t.milestone_id
 WHERE t.user_id = $1
   AND t.deleted_at IS NULL
   AND (
@@ -177,6 +185,7 @@ WHERE t.user_id = $1
   )
   AND (sqlc.narg('course_filter')::UUID IS NULL OR t.course_id = sqlc.narg('course_filter')::UUID)
   AND (sqlc.narg('org_filter')::UUID IS NULL OR t.org_id = sqlc.narg('org_filter')::UUID)
+  AND (sqlc.narg('goal_filter')::UUID IS NULL OR t.goal_id = sqlc.narg('goal_filter')::UUID)
   AND (
       sqlc.narg('search_query')::TEXT IS NULL
       OR t.title ILIKE '%' || sqlc.narg('search_query')::TEXT || '%'
@@ -218,6 +227,7 @@ WHERE t.user_id = $1
   )
   AND (sqlc.narg('course_filter')::UUID IS NULL OR t.course_id = sqlc.narg('course_filter')::UUID)
   AND (sqlc.narg('org_filter')::UUID IS NULL OR t.org_id = sqlc.narg('org_filter')::UUID)
+  AND (sqlc.narg('goal_filter')::UUID IS NULL OR t.goal_id = sqlc.narg('goal_filter')::UUID)
   AND (
       sqlc.narg('search_query')::TEXT IS NULL
       OR t.title ILIKE '%' || sqlc.narg('search_query')::TEXT || '%'
@@ -255,18 +265,33 @@ ORDER BY 1 ASC;
 -- name: UpdateTask :one
 UPDATE tasks
 SET category_id = $3,
-    title = $4,
-    description = $5,
-    notes = $6,
-    submission_location = $7,
-    priority = $8,
-    status = $9,
-    due_date = $10,
-    due_at = $11,
-    completed_at = $12,
+    goal_id = $4,
+    milestone_id = $5,
+    title = $6,
+    description = $7,
+    notes = $8,
+    submission_location = $9,
+    priority = $10,
+    status = $11,
+    due_date = $12,
+    due_at = $13,
+    completed_at = $14,
     updated_at = NOW()
 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
 RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, title, description, notes, submission_location, priority, status, due_date, due_at, completed_at, archived_at, created_at, updated_at, deleted_at;
+
+-- name: SyncMonthlyChecklistsByTaskStatus :exec
+UPDATE monthly_checklist_items
+SET status = $3,
+    updated_at = NOW()
+WHERE linked_task_id = $1 AND user_id = $2 AND status NOT IN ('cancelled', 'archived');
+
+-- name: AutoUnlinkMonthlyChecklistsByTask :exec
+UPDATE monthly_checklist_items
+SET linked_task_id = NULL,
+    unlinked_reason = $3,
+    updated_at = NOW()
+WHERE linked_task_id = $1 AND user_id = $2;
 
 -- name: ArchiveTask :one
 UPDATE tasks

@@ -208,15 +208,16 @@ WHERE t.user_id = $1
   )
   AND ($5::UUID IS NULL OR t.course_id = $5::UUID)
   AND ($6::UUID IS NULL OR t.org_id = $6::UUID)
+  AND ($7::UUID IS NULL OR t.goal_id = $7::UUID)
   AND (
-      $7::TEXT IS NULL
-      OR t.title ILIKE '%' || $7::TEXT || '%'
-      OR COALESCE(t.description, '') ILIKE '%' || $7::TEXT || '%'
+      $8::TEXT IS NULL
+      OR t.title ILIKE '%' || $8::TEXT || '%'
+      OR COALESCE(t.description, '') ILIKE '%' || $8::TEXT || '%'
   )
   AND (
-      $8::DATE IS NULL
-      OR t.due_date = $8::DATE
-      OR (t.due_at IS NOT NULL AND (t.due_at AT TIME ZONE COALESCE($9::TEXT, 'Asia/Jakarta'))::DATE = $8::DATE)
+      $9::DATE IS NULL
+      OR t.due_date = $9::DATE
+      OR (t.due_at IS NOT NULL AND (t.due_at AT TIME ZONE COALESCE($10::TEXT, 'Asia/Jakarta'))::DATE = $9::DATE)
   )
 `
 
@@ -227,6 +228,7 @@ type CountTasksByUserParams struct {
 	CategoryFilter *string       `json:"category_filter"`
 	CourseFilter   uuid.NullUUID `json:"course_filter"`
 	OrgFilter      uuid.NullUUID `json:"org_filter"`
+	GoalFilter     uuid.NullUUID `json:"goal_filter"`
 	SearchQuery    *string       `json:"search_query"`
 	DueOn          pgtype.Date   `json:"due_on"`
 	Tz             *string       `json:"tz"`
@@ -240,6 +242,7 @@ func (q *Queries) CountTasksByUser(ctx context.Context, arg CountTasksByUserPara
 		arg.CategoryFilter,
 		arg.CourseFilter,
 		arg.OrgFilter,
+		arg.GoalFilter,
 		arg.SearchQuery,
 		arg.DueOn,
 		arg.Tz,
@@ -655,11 +658,15 @@ SELECT
     co.title AS course_title,
     co.lecturer AS course_lecturer,
     co.class_code AS course_class_code,
-    o.name AS org_name
+    o.name AS org_name,
+    g.title AS goal_title,
+    gm.title AS milestone_title
 FROM tasks t
 LEFT JOIN categories c ON c.id = t.category_id AND c.deleted_at IS NULL
 LEFT JOIN courses co ON co.id = t.course_id AND co.deleted_at IS NULL
 LEFT JOIN organisations o ON o.id = t.org_id AND o.deleted_at IS NULL
+LEFT JOIN goals g ON g.id = t.goal_id AND g.deleted_at IS NULL
+LEFT JOIN goal_milestones gm ON gm.id = t.milestone_id
 WHERE t.id = $1 AND t.user_id = $2 AND t.deleted_at IS NULL
 LIMIT 1
 `
@@ -696,6 +703,8 @@ type GetTaskByIDRow struct {
 	CourseLecturer     *string       `json:"course_lecturer"`
 	CourseClassCode    *string       `json:"course_class_code"`
 	OrgName            *string       `json:"org_name"`
+	GoalTitle          *string       `json:"goal_title"`
+	MilestoneTitle     *string       `json:"milestone_title"`
 }
 
 func (q *Queries) GetTaskByID(ctx context.Context, arg GetTaskByIDParams) (GetTaskByIDRow, error) {
@@ -728,6 +737,8 @@ func (q *Queries) GetTaskByID(ctx context.Context, arg GetTaskByIDParams) (GetTa
 		&i.CourseLecturer,
 		&i.CourseClassCode,
 		&i.OrgName,
+		&i.GoalTitle,
+		&i.MilestoneTitle,
 	)
 	return i, err
 }
@@ -875,6 +886,8 @@ SELECT
     co.lecturer AS course_lecturer,
     co.class_code AS course_class_code,
     o.name AS org_name,
+    g.title AS goal_title,
+    gm.title AS milestone_title,
     (SELECT COUNT(*)::BIGINT FROM task_checklist_items ci WHERE ci.task_id = t.id) AS checklist_total,
     (SELECT COUNT(*)::BIGINT FROM task_checklist_items ci WHERE ci.task_id = t.id AND ci.is_completed = TRUE) AS checklist_completed,
     (SELECT COUNT(*)::BIGINT FROM task_work_sessions ws WHERE ws.task_id = t.id AND ws.status != 'cancelled') AS session_count,
@@ -884,6 +897,8 @@ FROM tasks t
 LEFT JOIN categories c ON c.id = t.category_id AND c.deleted_at IS NULL
 LEFT JOIN courses co ON co.id = t.course_id AND co.deleted_at IS NULL
 LEFT JOIN organisations o ON o.id = t.org_id AND o.deleted_at IS NULL
+LEFT JOIN goals g ON g.id = t.goal_id AND g.deleted_at IS NULL
+LEFT JOIN goal_milestones gm ON gm.id = t.milestone_id
 WHERE t.user_id = $1
   AND t.deleted_at IS NULL
   AND (
@@ -899,15 +914,16 @@ WHERE t.user_id = $1
   )
   AND ($7::UUID IS NULL OR t.course_id = $7::UUID)
   AND ($8::UUID IS NULL OR t.org_id = $8::UUID)
+  AND ($9::UUID IS NULL OR t.goal_id = $9::UUID)
   AND (
-      $9::TEXT IS NULL
-      OR t.title ILIKE '%' || $9::TEXT || '%'
-      OR COALESCE(t.description, '') ILIKE '%' || $9::TEXT || '%'
+      $10::TEXT IS NULL
+      OR t.title ILIKE '%' || $10::TEXT || '%'
+      OR COALESCE(t.description, '') ILIKE '%' || $10::TEXT || '%'
   )
   AND (
-      $10::DATE IS NULL
-      OR t.due_date = $10::DATE
-      OR (t.due_at IS NOT NULL AND (t.due_at AT TIME ZONE COALESCE($11::TEXT, 'Asia/Jakarta'))::DATE = $10::DATE)
+      $11::DATE IS NULL
+      OR t.due_date = $11::DATE
+      OR (t.due_at IS NOT NULL AND (t.due_at AT TIME ZONE COALESCE($12::TEXT, 'Asia/Jakarta'))::DATE = $11::DATE)
   )
 ORDER BY
   CASE t.status
@@ -918,7 +934,7 @@ ORDER BY
     WHEN 'cancelled' THEN 5
     ELSE 6
   END,
-  COALESCE(t.due_at, (t.due_date::TIMESTAMP AT TIME ZONE COALESCE($11::TEXT, 'Asia/Jakarta')), '9999-12-31 23:59:59+00'::TIMESTAMPTZ) ASC,
+  COALESCE(t.due_at, (t.due_date::TIMESTAMP AT TIME ZONE COALESCE($12::TEXT, 'Asia/Jakarta')), '9999-12-31 23:59:59+00'::TIMESTAMPTZ) ASC,
   t.created_at DESC
 LIMIT $2 OFFSET $3
 `
@@ -932,6 +948,7 @@ type ListTasksByUserParams struct {
 	CategoryFilter *string       `json:"category_filter"`
 	CourseFilter   uuid.NullUUID `json:"course_filter"`
 	OrgFilter      uuid.NullUUID `json:"org_filter"`
+	GoalFilter     uuid.NullUUID `json:"goal_filter"`
 	SearchQuery    *string       `json:"search_query"`
 	DueOn          pgtype.Date   `json:"due_on"`
 	Tz             *string       `json:"tz"`
@@ -964,6 +981,8 @@ type ListTasksByUserRow struct {
 	CourseLecturer     *string       `json:"course_lecturer"`
 	CourseClassCode    *string       `json:"course_class_code"`
 	OrgName            *string       `json:"org_name"`
+	GoalTitle          *string       `json:"goal_title"`
+	MilestoneTitle     *string       `json:"milestone_title"`
 	ChecklistTotal     int64         `json:"checklist_total"`
 	ChecklistCompleted int64         `json:"checklist_completed"`
 	SessionCount       int64         `json:"session_count"`
@@ -981,6 +1000,7 @@ func (q *Queries) ListTasksByUser(ctx context.Context, arg ListTasksByUserParams
 		arg.CategoryFilter,
 		arg.CourseFilter,
 		arg.OrgFilter,
+		arg.GoalFilter,
 		arg.SearchQuery,
 		arg.DueOn,
 		arg.Tz,
@@ -1019,6 +1039,8 @@ func (q *Queries) ListTasksByUser(ctx context.Context, arg ListTasksByUserParams
 			&i.CourseLecturer,
 			&i.CourseClassCode,
 			&i.OrgName,
+			&i.GoalTitle,
+			&i.MilestoneTitle,
 			&i.ChecklistTotal,
 			&i.ChecklistCompleted,
 			&i.SessionCount,
@@ -1276,15 +1298,17 @@ func (q *Queries) UpdateChecklistItem(ctx context.Context, arg UpdateChecklistIt
 const updateTask = `-- name: UpdateTask :one
 UPDATE tasks
 SET category_id = $3,
-    title = $4,
-    description = $5,
-    notes = $6,
-    submission_location = $7,
-    priority = $8,
-    status = $9,
-    due_date = $10,
-    due_at = $11,
-    completed_at = $12,
+    goal_id = $4,
+    milestone_id = $5,
+    title = $6,
+    description = $7,
+    notes = $8,
+    submission_location = $9,
+    priority = $10,
+    status = $11,
+    due_date = $12,
+    due_at = $13,
+    completed_at = $14,
     updated_at = NOW()
 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
 RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, title, description, notes, submission_location, priority, status, due_date, due_at, completed_at, archived_at, created_at, updated_at, deleted_at
@@ -1294,6 +1318,8 @@ type UpdateTaskParams struct {
 	ID                 uuid.UUID     `json:"id"`
 	UserID             uuid.UUID     `json:"user_id"`
 	CategoryID         uuid.NullUUID `json:"category_id"`
+	GoalID             uuid.NullUUID `json:"goal_id"`
+	MilestoneID        uuid.NullUUID `json:"milestone_id"`
 	Title              string        `json:"title"`
 	Description        *string       `json:"description"`
 	Notes              *string       `json:"notes"`
@@ -1310,6 +1336,8 @@ func (q *Queries) UpdateTask(ctx context.Context, arg UpdateTaskParams) (Task, e
 		arg.ID,
 		arg.UserID,
 		arg.CategoryID,
+		arg.GoalID,
+		arg.MilestoneID,
 		arg.Title,
 		arg.Description,
 		arg.Notes,
@@ -1344,6 +1372,43 @@ func (q *Queries) UpdateTask(ctx context.Context, arg UpdateTaskParams) (Task, e
 		&i.DeletedAt,
 	)
 	return i, err
+}
+
+const syncMonthlyChecklistsByTaskStatus = `-- name: SyncMonthlyChecklistsByTaskStatus :exec
+UPDATE monthly_checklist_items
+SET status = $3,
+    updated_at = NOW()
+WHERE linked_task_id = $1 AND user_id = $2 AND status NOT IN ('cancelled', 'archived')
+`
+
+type SyncMonthlyChecklistsByTaskStatusParams struct {
+	LinkedTaskID uuid.NullUUID `json:"linked_task_id"`
+	UserID       uuid.UUID     `json:"user_id"`
+	Status       string        `json:"status"`
+}
+
+func (q *Queries) SyncMonthlyChecklistsByTaskStatus(ctx context.Context, arg SyncMonthlyChecklistsByTaskStatusParams) error {
+	_, err := q.db.Exec(ctx, syncMonthlyChecklistsByTaskStatus, arg.LinkedTaskID, arg.UserID, arg.Status)
+	return err
+}
+
+const autoUnlinkMonthlyChecklistsByTask = `-- name: AutoUnlinkMonthlyChecklistsByTask :exec
+UPDATE monthly_checklist_items
+SET linked_task_id = NULL,
+    unlinked_reason = $3,
+    updated_at = NOW()
+WHERE linked_task_id = $1 AND user_id = $2
+`
+
+type AutoUnlinkMonthlyChecklistsByTaskParams struct {
+	LinkedTaskID   uuid.NullUUID `json:"linked_task_id"`
+	UserID         uuid.UUID     `json:"user_id"`
+	UnlinkedReason *string       `json:"unlinked_reason"`
+}
+
+func (q *Queries) AutoUnlinkMonthlyChecklistsByTask(ctx context.Context, arg AutoUnlinkMonthlyChecklistsByTaskParams) error {
+	_, err := q.db.Exec(ctx, autoUnlinkMonthlyChecklistsByTask, arg.LinkedTaskID, arg.UserID, arg.UnlinkedReason)
+	return err
 }
 
 const updateWorkSession = `-- name: UpdateWorkSession :one

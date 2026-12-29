@@ -1,43 +1,49 @@
-import { Link } from 'react-router-dom';
-import { CalendarRange, CheckSquare, Flame, SlidersHorizontal, Target } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { CalendarRange, CheckSquare, Flame, Target } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { GoalsPage } from '@/features/goals/GoalsPage';
+import { HabitsPage } from '@/features/habits/HabitsPage';
+import { MonthlyPlanPage } from '@/features/monthly/MonthlyPlanPage';
 import { TasksPage } from '@/features/tasks/TasksPage';
 
+type PlannerTab = 'tasks' | 'habits' | 'goals' | 'monthly';
+
 export function PlannerPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab');
+  const activeTab: PlannerTab =
+    rawTab === 'habits' || rawTab === 'goals' || rawTab === 'monthly'
+      ? rawTab
+      : 'tasks';
+
+  const handleTabChange = (val: string) => {
+    setSearchParams({ tab: val }, { replace: true });
+  };
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="font-display text-3xl text-ink md:text-4xl">Planner Terpadu</h1>
-          <p className="mt-1 text-sm text-ink-secondary">
-            Ruang kerja harian untuk merencanakan tugas, kebiasaan, dan target semester Anda.
-          </p>
-        </div>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/settings?tab=categories">
-            <SlidersHorizontal className="h-4 w-4" strokeWidth={1.75} />
-            <span>Kelola Kategori</span>
-          </Link>
-        </Button>
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+      <div>
+        <h1 className="font-display text-3xl text-ink">Planner Terpadu</h1>
+        <p className="mt-1 text-sm text-ink-secondary">
+          Kelola eksekusi harian, kebiasaan konsisten, tujuan jangka panjang, dan rencana bulanan dari satu ruang kerja.
+        </p>
       </div>
 
-      <Tabs defaultValue="tasks" className="space-y-6">
-        <TabsList>
-          <TabsTrigger value="tasks" className="gap-2">
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
+        <TabsList className="grid w-full max-w-xl grid-cols-4">
+          <TabsTrigger value="tasks" className="gap-1.5">
             <CheckSquare className="h-4 w-4" strokeWidth={1.75} />
             <span>Tasks</span>
           </TabsTrigger>
-          <TabsTrigger value="habits" className="gap-2">
+          <TabsTrigger value="habits" className="gap-1.5">
             <Flame className="h-4 w-4" strokeWidth={1.75} />
             <span>Habits</span>
           </TabsTrigger>
-          <TabsTrigger value="goals" className="gap-2">
+          <TabsTrigger value="goals" className="gap-1.5">
             <Target className="h-4 w-4" strokeWidth={1.75} />
             <span>Goals</span>
           </TabsTrigger>
-          <TabsTrigger value="monthly" className="gap-2">
+          <TabsTrigger value="monthly" className="gap-1.5">
             <CalendarRange className="h-4 w-4" strokeWidth={1.75} />
             <span>Monthly Plan</span>
           </TabsTrigger>
@@ -48,48 +54,15 @@ export function PlannerPage() {
         </TabsContent>
 
         <TabsContent value="habits">
-          <Card>
-            <CardHeader>
-              <CardTitle>Habit Tracker</CardTitle>
-              <CardDescription>
-                Pelacak kebiasaan Binary & Measurable beserta mode Rest/Skip Day akan tersedia pada
-                Sprint 4.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="text-xs font-mono tabular-nums text-ink-secondary">
-              Terjadwal: Sprint 4 (004_habits_goals_monthly.sql)
-            </CardContent>
-          </Card>
+          <HabitsPage embedded />
         </TabsContent>
 
         <TabsContent value="goals">
-          <Card>
-            <CardHeader>
-              <CardTitle>Goals Workspace</CardTitle>
-              <CardDescription>
-                Target jangka pendek dan panjang hingga 2 tingkat (Milestone, Numerik, Manual) akan
-                tersedia pada Sprint 4.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="text-xs font-mono tabular-nums text-ink-secondary">
-              Terjadwal: Sprint 4 (004_habits_goals_monthly.sql)
-            </CardContent>
-          </Card>
+          <GoalsPage embedded />
         </TabsContent>
 
         <TabsContent value="monthly">
-          <Card>
-            <CardHeader>
-              <CardTitle>Monthly Planning</CardTitle>
-              <CardDescription>
-                Perencanaan bulanan, checklist tertaut tugas, dan fitur Carry Forward antar bulan
-                akan tersedia pada Sprint 4.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="text-xs font-mono tabular-nums text-ink-secondary">
-              Terjadwal: Sprint 4 (004_habits_goals_monthly.sql)
-            </CardContent>
-          </Card>
+          <MonthlyPlanPage embedded />
         </TabsContent>
       </Tabs>
     </div>

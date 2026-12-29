@@ -17,9 +17,13 @@ import (
 	"github.com/firdyridho/pleriva/backend/internal/modules/auth"
 	"github.com/firdyridho/pleriva/backend/internal/modules/categories"
 	"github.com/firdyridho/pleriva/backend/internal/modules/courses"
+	"github.com/firdyridho/pleriva/backend/internal/modules/goals"
+	"github.com/firdyridho/pleriva/backend/internal/modules/habits"
 	"github.com/firdyridho/pleriva/backend/internal/modules/health"
+	"github.com/firdyridho/pleriva/backend/internal/modules/monthly"
 	"github.com/firdyridho/pleriva/backend/internal/modules/organisations"
 	"github.com/firdyridho/pleriva/backend/internal/modules/questions"
+	"github.com/firdyridho/pleriva/backend/internal/modules/routines"
 	"github.com/firdyridho/pleriva/backend/internal/modules/tasks"
 	"github.com/firdyridho/pleriva/backend/internal/modules/uploads"
 	"github.com/firdyridho/pleriva/backend/internal/modules/users"
@@ -75,6 +79,14 @@ func main() {
 	uploadsHandler := uploads.NewHandler(uploadsService, uploadStore)
 	questionsService := questions.NewService(queries)
 	questionsHandler := questions.NewHandler(questionsService, uploadStore)
+	habitsService := habits.NewService(pool, queries)
+	habitsHandler := habits.NewHandler(habitsService)
+	routinesService := routines.NewService(queries)
+	routinesHandler := routines.NewHandler(routinesService)
+	goalsService := goals.NewService(queries)
+	goalsHandler := goals.NewHandler(goalsService)
+	monthlyService := monthly.NewService(pool, queries)
+	monthlyHandler := monthly.NewHandler(monthlyService)
 
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
@@ -125,6 +137,7 @@ func main() {
 			r.Delete("/tasks/{id}", tasksHandler.Delete)
 			r.Post("/tasks/{id}/complete", tasksHandler.Complete)
 			r.Post("/tasks/{id}/reopen", tasksHandler.Reopen)
+			r.Post("/tasks/{id}/convert-to-goal", tasksHandler.ConvertToGoal)
 			r.Get("/tasks/{id}/sessions", tasksHandler.ListSessions)
 			r.Post("/tasks/{id}/sessions", tasksHandler.CreateSession)
 			r.Patch("/work-sessions/{id}", tasksHandler.UpdateSession)
@@ -172,6 +185,49 @@ func main() {
 			r.Delete("/uploads/{id}", uploadsHandler.Delete)
 			r.Get("/uploads/{id}/stream", uploadsHandler.Stream)
 			r.Post("/uploads/{id}/link-task", uploadsHandler.LinkTask)
+
+			r.Get("/habits", habitsHandler.List)
+			r.Post("/habits", habitsHandler.Create)
+			r.Get("/habits/{id}", habitsHandler.Get)
+			r.Patch("/habits/{id}", habitsHandler.Update)
+			r.Patch("/habits/{id}/archive", habitsHandler.Archive)
+			r.Delete("/habits/{id}", habitsHandler.Delete)
+			r.Post("/habits/{id}/logs", habitsHandler.CreateLog)
+			r.Delete("/habit-logs/{id}", habitsHandler.DeleteLog)
+			r.Post("/habits/{id}/exceptions", habitsHandler.UpsertException)
+			r.Delete("/habit-exceptions/{id}", habitsHandler.DeleteException)
+
+			r.Get("/weekly-routines", routinesHandler.List)
+			r.Post("/weekly-routines", routinesHandler.Create)
+			r.Patch("/weekly-routines/{id}", routinesHandler.Update)
+			r.Delete("/weekly-routines/{id}", routinesHandler.Delete)
+			r.Post("/weekly-routines/{id}/copy-to-task", routinesHandler.CopyToTask)
+
+			r.Get("/goals", goalsHandler.List)
+			r.Post("/goals", goalsHandler.Create)
+			r.Get("/goals/{id}", goalsHandler.Get)
+			r.Patch("/goals/{id}", goalsHandler.Update)
+			r.Patch("/goals/{id}/archive", goalsHandler.Archive)
+			r.Delete("/goals/{id}", goalsHandler.Delete)
+			r.Post("/goals/{id}/milestones", goalsHandler.CreateMilestone)
+			r.Patch("/milestones/{id}", goalsHandler.UpdateMilestone)
+			r.Delete("/milestones/{id}", goalsHandler.DeleteMilestone)
+
+			r.Get("/monthly-plans/{year}/{month}", monthlyHandler.GetPlan)
+			r.Patch("/monthly-plans/{year}/{month}", monthlyHandler.UpdatePlan)
+			r.Get("/monthly-plans/{year}/{month}/sections", monthlyHandler.ListSections)
+			r.Post("/monthly-plans/{year}/{month}/sections", monthlyHandler.CreateSection)
+			r.Patch("/monthly-sections/{id}", monthlyHandler.UpdateSection)
+			r.Delete("/monthly-sections/{id}", monthlyHandler.DeleteSection)
+			r.Post("/monthly-plans/{year}/{month}/goals", monthlyHandler.CreateGoal)
+			r.Patch("/monthly-goals/{id}", monthlyHandler.UpdateGoal)
+			r.Delete("/monthly-goals/{id}", monthlyHandler.DeleteGoal)
+			r.Post("/monthly-goals/{id}/carry-forward", monthlyHandler.CarryForward)
+			r.Post("/monthly-goals/{id}/checklists", monthlyHandler.CreateChecklist)
+			r.Patch("/monthly-checklists/{id}", monthlyHandler.UpdateChecklist)
+			r.Delete("/monthly-checklists/{id}", monthlyHandler.DeleteChecklist)
+			r.Post("/monthly-checklists/{id}/convert-to-task", monthlyHandler.ConvertChecklistToTask)
+			r.Post("/monthly-checklists/{id}/link-task", monthlyHandler.LinkChecklistToTask)
 		})
 	})
 

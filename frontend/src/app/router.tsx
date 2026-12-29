@@ -17,6 +17,11 @@ import { CourseDetailPage } from '@/features/courses/CourseDetailPage';
 import { OrganisationsPage } from '@/features/organisations/OrganisationsPage';
 import { OrganisationDetailPage } from '@/features/organisations/OrganisationDetailPage';
 import { MaterialDetailPage } from '@/features/materials/MaterialDetailPage';
+import { HabitsPage } from '@/features/habits/HabitsPage';
+import { RoutinesPage } from '@/features/routines/RoutinesPage';
+import { GoalsPage } from '@/features/goals/GoalsPage';
+import { GoalDetailPage } from '@/features/goals/GoalDetailPage';
+import { MonthlyPlanPage } from '@/features/monthly/MonthlyPlanPage';
 
 function AuthLoadingScreen() {
   return (
@@ -71,6 +76,12 @@ export const router = createBrowserRouter([
           { path: '/organisations', element: <OrganisationsPage /> },
           { path: '/organisations/:id', element: <OrganisationDetailPage /> },
           { path: '/materials/:id', element: <MaterialDetailPage /> },
+          { path: '/habits', element: <HabitsPage /> },
+          { path: '/routines', element: <RoutinesPage /> },
+          { path: '/goals', element: <GoalsPage /> },
+          { path: '/goals/:id', element: <GoalDetailPage /> },
+          { path: '/monthly', element: <MonthlyPlanPage /> },
+          { path: '/monthly/:year/:month', element: <MonthlyPlanPage /> },
           { path: '/settings', element: <SettingsPage /> },
         ],
       },

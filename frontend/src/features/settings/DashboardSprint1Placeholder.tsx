@@ -29,7 +29,7 @@ export function DashboardSprint1Placeholder() {
             </h1>
             <p className="max-w-xl text-sm leading-relaxed text-ink-secondary">
               Masa depanmu layak diperjuangkan, tetapi dirimu juga layak mendapatkan waktu untuk
-              beristirahat. Ruang Tugas, Inbox, dan Work Sessions Anda sudah aktif.
+              beristirahat. Ruang Tugas, Kuliah, Organisasi, Habits, Goals, dan Rencana Bulanan Anda sudah aktif.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -102,6 +102,58 @@ export function DashboardSprint1Placeholder() {
               className="inline-flex items-center gap-1 font-semibold text-burgundy hover:underline"
             >
               <span>Buka Organisasi</span>
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </Link>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Kebiasaan &amp; Rutinitas Mingguan</CardTitle>
+            <CardDescription>
+              Lacak habit biner &amp; terukur, rest day fleksibel, riwayat 30 hari, serta rutinitas
+              tetap Senin–Minggu yang bisa disalin jadi tugas hari ini.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center gap-4 pt-2 text-sm">
+            <Link
+              to="/habits"
+              className="inline-flex items-center gap-1 font-semibold text-burgundy hover:underline"
+            >
+              <span>Buka Habits</span>
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </Link>
+            <Link
+              to="/routines"
+              className="inline-flex items-center gap-1 font-semibold text-burgundy hover:underline"
+            >
+              <span>Buka Rutinitas</span>
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </Link>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Tujuan &amp; Rencana Bulanan</CardTitle>
+            <CardDescription>
+              Susun Goal &amp; Milestone 2 tingkat serta rencana bulanan dengan Lazy Creation,
+              Carry Forward eksplisit, dan sinkronisasi status ke tugas.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center gap-4 pt-2 text-sm">
+            <Link
+              to="/goals"
+              className="inline-flex items-center gap-1 font-semibold text-burgundy hover:underline"
+            >
+              <span>Buka Goals</span>
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </Link>
+            <Link
+              to="/monthly"
+              className="inline-flex items-center gap-1 font-semibold text-burgundy hover:underline"
+            >
+              <span>Buka Rencana Bulanan</span>
               <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
             </Link>
           </CardContent>

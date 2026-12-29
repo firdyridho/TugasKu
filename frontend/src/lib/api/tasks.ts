@@ -17,7 +17,9 @@ export interface TaskDTO {
   org_id: string | null;
   org_name: string | null;
   goal_id: string | null;
+  goal_title: string | null;
   milestone_id: string | null;
+  milestone_title: string | null;
   title: string;
   description: string | null;
   notes: string | null;
@@ -96,6 +98,7 @@ export interface ListTasksParams {
   category_id?: string;
   course_id?: string;
   org_id?: string;
+  goal_id?: string;
   search?: string;
   due_date?: string;
 }
@@ -105,6 +108,8 @@ export interface CreateTaskPayload {
   category_id?: string | null;
   course_id?: string | null;
   org_id?: string | null;
+  goal_id?: string | null;
+  milestone_id?: string | null;
   description?: string | null;
   notes?: string | null;
   submission_location?: string | null;
@@ -117,6 +122,8 @@ export interface CreateTaskPayload {
 export interface UpdateTaskPayload {
   title?: string;
   category_id?: string | null;
+  goal_id?: string | null;
+  milestone_id?: string | null;
   description?: string | null;
   notes?: string | null;
   submission_location?: string | null;
@@ -138,6 +145,7 @@ function buildTasksQuery(params: ListTasksParams): string {
   if (params.category_id) sp.set('category_id', params.category_id);
   if (params.course_id) sp.set('course_id', params.course_id);
   if (params.org_id) sp.set('org_id', params.org_id);
+  if (params.goal_id) sp.set('goal_id', params.goal_id);
   if (params.search?.trim()) sp.set('search', params.search.trim());
   if (params.due_date) sp.set('due_date', params.due_date);
   const qs = sp.toString();
@@ -202,6 +210,31 @@ export function useUpdateTask() {
     onSuccess: (_, vars) => {
       void qc.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: [...TASKS_QUERY_KEY, 'detail', vars.id] });
+      void qc.invalidateQueries({ queryKey: ['goals'] });
+      void qc.invalidateQueries({ queryKey: ['monthly-plans'] });
+    },
+  });
+}
+
+export function useConvertTaskToGoal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      taskId,
+      goal_type,
+      progress_mode,
+    }: {
+      taskId: string;
+      goal_type?: string;
+      progress_mode?: string;
+    }) =>
+      apiRequest<{ goal_id: string; title: string }>(`/tasks/${taskId}/convert-to-goal`, {
+        method: 'POST',
+        body: JSON.stringify({ goal_type, progress_mode }),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: ['goals'] });
     },
   });
 }

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { ArrowRight, Inbox, Plus, Target, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -12,7 +12,13 @@ import {
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { useDeleteTask, useTasks, useUpdateTask, type TaskDTO } from '@/lib/api/tasks';
+import {
+  useConvertTaskToGoal,
+  useDeleteTask,
+  useTasks,
+  useUpdateTask,
+  type TaskDTO,
+} from '@/lib/api/tasks';
 import { ApiError } from '@/lib/api/client';
 
 interface InboxDrawerProps {
@@ -26,9 +32,11 @@ export function InboxDrawer({
   onOpenChange,
   onOpenQuickAddInbox,
 }: InboxDrawerProps) {
+  const navigate = useNavigate();
   const { data, isLoading } = useTasks({ status: 'inbox', archived: 'active', per_page: 50 });
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();
+  const convertToGoal = useConvertTaskToGoal();
 
   const [deleteTarget, setDeleteTarget] = React.useState<TaskDTO | null>(null);
   const items = data?.data ?? [];
@@ -45,6 +53,32 @@ export function InboxDrawer({
         toast.error(err.message);
       } else {
         toast.error('Gagal memindahkan item Inbox.');
+      }
+    }
+  };
+
+  const handleConvertToGoal = async (task: TaskDTO) => {
+    try {
+      const res = await convertToGoal.mutateAsync({ taskId: task.id });
+      toast.success(`"${task.title}" diubah menjadi Goal.`, {
+        action: (
+          <button
+            type="button"
+            onClick={() => {
+              onOpenChange(false);
+              navigate(`/goals/${res.goal_id}`);
+            }}
+            className="rounded-md bg-burgundy px-2.5 py-1 text-xs font-medium text-[#FFFDF9]"
+          >
+            Buka Goal
+          </button>
+        ),
+      });
+    } catch (err) {
+      if (err instanceof ApiError) {
+        toast.error(err.message);
+      } else {
+        toast.error('Gagal mengonversi item Inbox menjadi Goal.');
       }
     }
   };
@@ -145,6 +179,16 @@ export function InboxDrawer({
                         <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
                         <span>Jadikan Tugas</span>
                       </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={convertToGoal.isPending}
+                        onClick={() => void handleConvertToGoal(item)}
+                      >
+                        <Target className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        <span>Jadikan Goal</span>
+                      </Button>
                       <Button asChild variant="outline" size="sm">
                         <Link to={`/tasks/${item.id}`} onClick={() => onOpenChange(false)}>
                           Detail
@@ -171,7 +215,7 @@ export function InboxDrawer({
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-xs text-ink-secondary">
                 <Target className="h-3.5 w-3.5 text-gold" strokeWidth={1.75} />
-                <span>Ubah ke Goal aktif di Sprint 4</span>
+                <span>Promosikan ke Tugas atau ubah menjadi Goal</span>
               </div>
               <Button
                 type="button"
