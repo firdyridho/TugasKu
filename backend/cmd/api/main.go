@@ -121,6 +121,9 @@ func main() {
 
 	healthHandler.SetRedisPinger(queueManager)
 	tasksService.SetReminderCanceller(notificationsService)
+	tasksService.SetHabitSyncHook(habitsService)
+	habitsService.SetTaskSyncHook(tasksService)
+	recurrenceService.SetHabitSyncHook(habitsService)
 	coursesService.SetReminderCanceller(notificationsService)
 	orgsService.SetReminderCanceller(notificationsService)
 	calendarService.SetReminderCanceller(notificationsService)
@@ -240,6 +243,7 @@ func main() {
 			r.Patch("/habits/{id}/archive", habitsHandler.Archive)
 			r.Delete("/habits/{id}", habitsHandler.Delete)
 			r.Post("/habits/{id}/logs", habitsHandler.CreateLog)
+			r.Put("/habits/{id}/status", habitsHandler.SetDailyStatus)
 			r.Delete("/habit-logs/{id}", habitsHandler.DeleteLog)
 			r.Post("/habits/{id}/exceptions", habitsHandler.UpsertException)
 			r.Delete("/habit-exceptions/{id}", habitsHandler.DeleteException)

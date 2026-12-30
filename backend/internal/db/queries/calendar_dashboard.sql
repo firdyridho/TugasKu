@@ -110,6 +110,7 @@ ORDER BY tws.start_at ASC;
 -- name: ListCalendarTaskDeadlines :many
 SELECT
     t.id, t.title, t.status, t.priority, t.due_date, t.due_at,
+    t.start_time, t.end_time, t.habit_id,
     t.submission_location, t.category_id,
     c.name AS category_name, c.color_hex AS category_color_hex,
     t.course_id, cr.title AS course_title,

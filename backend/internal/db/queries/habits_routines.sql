@@ -13,6 +13,8 @@ SELECT
     h.target_value::DOUBLE PRECISION AS target_value,
     h.unit,
     h.weekly_quota,
+    h.start_time,
+    h.end_time,
     h.notes,
     h.archived_at,
     h.created_at,
@@ -43,6 +45,8 @@ SELECT
     h.target_value::DOUBLE PRECISION AS target_value,
     h.unit,
     h.weekly_quota,
+    h.start_time,
+    h.end_time,
     h.notes,
     h.archived_at,
     h.created_at,
@@ -57,11 +61,11 @@ LIMIT 1;
 
 -- name: CreateHabit :one
 INSERT INTO habits (
-    id, user_id, category_id, title, habit_type, schedule_type, target_value, unit, weekly_quota, notes
+    id, user_id, category_id, title, habit_type, schedule_type, target_value, unit, weekly_quota, start_time, end_time, notes
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7::NUMERIC, $8, $9, $10
+    $1, $2, $3, $4, $5, $6, $7::NUMERIC, $8, $9, $10, $11, $12
 )
-RETURNING id, user_id, category_id, title, habit_type, schedule_type, target_value::DOUBLE PRECISION AS target_value, unit, weekly_quota, notes, archived_at, created_at, updated_at, deleted_at;
+RETURNING id, user_id, category_id, title, habit_type, schedule_type, target_value::DOUBLE PRECISION AS target_value, unit, weekly_quota, start_time, end_time, notes, archived_at, created_at, updated_at, deleted_at;
 
 -- name: UpdateHabit :one
 UPDATE habits
@@ -72,17 +76,19 @@ SET category_id = $3,
     target_value = $7::NUMERIC,
     unit = $8,
     weekly_quota = $9,
-    notes = $10,
+    start_time = $10,
+    end_time = $11,
+    notes = $12,
     updated_at = NOW()
 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
-RETURNING id, user_id, category_id, title, habit_type, schedule_type, target_value::DOUBLE PRECISION AS target_value, unit, weekly_quota, notes, archived_at, created_at, updated_at, deleted_at;
+RETURNING id, user_id, category_id, title, habit_type, schedule_type, target_value::DOUBLE PRECISION AS target_value, unit, weekly_quota, start_time, end_time, notes, archived_at, created_at, updated_at, deleted_at;
 
 -- name: ArchiveHabit :one
 UPDATE habits
 SET archived_at = CASE WHEN $3::BOOLEAN THEN COALESCE(archived_at, NOW()) ELSE NULL END,
     updated_at = NOW()
 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
-RETURNING id, user_id, category_id, title, habit_type, schedule_type, target_value::DOUBLE PRECISION AS target_value, unit, weekly_quota, notes, archived_at, created_at, updated_at, deleted_at;
+RETURNING id, user_id, category_id, title, habit_type, schedule_type, target_value::DOUBLE PRECISION AS target_value, unit, weekly_quota, start_time, end_time, notes, archived_at, created_at, updated_at, deleted_at;
 
 -- name: SoftDeleteHabit :execrows
 UPDATE habits
@@ -172,6 +178,55 @@ LIMIT 1;
 -- name: DeleteHabitLog :execrows
 DELETE FROM habit_logs
 WHERE id = $1 AND user_id = $2;
+
+-- name: DeleteHabitLogsByHabitAndDate :exec
+DELETE FROM habit_logs
+WHERE habit_id = $1 AND user_id = $2 AND log_date = $3;
+
+-- name: ListHabitDailyStatesByHabit :many
+SELECT habit_id, user_id, state_date, status, updated_at
+FROM habit_daily_states
+WHERE habit_id = $1 AND user_id = $2
+  AND ($3::DATE IS NULL OR state_date >= $3::DATE)
+ORDER BY state_date DESC;
+
+-- name: ListHabitDailyStatesByUser :many
+SELECT habit_id, user_id, state_date, status, updated_at
+FROM habit_daily_states
+WHERE user_id = $1
+  AND ($2::DATE IS NULL OR state_date >= $2::DATE)
+ORDER BY state_date DESC;
+
+-- name: UpsertHabitDailyState :one
+INSERT INTO habit_daily_states (habit_id, user_id, state_date, status)
+SELECT h.id, $2, $3, $4
+FROM habits h
+WHERE h.id = $1 AND h.user_id = $2 AND h.deleted_at IS NULL
+ON CONFLICT (habit_id, state_date)
+DO UPDATE SET status = EXCLUDED.status, updated_at = NOW()
+RETURNING habit_id, user_id, state_date, status, updated_at;
+
+-- name: DeleteHabitDailyState :exec
+DELETE FROM habit_daily_states
+WHERE habit_id = $1 AND user_id = $2 AND state_date = $3;
+
+-- name: ListLinkedTasksByHabit :many
+SELECT id, title, status, due_date, due_at
+FROM tasks
+WHERE habit_id = $1 AND user_id = $2 AND deleted_at IS NULL AND archived_at IS NULL
+ORDER BY created_at DESC;
+
+-- name: SetTaskHabitLink :execrows
+UPDATE tasks
+SET habit_id = $3,
+    updated_at = NOW()
+WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL;
+
+-- name: ClearHabitTaskLinks :exec
+UPDATE tasks
+SET habit_id = NULL,
+    updated_at = NOW()
+WHERE habit_id = $1 AND user_id = $2 AND deleted_at IS NULL;
 
 -- ============================================================================
 -- WEEKLY ROUTINES

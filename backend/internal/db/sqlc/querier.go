@@ -239,4 +239,12 @@ type Querier interface {
 	UpdateReminder(ctx context.Context, arg UpdateReminderParams) (Reminder, error)
 	UpdateReminderAsynqTaskID(ctx context.Context, arg UpdateReminderAsynqTaskIDParams) error
 	UpdateUserReminderPreferences(ctx context.Context, arg UpdateUserReminderPreferencesParams) (UserReminderPreference, error)
+	ClearHabitTaskLinks(ctx context.Context, arg ClearHabitTaskLinksParams) error
+	DeleteHabitDailyState(ctx context.Context, arg DeleteHabitDailyStateParams) error
+	DeleteHabitLogsByHabitAndDate(ctx context.Context, arg DeleteHabitLogsByHabitAndDateParams) error
+	ListHabitDailyStatesByHabit(ctx context.Context, arg ListHabitDailyStatesByHabitParams) ([]HabitDailyState, error)
+	ListHabitDailyStatesByUser(ctx context.Context, arg ListHabitDailyStatesByUserParams) ([]HabitDailyState, error)
+	ListLinkedTasksByHabit(ctx context.Context, arg ListLinkedTasksByHabitParams) ([]LinkedHabitTaskRow, error)
+	SetTaskHabitLink(ctx context.Context, arg SetTaskHabitLinkParams) (int64, error)
+	UpsertHabitDailyState(ctx context.Context, arg UpsertHabitDailyStateParams) (HabitDailyState, error)
 }

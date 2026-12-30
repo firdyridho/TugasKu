@@ -29,7 +29,23 @@ func (v *ValidationError) Error() string {
 	return "validation failed"
 }
 
-// Optional preserves distinction between omitted JSON keys and explicit null values in PATCH requests.
+type HabitSyncHook interface {
+	SyncFromTask(ctx context.Context, userID, habitID uuid.UUID, dateStr, taskStatus string) error
+}
+
+type Service struct {
+	pool          *pgxpool.Pool
+	queries       sqlc.Querier
+	habitSyncHook HabitSyncHook
+}
+
+func NewService(pool *pgxpool.Pool, queries sqlc.Querier) *Service {
+	return &Service{pool: pool, queries: queries}
+}
+
+func (s *Service) SetHabitSyncHook(hook HabitSyncHook) {
+	s.habitSyncHook = hook
+}
 type Optional[T any] struct {
 	Set   bool
 	Value *T
@@ -112,15 +128,6 @@ type OccurrenceActionResult struct {
 	TruncatedRuleID *uuid.UUID    `json:"truncated_rule_id,omitempty"`
 	NewRuleID       *uuid.UUID    `json:"new_rule_id,omitempty"`
 	NewEntityID     *uuid.UUID    `json:"new_entity_id,omitempty"`
-}
-
-type Service struct {
-	pool    *pgxpool.Pool
-	queries sqlc.Querier
-}
-
-func NewService(pool *pgxpool.Pool, queries sqlc.Querier) *Service {
-	return &Service{pool: pool, queries: queries}
 }
 
 func isValidFrequency(f string) bool {
@@ -599,6 +606,11 @@ func (s *Service) HandleOccurrenceAction(
 				return nil, err
 			}
 			dto := toExceptionDTO(upserted)
+			if s.habitSyncHook != nil && rule.TaskID.Valid && ovStatus != nil {
+				if taskRow, errT := q.GetTaskByID(ctx, sqlc.GetTaskByIDParams{ID: rule.TaskID.UUID, UserID: userID}); errT == nil && taskRow.HabitID.Valid {
+					_ = s.habitSyncHook.SyncFromTask(ctx, userID, taskRow.HabitID.UUID, occStr, *ovStatus)
+				}
+			}
 			return &OccurrenceActionResult{
 				Scope:          scope,
 				Action:         action,
@@ -724,6 +736,7 @@ func (s *Service) HandleOccurrenceAction(
 				OrgID:              taskRow.OrgID,
 				GoalID:             taskRow.GoalID,
 				MilestoneID:        taskRow.MilestoneID,
+				HabitID:            taskRow.HabitID,
 				Title:              newTitle,
 				Description:        taskRow.Description,
 				Notes:              newNotes,
@@ -732,6 +745,8 @@ func (s *Service) HandleOccurrenceAction(
 				Status:             newStatus,
 				DueDate:            newDueDate,
 				DueAt:              newDueAt,
+				StartTime:          taskRow.StartTime,
+				EndTime:            taskRow.EndTime,
 				CompletedAt:        completedAt,
 			})
 			if errC != nil {

@@ -1,6 +1,7 @@
 package habits
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -85,4 +86,104 @@ func TestComputeHabitMetricsBusinessRules(t *testing.T) {
 			t.Fatalf("expected weekly_streak=2 despite skip_day last week, got %d", m.WeeklyStreak)
 		}
 	})
+}
+
+type stubTaskSyncHook struct {
+	calls []string
+}
+
+func (h *stubTaskSyncHook) SyncFromHabit(_ context.Context, _ uuid.UUID, _ uuid.UUID, dateStr, habitStatus string) error {
+	h.calls = append(h.calls, dateStr+":"+habitStatus)
+	return nil
+}
+
+type stubHabitStatusQuerier struct {
+	sqlc.Querier
+	habit       sqlc.GetHabitByIDRow
+	logs        []sqlc.HabitLog
+	upserted    string
+	deletedLogs bool
+	deletedSt   bool
+}
+
+func (s *stubHabitStatusQuerier) GetUserPreferences(_ context.Context, userID uuid.UUID) (sqlc.UserPreference, error) {
+	return sqlc.UserPreference{UserID: userID, Timezone: "Asia/Jakarta", WeekStart: "monday"}, nil
+}
+
+func (s *stubHabitStatusQuerier) GetHabitByID(_ context.Context, arg sqlc.GetHabitByIDParams) (sqlc.GetHabitByIDRow, error) {
+	return s.habit, nil
+}
+
+func (s *stubHabitStatusQuerier) ListHabitLogsByHabit(_ context.Context, _ sqlc.ListHabitLogsByHabitParams) ([]sqlc.HabitLog, error) {
+	return s.logs, nil
+}
+
+func (s *stubHabitStatusQuerier) CreateHabitLog(_ context.Context, arg sqlc.CreateHabitLogParams) (sqlc.HabitLog, error) {
+	l := sqlc.HabitLog{ID: arg.ID, HabitID: arg.HabitID, UserID: arg.UserID, LogDate: arg.LogDate, Value: arg.Value}
+	s.logs = append(s.logs, l)
+	return l, nil
+}
+
+func (s *stubHabitStatusQuerier) DeleteHabitLogsByHabitAndDate(_ context.Context, _ sqlc.DeleteHabitLogsByHabitAndDateParams) error {
+	s.deletedLogs = true
+	s.logs = nil
+	return nil
+}
+
+func (s *stubHabitStatusQuerier) UpsertHabitDailyState(_ context.Context, arg sqlc.UpsertHabitDailyStateParams) (sqlc.HabitDailyState, error) {
+	s.upserted = arg.Status
+	return sqlc.HabitDailyState{HabitID: arg.HabitID, UserID: arg.UserID, StateDate: arg.StateDate, Status: arg.Status}, nil
+}
+
+func (s *stubHabitStatusQuerier) DeleteHabitDailyState(_ context.Context, _ sqlc.DeleteHabitDailyStateParams) error {
+	s.deletedSt = true
+	s.upserted = ""
+	return nil
+}
+
+func TestHabitTimeWindowAndDailyStateSync(t *testing.T) {
+	sStart := "08:00"
+	sEnd := "07:00"
+	if _, _, errs := validateOptionalTimeWindow(&sStart, &sEnd); len(errs) == 0 {
+		t.Fatalf("expected error when end_time <= start_time")
+	}
+	if _, _, errs := validateOptionalTimeWindow(&sStart, nil); len(errs) == 0 {
+		t.Fatalf("expected error when only start_time provided")
+	}
+	goodEnd := "09:00"
+	st, et, errs := validateOptionalTimeWindow(&sStart, &goodEnd)
+	if len(errs) != 0 || !st.Valid || !et.Valid {
+		t.Fatalf("expected valid time window, got errs=%+v", errs)
+	}
+
+	userID := uuid.New()
+	habitID := uuid.New()
+	q := &stubHabitStatusQuerier{
+		habit: sqlc.GetHabitByIDRow{
+			ID:           habitID,
+			UserID:       userID,
+			Title:        "Deep Work",
+			HabitType:    "binary",
+			ScheduleType: "daily",
+		},
+	}
+	hook := &stubTaskSyncHook{}
+	svc := NewService(nil, q)
+	svc.SetTaskSyncHook(hook)
+
+	if _, err := svc.SetDailyStatus(context.Background(), userID, habitID, SetHabitDailyStatusRequest{Status: "in_progress"}); err != nil {
+		t.Fatalf("unexpected error setting in_progress: %v", err)
+	}
+	if q.upserted != "in_progress" {
+		t.Fatalf("expected upserted=in_progress, got %q", q.upserted)
+	}
+	if _, err := svc.SetDailyStatus(context.Background(), userID, habitID, SetHabitDailyStatusRequest{Status: "completed"}); err != nil {
+		t.Fatalf("unexpected error setting completed: %v", err)
+	}
+	if len(q.logs) != 1 || q.upserted != "completed" {
+		t.Fatalf("expected binary log created & completed state, logs=%d state=%q", len(q.logs), q.upserted)
+	}
+	if len(hook.calls) != 2 {
+		t.Fatalf("expected 2 TaskSyncHook calls, got %+v", hook.calls)
+	}
 }

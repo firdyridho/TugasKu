@@ -591,6 +591,22 @@ export function TasksPage({ embedded = false }: TasksPageProps) {
                         </Badge>
                       )}
 
+                      {task.start_time && task.end_time && (
+                        <Badge variant="outline" className="gap-1 font-mono tabular-nums">
+                          <Clock3 className="h-3 w-3 text-burgundy" strokeWidth={1.75} />
+                          <span>
+                            {task.start_time}–{task.end_time}
+                          </span>
+                        </Badge>
+                      )}
+
+                      {task.habit_title && (
+                        <Badge variant="secondary" className="gap-1">
+                          <CalendarRange className="h-3 w-3 text-sage" strokeWidth={1.75} />
+                          <span>Habit: {task.habit_title}</span>
+                        </Badge>
+                      )}
+
                       {task.checklist_total > 0 && (
                         <span className="font-mono tabular-nums text-ink-secondary">
                           Subtask {task.checklist_completed}/{task.checklist_total}

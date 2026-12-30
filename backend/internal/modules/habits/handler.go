@@ -302,3 +302,39 @@ func (h *Handler) DeleteException(w http.ResponseWriter, r *http.Request) {
 	}
 	response.JSON(w, http.StatusOK, map[string]bool{"deleted": true})
 }
+
+func (h *Handler) SetDailyStatus(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Anda belum masuk.")
+		return
+	}
+
+	habitID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "INVALID_ID", "ID kebiasaan tidak valid.")
+		return
+	}
+
+	var req SetHabitDailyStatusRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "INVALID_JSON", "Format body permintaan tidak valid.")
+		return
+	}
+
+	res, err := h.service.SetDailyStatus(r.Context(), userID, habitID, req)
+	if err != nil {
+		var valErr *ValidationError
+		if errors.As(err, &valErr) {
+			response.Error(w, http.StatusUnprocessableEntity, "VALIDATION_ERROR", valErr.Fields[0].Message, valErr.Fields...)
+			return
+		}
+		if errors.Is(err, ErrHabitNotFound) {
+			response.Error(w, http.StatusNotFound, "NOT_FOUND", "Kebiasaan tidak ditemukan.")
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "INTERNAL_ERROR", "Gagal memperbarui status kebiasaan.")
+		return
+	}
+	response.JSON(w, http.StatusOK, res)
+}

@@ -55,35 +55,47 @@ type DailySummaryDTO struct {
 	TotalValue    float64 `json:"total_value"`
 	Percent       int     `json:"percent"`
 	IsCompleted   bool    `json:"is_completed"`
+	Status        string  `json:"status"`
 	IsScheduled   bool    `json:"is_scheduled"`
 	ExceptionID   *string `json:"exception_id,omitempty"`
 	ExceptionType *string `json:"exception_type,omitempty"`
 }
 
+type LinkedHabitTaskDTO struct {
+	ID      uuid.UUID `json:"id"`
+	Title   string    `json:"title"`
+	Status  string    `json:"status"`
+	DueDate *string   `json:"due_date"`
+}
+
 type HabitDTO struct {
-	ID               uuid.UUID           `json:"id"`
-	CategoryID       *uuid.UUID          `json:"category_id"`
-	CategoryName     *string             `json:"category_name"`
-	CategoryColorHex *string             `json:"category_color_hex"`
-	Title            string              `json:"title"`
-	HabitType        string              `json:"habit_type"`
-	ScheduleType     string              `json:"schedule_type"`
-	TargetValue      *float64            `json:"target_value"`
-	Unit             *string             `json:"unit"`
-	WeeklyQuota      *int32              `json:"weekly_quota"`
-	Notes            *string             `json:"notes"`
-	ArchivedAt       *time.Time          `json:"archived_at"`
-	CreatedAt        time.Time           `json:"created_at"`
-	UpdatedAt        time.Time           `json:"updated_at"`
-	ScheduleDays     []ScheduleDayDTO    `json:"schedule_days"`
-	DailyStreak      int                 `json:"daily_streak"`
-	WeeklyStreak     int                 `json:"weekly_streak"`
-	WeekUniqueDays   int                 `json:"week_unique_days"`
-	TodayValue       float64             `json:"today_value"`
-	TodayPercent     int                 `json:"today_percent"`
-	TodayCompleted   bool                `json:"today_completed"`
-	TodayScheduled   bool                `json:"today_scheduled"`
-	TodayException   *HabitExceptionDTO  `json:"today_exception"`
+	ID               uuid.UUID            `json:"id"`
+	CategoryID       *uuid.UUID           `json:"category_id"`
+	CategoryName     *string              `json:"category_name"`
+	CategoryColorHex *string              `json:"category_color_hex"`
+	Title            string               `json:"title"`
+	HabitType        string               `json:"habit_type"`
+	ScheduleType     string               `json:"schedule_type"`
+	TargetValue      *float64             `json:"target_value"`
+	Unit             *string              `json:"unit"`
+	WeeklyQuota      *int32               `json:"weekly_quota"`
+	StartTime        *string              `json:"start_time"`
+	EndTime          *string              `json:"end_time"`
+	Notes            *string              `json:"notes"`
+	ArchivedAt       *time.Time           `json:"archived_at"`
+	CreatedAt        time.Time            `json:"created_at"`
+	UpdatedAt        time.Time            `json:"updated_at"`
+	ScheduleDays     []ScheduleDayDTO     `json:"schedule_days"`
+	LinkedTasks      []LinkedHabitTaskDTO `json:"linked_tasks"`
+	DailyStreak      int                  `json:"daily_streak"`
+	WeeklyStreak     int                  `json:"weekly_streak"`
+	WeekUniqueDays   int                  `json:"week_unique_days"`
+	TodayValue       float64              `json:"today_value"`
+	TodayPercent     int                  `json:"today_percent"`
+	TodayCompleted   bool                 `json:"today_completed"`
+	TodayStatus      string               `json:"today_status"`
+	TodayScheduled   bool                 `json:"today_scheduled"`
+	TodayException   *HabitExceptionDTO   `json:"today_exception"`
 }
 
 type HabitDetailDTO struct {
@@ -101,6 +113,9 @@ type CreateHabitRequest struct {
 	TargetValue  *float64         `json:"target_value"`
 	Unit         *string          `json:"unit"`
 	WeeklyQuota  *int32           `json:"weekly_quota"`
+	StartTime    *string          `json:"start_time"`
+	EndTime      *string          `json:"end_time"`
+	LinkedTaskID *uuid.UUID       `json:"linked_task_id"`
 	Notes        *string          `json:"notes"`
 	ScheduleDays []ScheduleDayDTO `json:"schedule_days"`
 }
@@ -113,8 +128,22 @@ type UpdateHabitRequest struct {
 	TargetValue  Optional[float64]          `json:"target_value"`
 	Unit         Optional[string]           `json:"unit"`
 	WeeklyQuota  Optional[int32]            `json:"weekly_quota"`
+	StartTime    Optional[string]           `json:"start_time"`
+	EndTime      Optional[string]           `json:"end_time"`
+	LinkedTaskID Optional[uuid.UUID]        `json:"linked_task_id"`
 	Notes        Optional[string]           `json:"notes"`
 	ScheduleDays *[]ScheduleDayDTO          `json:"schedule_days"`
+}
+
+type SetHabitDailyStatusRequest struct {
+	Date   *string `json:"date"`
+	Status string  `json:"status"`
+}
+
+type HabitDailyStatusDTO struct {
+	HabitID uuid.UUID `json:"habit_id"`
+	Date    string    `json:"date"`
+	Status  string    `json:"status"`
 }
 
 type ArchiveHabitRequest struct {

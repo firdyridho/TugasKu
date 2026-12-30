@@ -13,7 +13,7 @@ UPDATE habits
 SET archived_at = CASE WHEN $3::BOOLEAN THEN COALESCE(archived_at, NOW()) ELSE NULL END,
     updated_at = NOW()
 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
-RETURNING id, user_id, category_id, title, habit_type, schedule_type, target_value::DOUBLE PRECISION AS target_value, unit, weekly_quota, notes, archived_at, created_at, updated_at, deleted_at
+RETURNING id, user_id, category_id, title, habit_type, schedule_type, target_value::DOUBLE PRECISION AS target_value, unit, weekly_quota, start_time, end_time, notes, archived_at, created_at, updated_at, deleted_at
 `
 
 type ArchiveHabitParams struct {
@@ -27,18 +27,18 @@ func (q *Queries) ArchiveHabit(ctx context.Context, arg ArchiveHabitParams) (Hab
 	var i Habit
 	err := row.Scan(
 		&i.ID, &i.UserID, &i.CategoryID, &i.Title, &i.HabitType, &i.ScheduleType,
-		&i.TargetValue, &i.Unit, &i.WeeklyQuota, &i.Notes, &i.ArchivedAt, &i.CreatedAt, &i.UpdatedAt, &i.DeletedAt,
+		&i.TargetValue, &i.Unit, &i.WeeklyQuota, &i.StartTime, &i.EndTime, &i.Notes, &i.ArchivedAt, &i.CreatedAt, &i.UpdatedAt, &i.DeletedAt,
 	)
 	return i, err
 }
 
 const createHabit = `-- name: CreateHabit :one
 INSERT INTO habits (
-    id, user_id, category_id, title, habit_type, schedule_type, target_value, unit, weekly_quota, notes
+    id, user_id, category_id, title, habit_type, schedule_type, target_value, unit, weekly_quota, start_time, end_time, notes
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7::NUMERIC, $8, $9, $10
+    $1, $2, $3, $4, $5, $6, $7::NUMERIC, $8, $9, $10, $11, $12
 )
-RETURNING id, user_id, category_id, title, habit_type, schedule_type, target_value::DOUBLE PRECISION AS target_value, unit, weekly_quota, notes, archived_at, created_at, updated_at, deleted_at
+RETURNING id, user_id, category_id, title, habit_type, schedule_type, target_value::DOUBLE PRECISION AS target_value, unit, weekly_quota, start_time, end_time, notes, archived_at, created_at, updated_at, deleted_at
 `
 
 type CreateHabitParams struct {
@@ -51,18 +51,20 @@ type CreateHabitParams struct {
 	TargetValue  *float64      `json:"target_value"`
 	Unit         *string       `json:"unit"`
 	WeeklyQuota  *int32        `json:"weekly_quota"`
+	StartTime    pgtype.Time   `json:"start_time"`
+	EndTime      pgtype.Time   `json:"end_time"`
 	Notes        *string       `json:"notes"`
 }
 
 func (q *Queries) CreateHabit(ctx context.Context, arg CreateHabitParams) (Habit, error) {
 	row := q.db.QueryRow(ctx, createHabit,
 		arg.ID, arg.UserID, arg.CategoryID, arg.Title, arg.HabitType, arg.ScheduleType,
-		arg.TargetValue, arg.Unit, arg.WeeklyQuota, arg.Notes,
+		arg.TargetValue, arg.Unit, arg.WeeklyQuota, arg.StartTime, arg.EndTime, arg.Notes,
 	)
 	var i Habit
 	err := row.Scan(
 		&i.ID, &i.UserID, &i.CategoryID, &i.Title, &i.HabitType, &i.ScheduleType,
-		&i.TargetValue, &i.Unit, &i.WeeklyQuota, &i.Notes, &i.ArchivedAt, &i.CreatedAt, &i.UpdatedAt, &i.DeletedAt,
+		&i.TargetValue, &i.Unit, &i.WeeklyQuota, &i.StartTime, &i.EndTime, &i.Notes, &i.ArchivedAt, &i.CreatedAt, &i.UpdatedAt, &i.DeletedAt,
 	)
 	return i, err
 }
@@ -180,6 +182,8 @@ SELECT
     h.target_value::DOUBLE PRECISION AS target_value,
     h.unit,
     h.weekly_quota,
+    h.start_time,
+    h.end_time,
     h.notes,
     h.archived_at,
     h.created_at,
@@ -208,6 +212,8 @@ type GetHabitByIDRow struct {
 	TargetValue      *float64      `json:"target_value"`
 	Unit             *string       `json:"unit"`
 	WeeklyQuota      *int32        `json:"weekly_quota"`
+	StartTime        pgtype.Time   `json:"start_time"`
+	EndTime          pgtype.Time   `json:"end_time"`
 	Notes            *string       `json:"notes"`
 	ArchivedAt       *time.Time    `json:"archived_at"`
 	CreatedAt        time.Time     `json:"created_at"`
@@ -222,7 +228,7 @@ func (q *Queries) GetHabitByID(ctx context.Context, arg GetHabitByIDParams) (Get
 	var i GetHabitByIDRow
 	err := row.Scan(
 		&i.ID, &i.UserID, &i.CategoryID, &i.Title, &i.HabitType, &i.ScheduleType,
-		&i.TargetValue, &i.Unit, &i.WeeklyQuota, &i.Notes, &i.ArchivedAt, &i.CreatedAt, &i.UpdatedAt, &i.DeletedAt,
+		&i.TargetValue, &i.Unit, &i.WeeklyQuota, &i.StartTime, &i.EndTime, &i.Notes, &i.ArchivedAt, &i.CreatedAt, &i.UpdatedAt, &i.DeletedAt,
 		&i.CategoryName, &i.CategoryColorHex,
 	)
 	return i, err
@@ -484,6 +490,8 @@ SELECT
     h.target_value::DOUBLE PRECISION AS target_value,
     h.unit,
     h.weekly_quota,
+    h.start_time,
+    h.end_time,
     h.notes,
     h.archived_at,
     h.created_at,
@@ -523,7 +531,7 @@ func (q *Queries) ListHabitsByUser(ctx context.Context, arg ListHabitsByUserPara
 		var i ListHabitsByUserRow
 		if err := rows.Scan(
 			&i.ID, &i.UserID, &i.CategoryID, &i.Title, &i.HabitType, &i.ScheduleType,
-			&i.TargetValue, &i.Unit, &i.WeeklyQuota, &i.Notes, &i.ArchivedAt, &i.CreatedAt, &i.UpdatedAt, &i.DeletedAt,
+			&i.TargetValue, &i.Unit, &i.WeeklyQuota, &i.StartTime, &i.EndTime, &i.Notes, &i.ArchivedAt, &i.CreatedAt, &i.UpdatedAt, &i.DeletedAt,
 			&i.CategoryName, &i.CategoryColorHex,
 		); err != nil {
 			return nil, err
@@ -644,10 +652,12 @@ SET category_id = $3,
     target_value = $7::NUMERIC,
     unit = $8,
     weekly_quota = $9,
-    notes = $10,
+    start_time = $10,
+    end_time = $11,
+    notes = $12,
     updated_at = NOW()
 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
-RETURNING id, user_id, category_id, title, habit_type, schedule_type, target_value::DOUBLE PRECISION AS target_value, unit, weekly_quota, notes, archived_at, created_at, updated_at, deleted_at
+RETURNING id, user_id, category_id, title, habit_type, schedule_type, target_value::DOUBLE PRECISION AS target_value, unit, weekly_quota, start_time, end_time, notes, archived_at, created_at, updated_at, deleted_at
 `
 
 type UpdateHabitParams struct {
@@ -660,20 +670,211 @@ type UpdateHabitParams struct {
 	TargetValue  *float64      `json:"target_value"`
 	Unit         *string       `json:"unit"`
 	WeeklyQuota  *int32        `json:"weekly_quota"`
+	StartTime    pgtype.Time   `json:"start_time"`
+	EndTime      pgtype.Time   `json:"end_time"`
 	Notes        *string       `json:"notes"`
 }
 
 func (q *Queries) UpdateHabit(ctx context.Context, arg UpdateHabitParams) (Habit, error) {
 	row := q.db.QueryRow(ctx, updateHabit,
 		arg.ID, arg.UserID, arg.CategoryID, arg.Title, arg.HabitType, arg.ScheduleType,
-		arg.TargetValue, arg.Unit, arg.WeeklyQuota, arg.Notes,
+		arg.TargetValue, arg.Unit, arg.WeeklyQuota, arg.StartTime, arg.EndTime, arg.Notes,
 	)
 	var i Habit
 	err := row.Scan(
 		&i.ID, &i.UserID, &i.CategoryID, &i.Title, &i.HabitType, &i.ScheduleType,
-		&i.TargetValue, &i.Unit, &i.WeeklyQuota, &i.Notes, &i.ArchivedAt, &i.CreatedAt, &i.UpdatedAt, &i.DeletedAt,
+		&i.TargetValue, &i.Unit, &i.WeeklyQuota, &i.StartTime, &i.EndTime, &i.Notes, &i.ArchivedAt, &i.CreatedAt, &i.UpdatedAt, &i.DeletedAt,
 	)
 	return i, err
+}
+
+const deleteHabitLogsByHabitAndDate = `-- name: DeleteHabitLogsByHabitAndDate :exec
+DELETE FROM habit_logs
+WHERE habit_id = $1 AND user_id = $2 AND log_date = $3
+`
+
+type DeleteHabitLogsByHabitAndDateParams struct {
+	HabitID uuid.UUID   `json:"habit_id"`
+	UserID  uuid.UUID   `json:"user_id"`
+	LogDate pgtype.Date `json:"log_date"`
+}
+
+func (q *Queries) DeleteHabitLogsByHabitAndDate(ctx context.Context, arg DeleteHabitLogsByHabitAndDateParams) error {
+	_, err := q.db.Exec(ctx, deleteHabitLogsByHabitAndDate, arg.HabitID, arg.UserID, arg.LogDate)
+	return err
+}
+
+const listHabitDailyStatesByHabit = `-- name: ListHabitDailyStatesByHabit :many
+SELECT habit_id, user_id, state_date, status, updated_at
+FROM habit_daily_states
+WHERE habit_id = $1 AND user_id = $2
+  AND ($3::DATE IS NULL OR state_date >= $3::DATE)
+ORDER BY state_date DESC
+`
+
+type ListHabitDailyStatesByHabitParams struct {
+	HabitID  uuid.UUID   `json:"habit_id"`
+	UserID   uuid.UUID   `json:"user_id"`
+	FromDate pgtype.Date `json:"from_date"`
+}
+
+func (q *Queries) ListHabitDailyStatesByHabit(ctx context.Context, arg ListHabitDailyStatesByHabitParams) ([]HabitDailyState, error) {
+	rows, err := q.db.Query(ctx, listHabitDailyStatesByHabit, arg.HabitID, arg.UserID, arg.FromDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HabitDailyState{}
+	for rows.Next() {
+		var i HabitDailyState
+		if err := rows.Scan(&i.HabitID, &i.UserID, &i.StateDate, &i.Status, &i.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	return items, rows.Err()
+}
+
+const listHabitDailyStatesByUser = `-- name: ListHabitDailyStatesByUser :many
+SELECT habit_id, user_id, state_date, status, updated_at
+FROM habit_daily_states
+WHERE user_id = $1
+  AND ($2::DATE IS NULL OR state_date >= $2::DATE)
+ORDER BY state_date DESC
+`
+
+type ListHabitDailyStatesByUserParams struct {
+	UserID   uuid.UUID   `json:"user_id"`
+	FromDate pgtype.Date `json:"from_date"`
+}
+
+func (q *Queries) ListHabitDailyStatesByUser(ctx context.Context, arg ListHabitDailyStatesByUserParams) ([]HabitDailyState, error) {
+	rows, err := q.db.Query(ctx, listHabitDailyStatesByUser, arg.UserID, arg.FromDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HabitDailyState{}
+	for rows.Next() {
+		var i HabitDailyState
+		if err := rows.Scan(&i.HabitID, &i.UserID, &i.StateDate, &i.Status, &i.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	return items, rows.Err()
+}
+
+const upsertHabitDailyState = `-- name: UpsertHabitDailyState :one
+INSERT INTO habit_daily_states (habit_id, user_id, state_date, status)
+SELECT h.id, $2, $3, $4
+FROM habits h
+WHERE h.id = $1 AND h.user_id = $2 AND h.deleted_at IS NULL
+ON CONFLICT (habit_id, state_date)
+DO UPDATE SET status = EXCLUDED.status, updated_at = NOW()
+RETURNING habit_id, user_id, state_date, status, updated_at
+`
+
+type UpsertHabitDailyStateParams struct {
+	HabitID   uuid.UUID   `json:"habit_id"`
+	UserID    uuid.UUID   `json:"user_id"`
+	StateDate pgtype.Date `json:"state_date"`
+	Status    string      `json:"status"`
+}
+
+func (q *Queries) UpsertHabitDailyState(ctx context.Context, arg UpsertHabitDailyStateParams) (HabitDailyState, error) {
+	row := q.db.QueryRow(ctx, upsertHabitDailyState, arg.HabitID, arg.UserID, arg.StateDate, arg.Status)
+	var i HabitDailyState
+	err := row.Scan(&i.HabitID, &i.UserID, &i.StateDate, &i.Status, &i.UpdatedAt)
+	return i, err
+}
+
+const deleteHabitDailyState = `-- name: DeleteHabitDailyState :exec
+DELETE FROM habit_daily_states
+WHERE habit_id = $1 AND user_id = $2 AND state_date = $3
+`
+
+type DeleteHabitDailyStateParams struct {
+	HabitID   uuid.UUID   `json:"habit_id"`
+	UserID    uuid.UUID   `json:"user_id"`
+	StateDate pgtype.Date `json:"state_date"`
+}
+
+func (q *Queries) DeleteHabitDailyState(ctx context.Context, arg DeleteHabitDailyStateParams) error {
+	_, err := q.db.Exec(ctx, deleteHabitDailyState, arg.HabitID, arg.UserID, arg.StateDate)
+	return err
+}
+
+type LinkedHabitTaskRow struct {
+	ID      uuid.UUID   `json:"id"`
+	Title   string      `json:"title"`
+	Status  string      `json:"status"`
+	DueDate pgtype.Date `json:"due_date"`
+	DueAt   *time.Time  `json:"due_at"`
+}
+
+const listLinkedTasksByHabit = `-- name: ListLinkedTasksByHabit :many
+SELECT id, title, status, due_date, due_at
+FROM tasks
+WHERE habit_id = $1 AND user_id = $2 AND deleted_at IS NULL AND archived_at IS NULL
+ORDER BY created_at DESC
+`
+
+type ListLinkedTasksByHabitParams struct {
+	HabitID uuid.UUID `json:"habit_id"`
+	UserID  uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) ListLinkedTasksByHabit(ctx context.Context, arg ListLinkedTasksByHabitParams) ([]LinkedHabitTaskRow, error) {
+	rows, err := q.db.Query(ctx, listLinkedTasksByHabit, arg.HabitID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LinkedHabitTaskRow{}
+	for rows.Next() {
+		var i LinkedHabitTaskRow
+		if err := rows.Scan(&i.ID, &i.Title, &i.Status, &i.DueDate, &i.DueAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	return items, rows.Err()
+}
+
+const setTaskHabitLink = `-- name: SetTaskHabitLink :execrows
+UPDATE tasks
+SET habit_id = $3,
+    updated_at = NOW()
+WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
+`
+
+type SetTaskHabitLinkParams struct {
+	ID      uuid.UUID     `json:"id"`
+	UserID  uuid.UUID     `json:"user_id"`
+	HabitID uuid.NullUUID `json:"habit_id"`
+}
+
+func (q *Queries) SetTaskHabitLink(ctx context.Context, arg SetTaskHabitLinkParams) (int64, error) {
+	tag, err := q.db.Exec(ctx, setTaskHabitLink, arg.ID, arg.UserID, arg.HabitID)
+	return tag.RowsAffected(), err
+}
+
+const clearHabitTaskLinks = `-- name: ClearHabitTaskLinks :exec
+UPDATE tasks
+SET habit_id = NULL,
+    updated_at = NOW()
+WHERE habit_id = $1 AND user_id = $2 AND deleted_at IS NULL
+`
+
+type ClearHabitTaskLinksParams struct {
+	HabitID uuid.UUID `json:"habit_id"`
+	UserID  uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) ClearHabitTaskLinks(ctx context.Context, arg ClearHabitTaskLinksParams) error {
+	_, err := q.db.Exec(ctx, clearHabitTaskLinks, arg.HabitID, arg.UserID)
+	return err
 }
 
 const updateWeeklyRoutine = `-- name: UpdateWeeklyRoutine :one

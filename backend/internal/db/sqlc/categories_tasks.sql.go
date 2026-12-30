@@ -45,7 +45,7 @@ UPDATE tasks
 SET archived_at = CASE WHEN $3::BOOLEAN THEN COALESCE(archived_at, NOW()) ELSE NULL END,
     updated_at = NOW()
 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
-RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, title, description, notes, submission_location, priority, status, due_date, due_at, completed_at, archived_at, created_at, updated_at, deleted_at
+RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, habit_id, title, description, notes, submission_location, priority, status, due_date, due_at, start_time, end_time, completed_at, archived_at, created_at, updated_at, deleted_at
 `
 
 type ArchiveTaskParams struct {
@@ -65,6 +65,7 @@ func (q *Queries) ArchiveTask(ctx context.Context, arg ArchiveTaskParams) (Task,
 		&i.OrgID,
 		&i.GoalID,
 		&i.MilestoneID,
+		&i.HabitID,
 		&i.Title,
 		&i.Description,
 		&i.Notes,
@@ -73,6 +74,8 @@ func (q *Queries) ArchiveTask(ctx context.Context, arg ArchiveTaskParams) (Task,
 		&i.Status,
 		&i.DueDate,
 		&i.DueAt,
+		&i.StartTime,
+		&i.EndTime,
 		&i.CompletedAt,
 		&i.ArchivedAt,
 		&i.CreatedAt,
@@ -125,7 +128,7 @@ SET status = 'completed',
     completed_at = COALESCE(completed_at, NOW()),
     updated_at = NOW()
 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
-RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, title, description, notes, submission_location, priority, status, due_date, due_at, completed_at, archived_at, created_at, updated_at, deleted_at
+RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, habit_id, title, description, notes, submission_location, priority, status, due_date, due_at, start_time, end_time, completed_at, archived_at, created_at, updated_at, deleted_at
 `
 
 type CompleteTaskParams struct {
@@ -144,6 +147,7 @@ func (q *Queries) CompleteTask(ctx context.Context, arg CompleteTaskParams) (Tas
 		&i.OrgID,
 		&i.GoalID,
 		&i.MilestoneID,
+		&i.HabitID,
 		&i.Title,
 		&i.Description,
 		&i.Notes,
@@ -152,6 +156,8 @@ func (q *Queries) CompleteTask(ctx context.Context, arg CompleteTaskParams) (Tas
 		&i.Status,
 		&i.DueDate,
 		&i.DueAt,
+		&i.StartTime,
+		&i.EndTime,
 		&i.CompletedAt,
 		&i.ArchivedAt,
 		&i.CreatedAt,
@@ -340,6 +346,7 @@ INSERT INTO tasks (
     org_id,
     goal_id,
     milestone_id,
+    habit_id,
     title,
     description,
     notes,
@@ -348,11 +355,13 @@ INSERT INTO tasks (
     status,
     due_date,
     due_at,
+    start_time,
+    end_time,
     completed_at
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19
 )
-RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, title, description, notes, submission_location, priority, status, due_date, due_at, completed_at, archived_at, created_at, updated_at, deleted_at
+RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, habit_id, title, description, notes, submission_location, priority, status, due_date, due_at, start_time, end_time, completed_at, archived_at, created_at, updated_at, deleted_at
 `
 
 type CreateTaskParams struct {
@@ -363,6 +372,7 @@ type CreateTaskParams struct {
 	OrgID              uuid.NullUUID `json:"org_id"`
 	GoalID             uuid.NullUUID `json:"goal_id"`
 	MilestoneID        uuid.NullUUID `json:"milestone_id"`
+	HabitID            uuid.NullUUID `json:"habit_id"`
 	Title              string        `json:"title"`
 	Description        *string       `json:"description"`
 	Notes              *string       `json:"notes"`
@@ -371,6 +381,8 @@ type CreateTaskParams struct {
 	Status             string        `json:"status"`
 	DueDate            pgtype.Date   `json:"due_date"`
 	DueAt              *time.Time    `json:"due_at"`
+	StartTime          pgtype.Time   `json:"start_time"`
+	EndTime            pgtype.Time   `json:"end_time"`
 	CompletedAt        *time.Time    `json:"completed_at"`
 }
 
@@ -383,6 +395,7 @@ func (q *Queries) CreateTask(ctx context.Context, arg CreateTaskParams) (Task, e
 		arg.OrgID,
 		arg.GoalID,
 		arg.MilestoneID,
+		arg.HabitID,
 		arg.Title,
 		arg.Description,
 		arg.Notes,
@@ -391,6 +404,8 @@ func (q *Queries) CreateTask(ctx context.Context, arg CreateTaskParams) (Task, e
 		arg.Status,
 		arg.DueDate,
 		arg.DueAt,
+		arg.StartTime,
+		arg.EndTime,
 		arg.CompletedAt,
 	)
 	var i Task
@@ -402,6 +417,7 @@ func (q *Queries) CreateTask(ctx context.Context, arg CreateTaskParams) (Task, e
 		&i.OrgID,
 		&i.GoalID,
 		&i.MilestoneID,
+		&i.HabitID,
 		&i.Title,
 		&i.Description,
 		&i.Notes,
@@ -410,6 +426,8 @@ func (q *Queries) CreateTask(ctx context.Context, arg CreateTaskParams) (Task, e
 		&i.Status,
 		&i.DueDate,
 		&i.DueAt,
+		&i.StartTime,
+		&i.EndTime,
 		&i.CompletedAt,
 		&i.ArchivedAt,
 		&i.CreatedAt,
@@ -640,6 +658,7 @@ SELECT
     t.org_id,
     t.goal_id,
     t.milestone_id,
+    t.habit_id,
     t.title,
     t.description,
     t.notes,
@@ -648,6 +667,8 @@ SELECT
     t.status,
     t.due_date,
     t.due_at,
+    t.start_time,
+    t.end_time,
     t.completed_at,
     t.archived_at,
     t.created_at,
@@ -660,13 +681,15 @@ SELECT
     co.class_code AS course_class_code,
     o.name AS org_name,
     g.title AS goal_title,
-    gm.title AS milestone_title
+    gm.title AS milestone_title,
+    h.title AS habit_title
 FROM tasks t
 LEFT JOIN categories c ON c.id = t.category_id AND c.deleted_at IS NULL
 LEFT JOIN courses co ON co.id = t.course_id AND co.deleted_at IS NULL
 LEFT JOIN organisations o ON o.id = t.org_id AND o.deleted_at IS NULL
 LEFT JOIN goals g ON g.id = t.goal_id AND g.deleted_at IS NULL
 LEFT JOIN goal_milestones gm ON gm.id = t.milestone_id
+LEFT JOIN habits h ON h.id = t.habit_id AND h.deleted_at IS NULL
 WHERE t.id = $1 AND t.user_id = $2 AND t.deleted_at IS NULL
 LIMIT 1
 `
@@ -684,6 +707,7 @@ type GetTaskByIDRow struct {
 	OrgID              uuid.NullUUID `json:"org_id"`
 	GoalID             uuid.NullUUID `json:"goal_id"`
 	MilestoneID        uuid.NullUUID `json:"milestone_id"`
+	HabitID            uuid.NullUUID `json:"habit_id"`
 	Title              string        `json:"title"`
 	Description        *string       `json:"description"`
 	Notes              *string       `json:"notes"`
@@ -692,6 +716,8 @@ type GetTaskByIDRow struct {
 	Status             string        `json:"status"`
 	DueDate            pgtype.Date   `json:"due_date"`
 	DueAt              *time.Time    `json:"due_at"`
+	StartTime          pgtype.Time   `json:"start_time"`
+	EndTime            pgtype.Time   `json:"end_time"`
 	CompletedAt        *time.Time    `json:"completed_at"`
 	ArchivedAt         *time.Time    `json:"archived_at"`
 	CreatedAt          time.Time     `json:"created_at"`
@@ -705,6 +731,7 @@ type GetTaskByIDRow struct {
 	OrgName            *string       `json:"org_name"`
 	GoalTitle          *string       `json:"goal_title"`
 	MilestoneTitle     *string       `json:"milestone_title"`
+	HabitTitle         *string       `json:"habit_title"`
 }
 
 func (q *Queries) GetTaskByID(ctx context.Context, arg GetTaskByIDParams) (GetTaskByIDRow, error) {
@@ -718,6 +745,7 @@ func (q *Queries) GetTaskByID(ctx context.Context, arg GetTaskByIDParams) (GetTa
 		&i.OrgID,
 		&i.GoalID,
 		&i.MilestoneID,
+		&i.HabitID,
 		&i.Title,
 		&i.Description,
 		&i.Notes,
@@ -726,6 +754,8 @@ func (q *Queries) GetTaskByID(ctx context.Context, arg GetTaskByIDParams) (GetTa
 		&i.Status,
 		&i.DueDate,
 		&i.DueAt,
+		&i.StartTime,
+		&i.EndTime,
 		&i.CompletedAt,
 		&i.ArchivedAt,
 		&i.CreatedAt,
@@ -739,6 +769,7 @@ func (q *Queries) GetTaskByID(ctx context.Context, arg GetTaskByIDParams) (GetTa
 		&i.OrgName,
 		&i.GoalTitle,
 		&i.MilestoneTitle,
+		&i.HabitTitle,
 	)
 	return i, err
 }
@@ -867,6 +898,7 @@ SELECT
     t.org_id,
     t.goal_id,
     t.milestone_id,
+    t.habit_id,
     t.title,
     t.description,
     t.notes,
@@ -875,6 +907,8 @@ SELECT
     t.status,
     t.due_date,
     t.due_at,
+    t.start_time,
+    t.end_time,
     t.completed_at,
     t.archived_at,
     t.created_at,
@@ -888,6 +922,7 @@ SELECT
     o.name AS org_name,
     g.title AS goal_title,
     gm.title AS milestone_title,
+    h.title AS habit_title,
     (SELECT COUNT(*)::BIGINT FROM task_checklist_items ci WHERE ci.task_id = t.id) AS checklist_total,
     (SELECT COUNT(*)::BIGINT FROM task_checklist_items ci WHERE ci.task_id = t.id AND ci.is_completed = TRUE) AS checklist_completed,
     (SELECT COUNT(*)::BIGINT FROM task_work_sessions ws WHERE ws.task_id = t.id AND ws.status != 'cancelled') AS session_count,
@@ -899,6 +934,7 @@ LEFT JOIN courses co ON co.id = t.course_id AND co.deleted_at IS NULL
 LEFT JOIN organisations o ON o.id = t.org_id AND o.deleted_at IS NULL
 LEFT JOIN goals g ON g.id = t.goal_id AND g.deleted_at IS NULL
 LEFT JOIN goal_milestones gm ON gm.id = t.milestone_id
+LEFT JOIN habits h ON h.id = t.habit_id AND h.deleted_at IS NULL
 WHERE t.user_id = $1
   AND t.deleted_at IS NULL
   AND (
@@ -962,6 +998,7 @@ type ListTasksByUserRow struct {
 	OrgID              uuid.NullUUID `json:"org_id"`
 	GoalID             uuid.NullUUID `json:"goal_id"`
 	MilestoneID        uuid.NullUUID `json:"milestone_id"`
+	HabitID            uuid.NullUUID `json:"habit_id"`
 	Title              string        `json:"title"`
 	Description        *string       `json:"description"`
 	Notes              *string       `json:"notes"`
@@ -970,6 +1007,8 @@ type ListTasksByUserRow struct {
 	Status             string        `json:"status"`
 	DueDate            pgtype.Date   `json:"due_date"`
 	DueAt              *time.Time    `json:"due_at"`
+	StartTime          pgtype.Time   `json:"start_time"`
+	EndTime            pgtype.Time   `json:"end_time"`
 	CompletedAt        *time.Time    `json:"completed_at"`
 	ArchivedAt         *time.Time    `json:"archived_at"`
 	CreatedAt          time.Time     `json:"created_at"`
@@ -983,6 +1022,7 @@ type ListTasksByUserRow struct {
 	OrgName            *string       `json:"org_name"`
 	GoalTitle          *string       `json:"goal_title"`
 	MilestoneTitle     *string       `json:"milestone_title"`
+	HabitTitle         *string       `json:"habit_title"`
 	ChecklistTotal     int64         `json:"checklist_total"`
 	ChecklistCompleted int64         `json:"checklist_completed"`
 	SessionCount       int64         `json:"session_count"`
@@ -1020,6 +1060,7 @@ func (q *Queries) ListTasksByUser(ctx context.Context, arg ListTasksByUserParams
 			&i.OrgID,
 			&i.GoalID,
 			&i.MilestoneID,
+			&i.HabitID,
 			&i.Title,
 			&i.Description,
 			&i.Notes,
@@ -1028,6 +1069,8 @@ func (q *Queries) ListTasksByUser(ctx context.Context, arg ListTasksByUserParams
 			&i.Status,
 			&i.DueDate,
 			&i.DueAt,
+			&i.StartTime,
+			&i.EndTime,
 			&i.CompletedAt,
 			&i.ArchivedAt,
 			&i.CreatedAt,
@@ -1041,6 +1084,7 @@ func (q *Queries) ListTasksByUser(ctx context.Context, arg ListTasksByUserParams
 			&i.OrgName,
 			&i.GoalTitle,
 			&i.MilestoneTitle,
+			&i.HabitTitle,
 			&i.ChecklistTotal,
 			&i.ChecklistCompleted,
 			&i.SessionCount,
@@ -1154,7 +1198,7 @@ SET status = $3,
     completed_at = NULL,
     updated_at = NOW()
 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
-RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, title, description, notes, submission_location, priority, status, due_date, due_at, completed_at, archived_at, created_at, updated_at, deleted_at
+RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, habit_id, title, description, notes, submission_location, priority, status, due_date, due_at, start_time, end_time, completed_at, archived_at, created_at, updated_at, deleted_at
 `
 
 type ReopenTaskParams struct {
@@ -1174,6 +1218,7 @@ func (q *Queries) ReopenTask(ctx context.Context, arg ReopenTaskParams) (Task, e
 		&i.OrgID,
 		&i.GoalID,
 		&i.MilestoneID,
+		&i.HabitID,
 		&i.Title,
 		&i.Description,
 		&i.Notes,
@@ -1182,6 +1227,8 @@ func (q *Queries) ReopenTask(ctx context.Context, arg ReopenTaskParams) (Task, e
 		&i.Status,
 		&i.DueDate,
 		&i.DueAt,
+		&i.StartTime,
+		&i.EndTime,
 		&i.CompletedAt,
 		&i.ArchivedAt,
 		&i.CreatedAt,
@@ -1300,18 +1347,21 @@ UPDATE tasks
 SET category_id = $3,
     goal_id = $4,
     milestone_id = $5,
-    title = $6,
-    description = $7,
-    notes = $8,
-    submission_location = $9,
-    priority = $10,
-    status = $11,
-    due_date = $12,
-    due_at = $13,
-    completed_at = $14,
+    habit_id = $6,
+    title = $7,
+    description = $8,
+    notes = $9,
+    submission_location = $10,
+    priority = $11,
+    status = $12,
+    due_date = $13,
+    due_at = $14,
+    start_time = $15,
+    end_time = $16,
+    completed_at = $17,
     updated_at = NOW()
 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
-RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, title, description, notes, submission_location, priority, status, due_date, due_at, completed_at, archived_at, created_at, updated_at, deleted_at
+RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, habit_id, title, description, notes, submission_location, priority, status, due_date, due_at, start_time, end_time, completed_at, archived_at, created_at, updated_at, deleted_at
 `
 
 type UpdateTaskParams struct {
@@ -1320,6 +1370,7 @@ type UpdateTaskParams struct {
 	CategoryID         uuid.NullUUID `json:"category_id"`
 	GoalID             uuid.NullUUID `json:"goal_id"`
 	MilestoneID        uuid.NullUUID `json:"milestone_id"`
+	HabitID            uuid.NullUUID `json:"habit_id"`
 	Title              string        `json:"title"`
 	Description        *string       `json:"description"`
 	Notes              *string       `json:"notes"`
@@ -1328,6 +1379,8 @@ type UpdateTaskParams struct {
 	Status             string        `json:"status"`
 	DueDate            pgtype.Date   `json:"due_date"`
 	DueAt              *time.Time    `json:"due_at"`
+	StartTime          pgtype.Time   `json:"start_time"`
+	EndTime            pgtype.Time   `json:"end_time"`
 	CompletedAt        *time.Time    `json:"completed_at"`
 }
 
@@ -1338,6 +1391,7 @@ func (q *Queries) UpdateTask(ctx context.Context, arg UpdateTaskParams) (Task, e
 		arg.CategoryID,
 		arg.GoalID,
 		arg.MilestoneID,
+		arg.HabitID,
 		arg.Title,
 		arg.Description,
 		arg.Notes,
@@ -1346,6 +1400,8 @@ func (q *Queries) UpdateTask(ctx context.Context, arg UpdateTaskParams) (Task, e
 		arg.Status,
 		arg.DueDate,
 		arg.DueAt,
+		arg.StartTime,
+		arg.EndTime,
 		arg.CompletedAt,
 	)
 	var i Task
@@ -1357,6 +1413,7 @@ func (q *Queries) UpdateTask(ctx context.Context, arg UpdateTaskParams) (Task, e
 		&i.OrgID,
 		&i.GoalID,
 		&i.MilestoneID,
+		&i.HabitID,
 		&i.Title,
 		&i.Description,
 		&i.Notes,
@@ -1365,6 +1422,8 @@ func (q *Queries) UpdateTask(ctx context.Context, arg UpdateTaskParams) (Task, e
 		&i.Status,
 		&i.DueDate,
 		&i.DueAt,
+		&i.StartTime,
+		&i.EndTime,
 		&i.CompletedAt,
 		&i.ArchivedAt,
 		&i.CreatedAt,

@@ -363,6 +363,8 @@ func (s *Service) CopyToTask(ctx context.Context, userID, routineID uuid.UUID, r
 		Priority:    "medium",
 		Status:      "todo",
 		DueDate:     dueDate,
+		StartTime:   r.StartTime,
+		EndTime:     r.EndTime,
 	})
 	if err != nil {
 		return nil, err

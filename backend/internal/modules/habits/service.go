@@ -3,6 +3,7 @@ package habits
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"strings"
 	"time"
@@ -30,13 +31,75 @@ func (v *ValidationError) Error() string {
 	return "validation failed"
 }
 
+type TaskSyncHook interface {
+	SyncFromHabit(ctx context.Context, userID, habitID uuid.UUID, dateStr, habitStatus string) error
+}
+
 type Service struct {
-	pool    *pgxpool.Pool
-	queries sqlc.Querier
+	pool         *pgxpool.Pool
+	queries      sqlc.Querier
+	taskSyncHook TaskSyncHook
 }
 
 func NewService(pool *pgxpool.Pool, queries sqlc.Querier) *Service {
 	return &Service{pool: pool, queries: queries}
+}
+
+func (s *Service) SetTaskSyncHook(hook TaskSyncHook) {
+	s.taskSyncHook = hook
+}
+
+func parseOptionalPGTime(raw *string) (pgtype.Time, error) {
+	if raw == nil || strings.TrimSpace(*raw) == "" {
+		return pgtype.Time{Valid: false}, nil
+	}
+	trimmed := strings.TrimSpace(*raw)
+	for _, layout := range []string{"15:04", "15:04:05"} {
+		if parsed, err := time.Parse(layout, trimmed); err == nil {
+			micro := int64(parsed.Hour())*3600_000_000 + int64(parsed.Minute())*60_000_000 + int64(parsed.Second())*1_000_000
+			return pgtype.Time{Microseconds: micro, Valid: true}, nil
+		}
+	}
+	return pgtype.Time{}, errors.New("invalid time")
+}
+
+func validateOptionalTimeWindow(startStr, endStr *string) (pgtype.Time, pgtype.Time, []response.FieldError) {
+	var errs []response.FieldError
+	st, errS := parseOptionalPGTime(startStr)
+	if errS != nil {
+		errs = append(errs, response.FieldError{Field: "start_time", Message: "Format jam mulai harus JJ:MM."})
+	}
+	et, errE := parseOptionalPGTime(endStr)
+	if errE != nil {
+		errs = append(errs, response.FieldError{Field: "end_time", Message: "Format jam selesai harus JJ:MM."})
+	}
+	if len(errs) > 0 {
+		return pgtype.Time{Valid: false}, pgtype.Time{Valid: false}, errs
+	}
+	if st.Valid != et.Valid {
+		errs = append(errs, response.FieldError{Field: "end_time", Message: "Isi jam mulai dan jam selesai secara berpasangan."})
+		return pgtype.Time{Valid: false}, pgtype.Time{Valid: false}, errs
+	}
+	if st.Valid && et.Valid && et.Microseconds <= st.Microseconds {
+		errs = append(errs, response.FieldError{Field: "end_time", Message: "Jam selesai harus lebih akhir dari jam mulai."})
+		return pgtype.Time{Valid: false}, pgtype.Time{Valid: false}, errs
+	}
+	return st, et, nil
+}
+
+func pgTimePtr(t pgtype.Time) *string {
+	if !t.Valid || t.Microseconds < 0 {
+		return nil
+	}
+	totalMins := t.Microseconds / 60_000_000
+	h := totalMins / 60
+	m := totalMins % 60
+	s := fmt.Sprintf("%02d:%02d", h, m)
+	return &s
+}
+
+func isValidDailyHabitStatus(s string) bool {
+	return s == "pending" || s == "in_progress" || s == "completed"
 }
 
 func sanitizeOptText(v *string) *string {
@@ -187,6 +250,7 @@ type HabitComputedMetrics struct {
 	TodayValue     float64
 	TodayPercent   int
 	TodayCompleted bool
+	TodayStatus    string
 	TodayScheduled bool
 	TodayException *HabitExceptionDTO
 	RecentDays     []DailySummaryDTO
@@ -202,6 +266,21 @@ func ComputeHabitMetrics(
 	scheduleDays []ScheduleDayDTO,
 	exceptions []sqlc.HabitScheduleException,
 	logs []sqlc.HabitLog,
+	today time.Time,
+	weekStart string,
+) HabitComputedMetrics {
+	return ComputeHabitMetricsWithStates(habitType, scheduleType, targetValue, weeklyQuota, scheduleDays, exceptions, logs, nil, today, weekStart)
+}
+
+func ComputeHabitMetricsWithStates(
+	habitType string,
+	scheduleType string,
+	targetValue *float64,
+	weeklyQuota *int32,
+	scheduleDays []ScheduleDayDTO,
+	exceptions []sqlc.HabitScheduleException,
+	logs []sqlc.HabitLog,
+	dailyStates []sqlc.HabitDailyState,
 	today time.Time,
 	weekStart string,
 ) HabitComputedMetrics {
@@ -357,6 +436,23 @@ func ComputeHabitMetrics(
 	todayVal := dailyTotals[todayKey]
 	todayPct := int(math.Round((todayVal / target) * 100))
 
+	stateMap := make(map[string]string, len(dailyStates))
+	for _, ds := range dailyStates {
+		if ds.StateDate.Valid {
+			stateMap[ds.StateDate.Time.Format("2006-01-02")] = ds.Status
+		}
+	}
+
+	resolveStatusOnDate := func(key string, completed bool) string {
+		if completed {
+			return "completed"
+		}
+		if st, ok := stateMap[key]; ok && st == "in_progress" {
+			return "in_progress"
+		}
+		return "pending"
+	}
+
 	// Build 31-day window [today-30, today] for UI retroactive editing
 	recent := make([]DailySummaryDTO, 0, 31)
 	for i := 30; i >= 0; i-- {
@@ -365,11 +461,13 @@ func ComputeHabitMetrics(
 		val := dailyTotals[key]
 		pct := int(math.Round((val / target) * 100))
 		sched, ex := isScheduledOnDate(cur)
+		done := val >= target-1e-9
 		entry := DailySummaryDTO{
 			Date:        key,
 			TotalValue:  val,
 			Percent:     pct,
-			IsCompleted: val >= target-1e-9,
+			IsCompleted: done,
+			Status:      resolveStatusOnDate(key, done),
 			IsScheduled: sched,
 		}
 		if ex != nil {
@@ -388,6 +486,7 @@ func ComputeHabitMetrics(
 		TodayValue:     todayVal,
 		TodayPercent:   todayPct,
 		TodayCompleted: todayMet,
+		TodayStatus:    resolveStatusOnDate(todayKey, todayMet),
 		TodayScheduled: todaySched,
 		TodayException: todayEx,
 		RecentDays:     recent,
@@ -410,10 +509,14 @@ func (s *Service) verifyCategoryOwnership(ctx context.Context, userID uuid.UUID,
 func buildHabitDTO(
 	h sqlc.GetHabitByIDRow,
 	days []ScheduleDayDTO,
+	linked []LinkedHabitTaskDTO,
 	m HabitComputedMetrics,
 ) HabitDTO {
 	if days == nil {
 		days = []ScheduleDayDTO{}
+	}
+	if linked == nil {
+		linked = []LinkedHabitTaskDTO{}
 	}
 	return HabitDTO{
 		ID:               h.ID,
@@ -426,19 +529,40 @@ func buildHabitDTO(
 		TargetValue:      h.TargetValue,
 		Unit:             h.Unit,
 		WeeklyQuota:      h.WeeklyQuota,
+		StartTime:        pgTimePtr(h.StartTime),
+		EndTime:          pgTimePtr(h.EndTime),
 		Notes:            h.Notes,
 		ArchivedAt:       h.ArchivedAt,
 		CreatedAt:        h.CreatedAt,
 		UpdatedAt:        h.UpdatedAt,
 		ScheduleDays:     days,
+		LinkedTasks:      linked,
 		DailyStreak:      m.DailyStreak,
 		WeeklyStreak:     m.WeeklyStreak,
 		WeekUniqueDays:   m.WeekUniqueDays,
 		TodayValue:       m.TodayValue,
 		TodayPercent:     m.TodayPercent,
 		TodayCompleted:   m.TodayCompleted,
+		TodayStatus:      m.TodayStatus,
 		TodayScheduled:   m.TodayScheduled,
 		TodayException:   m.TodayException,
+	}
+}
+
+func toLinkedTaskDTO(r sqlc.LinkedHabitTaskRow) LinkedHabitTaskDTO {
+	var duePtr *string
+	if r.DueDate.Valid {
+		s := r.DueDate.Time.Format("2006-01-02")
+		duePtr = &s
+	} else if r.DueAt != nil {
+		s := r.DueAt.Format("2006-01-02")
+		duePtr = &s
+	}
+	return LinkedHabitTaskDTO{
+		ID:      r.ID,
+		Title:   r.Title,
+		Status:  r.Status,
+		DueDate: duePtr,
 	}
 }
 
@@ -499,10 +623,30 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, includeArchived bo
 		logsByHabit[l.HabitID] = append(logsByHabit[l.HabitID], l)
 	}
 
+	allStates, err := s.queries.ListHabitDailyStatesByUser(ctx, sqlc.ListHabitDailyStatesByUserParams{
+		UserID:   userID,
+		FromDate: pgtype.Date{Time: today.AddDate(0, 0, -35), Valid: true},
+	})
+	if err != nil {
+		return nil, err
+	}
+	statesByHabit := make(map[uuid.UUID][]sqlc.HabitDailyState)
+	for _, st := range allStates {
+		statesByHabit[st.HabitID] = append(statesByHabit[st.HabitID], st)
+	}
+
 	out := make([]HabitDTO, 0, len(habits))
 	for _, h := range habits {
 		days := daysByHabit[h.ID]
-		metrics := ComputeHabitMetrics(
+		linkedRows, _ := s.queries.ListLinkedTasksByHabit(ctx, sqlc.ListLinkedTasksByHabitParams{
+			HabitID: h.ID,
+			UserID:  userID,
+		})
+		linked := make([]LinkedHabitTaskDTO, 0, len(linkedRows))
+		for _, lr := range linkedRows {
+			linked = append(linked, toLinkedTaskDTO(lr))
+		}
+		metrics := ComputeHabitMetricsWithStates(
 			h.HabitType,
 			h.ScheduleType,
 			h.TargetValue,
@@ -510,10 +654,11 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, includeArchived bo
 			days,
 			exByHabit[h.ID],
 			logsByHabit[h.ID],
+			statesByHabit[h.ID],
 			today,
 			weekStart,
 		)
-		out = append(out, buildHabitDTO(h, days, metrics))
+		out = append(out, buildHabitDTO(h, days, linked, metrics))
 	}
 	return out, nil
 }
@@ -554,7 +699,25 @@ func (s *Service) GetDetail(ctx context.Context, userID, habitID uuid.UUID) (*Ha
 		return nil, err
 	}
 
-	metrics := ComputeHabitMetrics(
+	stateRows, err := s.queries.ListHabitDailyStatesByHabit(ctx, sqlc.ListHabitDailyStatesByHabitParams{
+		HabitID:  habitID,
+		UserID:   userID,
+		FromDate: pgtype.Date{Time: today.AddDate(0, 0, -35), Valid: true},
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	linkedRows, _ := s.queries.ListLinkedTasksByHabit(ctx, sqlc.ListLinkedTasksByHabitParams{
+		HabitID: habitID,
+		UserID:  userID,
+	})
+	linked := make([]LinkedHabitTaskDTO, 0, len(linkedRows))
+	for _, lr := range linkedRows {
+		linked = append(linked, toLinkedTaskDTO(lr))
+	}
+
+	metrics := ComputeHabitMetricsWithStates(
 		h.HabitType,
 		h.ScheduleType,
 		h.TargetValue,
@@ -562,6 +725,7 @@ func (s *Service) GetDetail(ctx context.Context, userID, habitID uuid.UUID) (*Ha
 		days,
 		exRows,
 		logRows,
+		stateRows,
 		today,
 		weekStart,
 	)
@@ -579,7 +743,7 @@ func (s *Service) GetDetail(ctx context.Context, userID, habitID uuid.UUID) (*Ha
 	}
 
 	return &HabitDetailDTO{
-		HabitDTO:   buildHabitDTO(h, days, metrics),
+		HabitDTO:   buildHabitDTO(h, days, linked, metrics),
 		RecentDays: metrics.RecentDays,
 		Logs:       logsDTO,
 		Exceptions: exDTO,
@@ -614,6 +778,13 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, req CreateHabitR
 	if catErr != nil {
 		errs = append(errs, *catErr)
 	}
+	startTime, endTime, timeErrs := validateOptionalTimeWindow(req.StartTime, req.EndTime)
+	errs = append(errs, timeErrs...)
+	if req.LinkedTaskID != nil {
+		if _, errT := s.queries.GetTaskByID(ctx, sqlc.GetTaskByIDParams{ID: *req.LinkedTaskID, UserID: userID}); errT != nil {
+			errs = append(errs, response.FieldError{Field: "linked_task_id", Message: "Tugas yang akan ditautkan tidak ditemukan."})
+		}
+	}
 	if len(errs) > 0 {
 		return nil, &ValidationError{Fields: errs}
 	}
@@ -634,11 +805,24 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, req CreateHabitR
 			TargetValue:  req.TargetValue,
 			Unit:         sanitizeOptText(req.Unit),
 			WeeklyQuota:  req.WeeklyQuota,
+			StartTime:    startTime,
+			EndTime:      endTime,
 			Notes:        sanitizeOptText(req.Notes),
 		}); err != nil {
 			return err
 		}
-		return s.saveScheduleDays(ctx, q, id, normalizedDays)
+		if err := s.saveScheduleDays(ctx, q, id, normalizedDays); err != nil {
+			return err
+		}
+		if req.LinkedTaskID != nil {
+			_, errLink := q.SetTaskHabitLink(ctx, sqlc.SetTaskHabitLinkParams{
+				ID:      *req.LinkedTaskID,
+				UserID:  userID,
+				HabitID: uuid.NullUUID{UUID: id, Valid: true},
+			})
+			return errLink
+		}
+		return nil
 	}
 
 	if s.pool != nil {
@@ -731,6 +915,29 @@ func (s *Service) Update(ctx context.Context, userID, habitID uuid.UUID, req Upd
 		}
 	}
 
+	startTime := existing.StartTime
+	endTime := existing.EndTime
+	if req.StartTime.Set || req.EndTime.Set {
+		sVal := pgTimePtr(existing.StartTime)
+		eVal := pgTimePtr(existing.EndTime)
+		if req.StartTime.Set {
+			sVal = req.StartTime.Value
+		}
+		if req.EndTime.Set {
+			eVal = req.EndTime.Value
+		}
+		parsedS, parsedE, timeErrs := validateOptionalTimeWindow(sVal, eVal)
+		errs = append(errs, timeErrs...)
+		startTime = parsedS
+		endTime = parsedE
+	}
+
+	if req.LinkedTaskID.Set && req.LinkedTaskID.Value != nil {
+		if _, errT := s.queries.GetTaskByID(ctx, sqlc.GetTaskByIDParams{ID: *req.LinkedTaskID.Value, UserID: userID}); errT != nil {
+			errs = append(errs, response.FieldError{Field: "linked_task_id", Message: "Tugas yang akan ditautkan tidak ditemukan."})
+		}
+	}
+
 	normalizedDays, valErrs := ValidateHabitSpec(title, habitType, scheduleType, targetValue, weeklyQuota, scheduleDays)
 	errs = append(errs, valErrs...)
 	if len(errs) > 0 {
@@ -748,12 +955,29 @@ func (s *Service) Update(ctx context.Context, userID, habitID uuid.UUID, req Upd
 			TargetValue:  targetValue,
 			Unit:         unit,
 			WeeklyQuota:  weeklyQuota,
+			StartTime:    startTime,
+			EndTime:      endTime,
 			Notes:        notes,
 		}); errUpd != nil {
 			return errUpd
 		}
 		if replaceDays {
-			return s.saveScheduleDays(ctx, q, habitID, normalizedDays)
+			if errD := s.saveScheduleDays(ctx, q, habitID, normalizedDays); errD != nil {
+				return errD
+			}
+		}
+		if req.LinkedTaskID.Set {
+			if errC := q.ClearHabitTaskLinks(ctx, sqlc.ClearHabitTaskLinksParams{HabitID: habitID, UserID: userID}); errC != nil {
+				return errC
+			}
+			if req.LinkedTaskID.Value != nil {
+				_, errLink := q.SetTaskHabitLink(ctx, sqlc.SetTaskHabitLinkParams{
+					ID:      *req.LinkedTaskID.Value,
+					UserID:  userID,
+					HabitID: uuid.NullUUID{UUID: habitID, Valid: true},
+				})
+				return errLink
+			}
 		}
 		return nil
 	}
@@ -874,8 +1098,201 @@ func (s *Service) CreateLog(ctx context.Context, userID, habitID uuid.UUID, req 
 		}
 		return nil, err
 	}
+
+	// Keep daily state & linked tasks synchronized when log meets target
+	dateStr := logDate.Time.Format("2006-01-02")
+	target := 1.0
+	if habit.HabitType == "measurable" && habit.TargetValue != nil && *habit.TargetValue > 0 {
+		target = *habit.TargetValue
+	}
+	dayLogs, errL := s.queries.ListHabitLogsByHabit(ctx, sqlc.ListHabitLogsByHabitParams{
+		HabitID:  habitID,
+		UserID:   userID,
+		FromDate: logDate,
+		ToDate:   logDate,
+	})
+	if errL == nil {
+		total := 0.0
+		for _, dl := range dayLogs {
+			total += dl.Value
+		}
+		if total >= target-1e-9 {
+			_, _ = s.queries.UpsertHabitDailyState(ctx, sqlc.UpsertHabitDailyStateParams{
+				HabitID:   habitID,
+				UserID:    userID,
+				StateDate: logDate,
+				Status:    "completed",
+			})
+			if s.taskSyncHook != nil {
+				_ = s.taskSyncHook.SyncFromHabit(ctx, userID, habitID, dateStr, "completed")
+			}
+		}
+	}
+
 	dto := LogFromModel(created)
 	return &dto, nil
+}
+
+func (s *Service) applyHabitStatusForDate(ctx context.Context, userID uuid.UUID, habit sqlc.GetHabitByIDRow, logDate pgtype.Date, status string) error {
+	target := 1.0
+	if habit.HabitType == "measurable" && habit.TargetValue != nil && *habit.TargetValue > 0 {
+		target = *habit.TargetValue
+	}
+
+	switch status {
+	case "pending":
+		if err := s.queries.DeleteHabitLogsByHabitAndDate(ctx, sqlc.DeleteHabitLogsByHabitAndDateParams{
+			HabitID: habit.ID,
+			UserID:  userID,
+			LogDate: logDate,
+		}); err != nil {
+			return err
+		}
+		return s.queries.DeleteHabitDailyState(ctx, sqlc.DeleteHabitDailyStateParams{
+			HabitID:   habit.ID,
+			UserID:    userID,
+			StateDate: logDate,
+		})
+	case "in_progress":
+		if habit.HabitType == "binary" {
+			_ = s.queries.DeleteHabitLogsByHabitAndDate(ctx, sqlc.DeleteHabitLogsByHabitAndDateParams{
+				HabitID: habit.ID,
+				UserID:  userID,
+				LogDate: logDate,
+			})
+		}
+		_, err := s.queries.UpsertHabitDailyState(ctx, sqlc.UpsertHabitDailyStateParams{
+			HabitID:   habit.ID,
+			UserID:    userID,
+			StateDate: logDate,
+			Status:    "in_progress",
+		})
+		return err
+	case "completed":
+		dayLogs, err := s.queries.ListHabitLogsByHabit(ctx, sqlc.ListHabitLogsByHabitParams{
+			HabitID:  habit.ID,
+			UserID:   userID,
+			FromDate: logDate,
+			ToDate:   logDate,
+		})
+		if err != nil {
+			return err
+		}
+		total := 0.0
+		for _, dl := range dayLogs {
+			total += dl.Value
+		}
+		if total < target-1e-9 {
+			needed := target - total
+			if habit.HabitType == "binary" || needed <= 0 {
+				needed = 1
+			}
+			id, errID := uuidutil.NewV7()
+			if errID != nil {
+				return errID
+			}
+			if _, errLog := s.queries.CreateHabitLog(ctx, sqlc.CreateHabitLogParams{
+				ID:      id,
+				UserID:  userID,
+				LogDate: logDate,
+				Value:   needed,
+				Notes:   nil,
+				HabitID: habit.ID,
+			}); errLog != nil {
+				return errLog
+			}
+		}
+		_, errUp := s.queries.UpsertHabitDailyState(ctx, sqlc.UpsertHabitDailyStateParams{
+			HabitID:   habit.ID,
+			UserID:    userID,
+			StateDate: logDate,
+			Status:    "completed",
+		})
+		return errUp
+	default:
+		return &ValidationError{Fields: []response.FieldError{{Field: "status", Message: "Status kebiasaan harus pending, in_progress, atau completed."}}}
+	}
+}
+
+func (s *Service) SetDailyStatus(ctx context.Context, userID, habitID uuid.UUID, req SetHabitDailyStatusRequest) (*HabitDailyStatusDTO, error) {
+	habit, err := s.queries.GetHabitByID(ctx, sqlc.GetHabitByIDParams{ID: habitID, UserID: userID})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrHabitNotFound
+		}
+		return nil, err
+	}
+
+	nextStatus := strings.ToLower(strings.TrimSpace(req.Status))
+	if !isValidDailyHabitStatus(nextStatus) {
+		return nil, &ValidationError{
+			Fields: []response.FieldError{{Field: "status", Message: "Status kebiasaan harus pending, in_progress, atau completed."}},
+		}
+	}
+
+	today, _ := s.resolveUserClock(ctx, userID)
+	logDate, dateErr := ValidateHabitDateWindow(req.Date, today, false)
+	if dateErr != nil {
+		dateErr.Field = "date"
+		return nil, &ValidationError{Fields: []response.FieldError{*dateErr}}
+	}
+
+	if err := s.applyHabitStatusForDate(ctx, userID, habit, logDate, nextStatus); err != nil {
+		return nil, err
+	}
+
+	dateStr := logDate.Time.Format("2006-01-02")
+	if s.taskSyncHook != nil {
+		_ = s.taskSyncHook.SyncFromHabit(ctx, userID, habitID, dateStr, nextStatus)
+	}
+
+	return &HabitDailyStatusDTO{
+		HabitID: habitID,
+		Date:    dateStr,
+		Status:  nextStatus,
+	}, nil
+}
+
+// SyncFromTask updates the habit's daily state without re-triggering Task sync to prevent infinite loops.
+func (s *Service) SyncFromTask(ctx context.Context, userID, habitID uuid.UUID, dateStr, taskStatus string) error {
+	habit, err := s.queries.GetHabitByID(ctx, sqlc.GetHabitByIDParams{ID: habitID, UserID: userID})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		return err
+	}
+
+	mapped := "pending"
+	switch taskStatus {
+	case "completed":
+		mapped = "completed"
+	case "in_progress":
+		mapped = "in_progress"
+	case "todo", "inbox":
+		mapped = "pending"
+	case "cancelled":
+		return nil
+	}
+
+	today, _ := s.resolveUserClock(ctx, userID)
+	rawDate := strings.TrimSpace(dateStr)
+	if rawDate == "" {
+		rawDate = today.Format("2006-01-02")
+	}
+	parsed, errParse := time.Parse("2006-01-02", rawDate)
+	if errParse != nil {
+		parsed = today
+	}
+	targetUTC := time.Date(parsed.Year(), parsed.Month(), parsed.Day(), 0, 0, 0, 0, time.UTC)
+	if targetUTC.After(today) {
+		targetUTC = today
+	}
+	if targetUTC.Before(today.AddDate(0, 0, -30)) {
+		return nil
+	}
+
+	return s.applyHabitStatusForDate(ctx, userID, habit, pgtype.Date{Time: targetUTC, Valid: true}, mapped)
 }
 
 func (s *Service) DeleteLog(ctx context.Context, userID, logID uuid.UUID) error {
@@ -899,6 +1316,35 @@ func (s *Service) DeleteLog(ctx context.Context, userID, logID uuid.UUID) error 
 	}
 	if rows == 0 {
 		return ErrLogNotFound
+	}
+
+	if habit, errH := s.queries.GetHabitByID(ctx, sqlc.GetHabitByIDParams{ID: existing.HabitID, UserID: userID}); errH == nil && existing.LogDate.Valid {
+		target := 1.0
+		if habit.HabitType == "measurable" && habit.TargetValue != nil && *habit.TargetValue > 0 {
+			target = *habit.TargetValue
+		}
+		dayLogs, errL := s.queries.ListHabitLogsByHabit(ctx, sqlc.ListHabitLogsByHabitParams{
+			HabitID:  existing.HabitID,
+			UserID:   userID,
+			FromDate: existing.LogDate,
+			ToDate:   existing.LogDate,
+		})
+		if errL == nil {
+			total := 0.0
+			for _, dl := range dayLogs {
+				total += dl.Value
+			}
+			if total < target-1e-9 {
+				_ = s.queries.DeleteHabitDailyState(ctx, sqlc.DeleteHabitDailyStateParams{
+					HabitID:   existing.HabitID,
+					UserID:    userID,
+					StateDate: existing.LogDate,
+				})
+				if s.taskSyncHook != nil {
+					_ = s.taskSyncHook.SyncFromHabit(ctx, userID, existing.HabitID, existing.LogDate.Time.Format("2006-01-02"), "pending")
+				}
+			}
+		}
 	}
 	return nil
 }

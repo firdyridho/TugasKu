@@ -776,7 +776,29 @@ func (s *Service) Aggregate(ctx context.Context, userID uuid.UUID, startDateStr,
 			ColorHex:     color,
 			Href:         "/tasks/" + dl.ID.String(),
 		}
-		if dl.DueAt != nil {
+		if dl.StartTime.Valid && dl.EndTime.Valid {
+			var dayLocal time.Time
+			if dl.DueAt != nil {
+				localDue := dl.DueAt.In(loc)
+				dayLocal = time.Date(localDue.Year(), localDue.Month(), localDue.Day(), 0, 0, 0, 0, loc)
+			} else if dl.DueDate.Valid {
+				dayLocal = time.Date(dl.DueDate.Time.Year(), dl.DueDate.Time.Month(), dl.DueDate.Time.Day(), 0, 0, 0, 0, loc)
+			}
+			if !dayLocal.IsZero() {
+				sLoc := combineLocalDateTime(dayLocal, dl.StartTime, loc)
+				eLoc := combineLocalDateTime(dayLocal, dl.EndTime, loc)
+				sUTC := sLoc.UTC()
+				eUTC := eLoc.UTC()
+				sHM := formatPGTimeHHMM(dl.StartTime)
+				eHM := formatPGTimeHHMM(dl.EndTime)
+				item.Date = dayLocal.Format("2006-01-02")
+				item.StartAt = &sUTC
+				item.EndAt = &eUTC
+				item.StartTime = &sHM
+				item.EndTime = &eHM
+				item.IsAllDay = false
+			}
+		} else if dl.DueAt != nil {
 			localDue := dl.DueAt.In(loc)
 			hm := localDue.Format("15:04")
 			item.Date = localDue.Format("2006-01-02")
@@ -857,6 +879,19 @@ func (s *Service) Aggregate(ctx context.Context, userID uuid.UUID, startDateStr,
 				hm := sLocal.Format("15:04")
 				item.StartAt = occ.OverrideStartAt
 				item.StartTime = &hm
+				item.IsAllDay = false
+			} else if rt.StartTime.Valid && rt.EndTime.Valid {
+				effParsed, _ := time.ParseInLocation("2006-01-02", occ.EffectiveDate, loc)
+				sLoc := combineLocalDateTime(effParsed, rt.StartTime, loc)
+				eLoc := combineLocalDateTime(effParsed, rt.EndTime, loc)
+				sUTC := sLoc.UTC()
+				eUTC := eLoc.UTC()
+				sHM := formatPGTimeHHMM(rt.StartTime)
+				eHM := formatPGTimeHHMM(rt.EndTime)
+				item.StartAt = &sUTC
+				item.EndAt = &eUTC
+				item.StartTime = &sHM
+				item.EndTime = &eHM
 				item.IsAllDay = false
 			} else if rt.DueAt != nil {
 				effParsed, _ := time.ParseInLocation("2006-01-02", occ.EffectiveDate, loc)
@@ -1375,6 +1410,25 @@ func (s *Service) collectHabitOccurrences(ctx context.Context, userID uuid.UUID,
 		excMap[ex.HabitID][ds] = ex.ExceptionType
 	}
 
+	dailyStates, err := s.queries.ListHabitDailyStatesByUser(ctx, sqlc.ListHabitDailyStatesByUserParams{
+		UserID:   userID,
+		FromDate: pgtype.Date{Time: startDate, Valid: true},
+	})
+	if err != nil {
+		return nil, err
+	}
+	stateMap := make(map[uuid.UUID]map[string]string)
+	for _, st := range dailyStates {
+		if !st.StateDate.Valid {
+			continue
+		}
+		ds := st.StateDate.Time.Format("2006-01-02")
+		if _, ok := stateMap[st.HabitID]; !ok {
+			stateMap[st.HabitID] = make(map[string]string)
+		}
+		stateMap[st.HabitID][ds] = st.Status
+	}
+
 	out := make([]CalendarItemDTO, 0)
 	for d := startDate; !d.After(endDate); d = d.AddDate(0, 0, 1) {
 		wd := weekdayName(d)
@@ -1411,6 +1465,8 @@ func (s *Service) collectHabitOccurrences(ctx context.Context, userID uuid.UUID,
 					status = "completed"
 				} else if h.HabitType == "measurable" && h.TargetValue != nil && *h.TargetValue > 0 && val >= *h.TargetValue {
 					status = "completed"
+				} else if stVal, hasSt := stateMap[h.ID][dateStr]; hasSt && stVal == "in_progress" {
+					status = "in_progress"
 				}
 			}
 
@@ -1419,7 +1475,7 @@ func (s *Service) collectHabitOccurrences(ctx context.Context, userID uuid.UUID,
 				color = *h.CategoryColorHex
 			}
 			subTxt := "Kebiasaan"
-			out = append(out, CalendarItemDTO{
+			calItem := CalendarItemDTO{
 				ID:           fmt.Sprintf("hb:%s:%s", h.ID.String(), dateStr),
 				SourceID:     h.ID,
 				SourceType:   "habit",
@@ -1433,7 +1489,21 @@ func (s *Service) collectHabitOccurrences(ctx context.Context, userID uuid.UUID,
 				CategoryName: h.CategoryName,
 				ColorHex:     color,
 				Href:         "/habits",
-			})
+			}
+			if h.StartTime.Valid && h.EndTime.Valid {
+				sLoc := combineLocalDateTime(d, h.StartTime, loc)
+				eLoc := combineLocalDateTime(d, h.EndTime, loc)
+				sUTC := sLoc.UTC()
+				eUTC := eLoc.UTC()
+				sHM := formatPGTimeHHMM(h.StartTime)
+				eHM := formatPGTimeHHMM(h.EndTime)
+				calItem.StartAt = &sUTC
+				calItem.EndAt = &eUTC
+				calItem.StartTime = &sHM
+				calItem.EndTime = &eHM
+				calItem.IsAllDay = false
+			}
+			out = append(out, calItem)
 		}
 	}
 	return out, nil

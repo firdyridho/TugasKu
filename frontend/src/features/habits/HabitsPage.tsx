@@ -5,9 +5,11 @@ import {
   CalendarCheck,
   CalendarDays,
   Check,
+  Clock,
   Coffee,
   Flame,
   History,
+  Link2,
   Pencil,
   Plus,
   Search,
@@ -44,6 +46,7 @@ import { DAY_OF_WEEK_OPTIONS, type DayOfWeek } from '@/lib/api/courses';
 import {
   type ExceptionType,
   type HabitDTO,
+  type HabitDailyStatus,
   type HabitType,
   type ScheduleDayDTO,
   type ScheduleType,
@@ -55,9 +58,12 @@ import {
   useDeleteHabitLog,
   useHabitDetail,
   useHabits,
+  useSetHabitDailyStatus,
   useUpdateHabit,
   useUpsertHabitException,
 } from '@/lib/api/habits';
+import { useTasks } from '@/lib/api/tasks';
+import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 
 interface HabitsPageProps {
@@ -72,6 +78,9 @@ interface HabitFormState {
   target_value: string;
   unit: string;
   weekly_quota: string;
+  start_time: string;
+  end_time: string;
+  linked_task_id: string;
   notes: string;
   selectedDays: DayOfWeek[];
   fixedRestDays: DayOfWeek[];
@@ -92,6 +101,9 @@ const DEFAULT_FORM: HabitFormState = {
   target_value: '30',
   unit: 'menit',
   weekly_quota: '3',
+  start_time: '',
+  end_time: '',
+  linked_task_id: 'none',
   notes: '',
   selectedDays: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'],
   fixedRestDays: [],
@@ -138,12 +150,18 @@ export function HabitsPage({ embedded = false }: HabitsPageProps) {
 
   const { data: habits = [], isLoading } = useHabits(showArchived, search);
   const { data: categories = [] } = useCategories();
+  const { data: tasksRes } = useTasks({ archived: 'active', per_page: 100 });
+  const availableTasks = useMemo(
+    () => (tasksRes?.data ?? []).filter((t) => t.status !== 'cancelled'),
+    [tasksRes?.data],
+  );
   const { data: habitDetail, isLoading: loadingDetail } = useHabitDetail(detailHabitId ?? undefined);
 
   const createHabit = useCreateHabit();
   const updateHabit = useUpdateHabit();
   const archiveHabit = useArchiveHabit();
   const deleteHabit = useDeleteHabit();
+  const setDailyStatus = useSetHabitDailyStatus();
   const createLog = useCreateHabitLog();
   const deleteLog = useDeleteHabitLog();
   const upsertException = useUpsertHabitException();
@@ -178,6 +196,9 @@ export function HabitsPage({ embedded = false }: HabitsPageProps) {
       target_value: habit.target_value != null ? String(habit.target_value) : '1',
       unit: habit.unit ?? '',
       weekly_quota: habit.weekly_quota != null ? String(habit.weekly_quota) : '3',
+      start_time: habit.start_time ?? '',
+      end_time: habit.end_time ?? '',
+      linked_task_id: habit.linked_tasks?.[0]?.id ?? 'none',
       notes: habit.notes ?? '',
       selectedDays: habit.schedule_days
         .filter((d) => !d.is_rest_day)
@@ -230,6 +251,15 @@ export function HabitsPage({ embedded = false }: HabitsPageProps) {
       return;
     }
 
+    if ((form.start_time && !form.end_time) || (!form.start_time && form.end_time)) {
+      toast.error('Isi jam mulai dan jam selesai secara berpasangan');
+      return;
+    }
+    if (form.start_time && form.end_time && form.end_time <= form.start_time) {
+      toast.error('Jam selesai harus lebih akhir dari jam mulai');
+      return;
+    }
+
     const payload = {
       title,
       category_id: form.category_id === 'none' ? null : form.category_id,
@@ -238,6 +268,9 @@ export function HabitsPage({ embedded = false }: HabitsPageProps) {
       target_value: form.habit_type === 'measurable' ? Number(form.target_value) : null,
       unit: form.habit_type === 'measurable' ? form.unit.trim() || null : null,
       weekly_quota: form.schedule_type === 'weekly_quota' ? weeklyQuota ?? null : null,
+      start_time: form.start_time || null,
+      end_time: form.end_time || null,
+      linked_task_id: form.linked_task_id === 'none' ? null : form.linked_task_id,
       notes: form.notes.trim() || null,
       schedule_days: buildScheduleDays(form),
     };
@@ -279,6 +312,29 @@ export function HabitsPage({ embedded = false }: HabitsPageProps) {
       toast.success('Progres hari ini tercatat');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Gagal mencatat progres');
+    }
+  };
+
+  const handleSetHabitStatus = async (habit: HabitDTO, nextStatus: HabitDailyStatus) => {
+    try {
+      await setDailyStatus.mutateAsync({
+        habitId: habit.id,
+        date: todayISO,
+        status: nextStatus,
+      });
+      const label =
+        nextStatus === 'completed'
+          ? 'Tandai Selesai'
+          : nextStatus === 'in_progress'
+            ? 'Sedang Dikerjakan'
+            : 'Belum Dikerjakan';
+      toast.success(
+        habit.linked_tasks && habit.linked_tasks.length > 0
+          ? `Status "${habit.title}" & tugas tertaut diubah ke ${label}.`
+          : `Status "${habit.title}" diubah ke ${label}.`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal memperbarui status kebiasaan');
     }
   };
 
@@ -506,8 +562,38 @@ export function HabitsPage({ embedded = false }: HabitsPageProps) {
                             ? ` (${habit.weekly_quota}x/mgg)`
                             : ''}
                         </Badge>
+                        {habit.start_time && habit.end_time ? (
+                          <Badge variant="outline" className="gap-1 font-mono tabular-nums">
+                            <Clock className="h-3 w-3 text-burgundy" strokeWidth={1.75} />
+                            {habit.start_time}–{habit.end_time}
+                          </Badge>
+                        ) : (
+                          habit.schedule_type !== 'weekly_quota' && (
+                            <Badge variant="outline" className="text-ink-secondary">
+                              Seharian
+                            </Badge>
+                          )
+                        )}
                         {habit.archived_at && <Badge variant="outline">Diarsipkan</Badge>}
                       </div>
+
+                      {habit.linked_tasks && habit.linked_tasks.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                          <span className="inline-flex items-center gap-1 text-ink-secondary">
+                            <Link2 className="h-3 w-3 text-burgundy" strokeWidth={1.75} />
+                            Tugas tertaut:
+                          </span>
+                          {habit.linked_tasks.map((lt) => (
+                            <Link
+                              key={lt.id}
+                              to={`/tasks/${lt.id}`}
+                              className="inline-flex items-center gap-1 rounded-md border border-burgundy/25 bg-burgundy/5 px-2 py-0.5 font-medium text-burgundy hover:underline"
+                            >
+                              {lt.title}
+                            </Link>
+                          ))}
+                        </div>
+                      )}
 
                       {habit.notes && (
                         <p className="text-sm text-ink-secondary">{habit.notes}</p>
@@ -569,6 +655,11 @@ export function HabitsPage({ embedded = false }: HabitsPageProps) {
                             <Check className="h-3 w-3" strokeWidth={2} />
                             Tuntas Hari Ini
                           </Badge>
+                        ) : habit.today_status === 'in_progress' ? (
+                          <Badge variant="gold" className="gap-1">
+                            <Clock className="h-3 w-3" strokeWidth={1.75} />
+                            Sedang Dikerjakan
+                          </Badge>
                         ) : null}
                       </div>
 
@@ -607,17 +698,55 @@ export function HabitsPage({ embedded = false }: HabitsPageProps) {
                       {!habit.archived_at && (
                         <div className="flex flex-wrap items-center gap-2">
                           {habit.habit_type === 'binary' ? (
-                            <Button
-                              size="sm"
-                              variant={habit.today_completed ? 'outline' : 'default'}
-                              disabled={createLog.isPending}
-                              onClick={() => void handleQuickLog(habit)}
-                            >
-                              <Check className="mr-1.5 h-3.5 w-3.5" strokeWidth={1.75} />
-                              {habit.today_completed ? 'Catat Lagi' : 'Tandai Selesai'}
-                            </Button>
+                            <div className="inline-flex rounded-lg border border-subtle bg-canvas p-0.5">
+                              {[
+                                { id: 'pending' as const, label: 'Belum' },
+                                { id: 'in_progress' as const, label: 'Sedang' },
+                                { id: 'completed' as const, label: 'Selesai' },
+                              ].map((opt) => {
+                                const current = habit.today_completed
+                                  ? 'completed'
+                                  : habit.today_status || 'pending';
+                                const active = current === opt.id;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    disabled={setDailyStatus.isPending}
+                                    onClick={() => void handleSetHabitStatus(habit, opt.id)}
+                                    className={cn(
+                                      'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                                      active
+                                        ? opt.id === 'completed'
+                                          ? 'bg-sage text-[#FFFDF9]'
+                                          : opt.id === 'in_progress'
+                                            ? 'bg-gold text-[#FFFDF9]'
+                                            : 'bg-surface text-ink shadow-sm'
+                                        : 'text-ink-secondary hover:text-ink',
+                                    )}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
                           ) : (
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {!habit.today_completed && (
+                                <Button
+                                  size="sm"
+                                  variant={habit.today_status === 'in_progress' ? 'secondary' : 'outline'}
+                                  disabled={setDailyStatus.isPending}
+                                  onClick={() =>
+                                    void handleSetHabitStatus(
+                                      habit,
+                                      habit.today_status === 'in_progress' ? 'pending' : 'in_progress',
+                                    )
+                                  }
+                                >
+                                  {habit.today_status === 'in_progress' ? 'Sedang' : 'Mulai'}
+                                </Button>
+                              )}
                               <Input
                                 type="number"
                                 step="any"
@@ -896,6 +1025,65 @@ export function HabitsPage({ embedded = false }: HabitsPageProps) {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+
+            <div className="space-y-2 rounded-lg border border-subtle bg-elevated/40 p-3">
+              <Label className="flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 text-burgundy" strokeWidth={1.75} />
+                <span>Rentang Jam di Kalender (opsional)</span>
+              </Label>
+              <p className="text-xs text-ink-secondary">
+                Isi jam jika ingin muncul di slot jam Kalender Mingguan; kosongkan agar diletakkan di baris Seharian.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="habit-start-time" className="text-xs text-ink-secondary">
+                    Jam Mulai
+                  </Label>
+                  <Input
+                    id="habit-start-time"
+                    type="time"
+                    value={form.start_time}
+                    onChange={(e) => setForm((p) => ({ ...p, start_time: e.target.value }))}
+                    className="font-mono tabular-nums"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="habit-end-time" className="text-xs text-ink-secondary">
+                    Jam Selesai
+                  </Label>
+                  <Input
+                    id="habit-end-time"
+                    type="time"
+                    value={form.end_time}
+                    onChange={(e) => setForm((p) => ({ ...p, end_time: e.target.value }))}
+                    className="font-mono tabular-nums"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Tautkan ke Tugas (opsional)</Label>
+              <Select
+                value={form.linked_task_id}
+                onValueChange={(val) => setForm((p) => ({ ...p, linked_task_id: val }))}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Pilih tugas untuk disinkronkan" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Tanpa Tugas Tertaut</SelectItem>
+                  {availableTasks.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-ink-secondary">
+                Status Belum, Sedang, dan Selesai akan ikut tersinkron otomatis antara Kebiasaan dan Tugas ini.
+              </p>
             </div>
 
             <div className="space-y-1.5">
