@@ -3,6 +3,7 @@ package tasks
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/firdyridho/pleriva/backend/internal/db/sqlc"
@@ -46,6 +47,8 @@ type TaskDTO struct {
 	GoalTitle          *string    `json:"goal_title"`
 	MilestoneID        *uuid.UUID `json:"milestone_id"`
 	MilestoneTitle     *string    `json:"milestone_title"`
+	HabitID            *uuid.UUID `json:"habit_id"`
+	HabitTitle         *string    `json:"habit_title"`
 	Title              string     `json:"title"`
 	Description        *string    `json:"description"`
 	Notes              *string    `json:"notes"`
@@ -54,6 +57,8 @@ type TaskDTO struct {
 	Status             string     `json:"status"`
 	DueDate            *string    `json:"due_date"`
 	DueAt              *time.Time `json:"due_at"`
+	StartTime          *string    `json:"start_time"`
+	EndTime            *string    `json:"end_time"`
 	CompletedAt        *time.Time `json:"completed_at"`
 	ArchivedAt         *time.Time `json:"archived_at"`
 	CreatedAt          time.Time  `json:"created_at"`
@@ -119,19 +124,22 @@ type WeekDaySummaryDTO struct {
 }
 
 type CreateTaskRequest struct {
-	Title              string     `json:"title"`
-	CategoryID         *uuid.UUID `json:"category_id"`
-	CourseID           *uuid.UUID `json:"course_id"`
-	OrgID              *uuid.UUID `json:"org_id"`
-	GoalID             *uuid.UUID `json:"goal_id"`
-	MilestoneID        *uuid.UUID `json:"milestone_id"`
-	Description        *string    `json:"description"`
-	Notes              *string    `json:"notes"`
-	SubmissionLocation *string    `json:"submission_location"`
-	Priority           string     `json:"priority"`
-	Status             string     `json:"status"`
+	Title              string                `json:"title"`
+	CategoryID         *uuid.UUID            `json:"category_id"`
+	CourseID           *uuid.UUID            `json:"course_id"`
+	OrgID              *uuid.UUID            `json:"org_id"`
+	GoalID             *uuid.UUID            `json:"goal_id"`
+	MilestoneID        *uuid.UUID            `json:"milestone_id"`
+	HabitID            *uuid.UUID            `json:"habit_id"`
+	Description        *string               `json:"description"`
+	Notes              *string               `json:"notes"`
+	SubmissionLocation *string               `json:"submission_location"`
+	Priority           string                `json:"priority"`
+	Status             string                `json:"status"`
 	DueDate            *string               `json:"due_date"`
 	DueAt              *time.Time            `json:"due_at"`
+	StartTime          *string               `json:"start_time"`
+	EndTime            *string               `json:"end_time"`
 	Recurrence         *recurrence.RuleInput `json:"recurrence"`
 }
 
@@ -140,6 +148,7 @@ type UpdateTaskRequest struct {
 	CategoryID         Optional[uuid.UUID]            `json:"category_id"`
 	GoalID             Optional[uuid.UUID]            `json:"goal_id"`
 	MilestoneID        Optional[uuid.UUID]            `json:"milestone_id"`
+	HabitID            Optional[uuid.UUID]            `json:"habit_id"`
 	Description        Optional[string]               `json:"description"`
 	Notes              Optional[string]               `json:"notes"`
 	SubmissionLocation Optional[string]               `json:"submission_location"`
@@ -147,6 +156,8 @@ type UpdateTaskRequest struct {
 	Status             Optional[string]               `json:"status"`
 	DueDate            Optional[string]               `json:"due_date"`
 	DueAt              Optional[time.Time]            `json:"due_at"`
+	StartTime          Optional[string]               `json:"start_time"`
+	EndTime            Optional[string]               `json:"end_time"`
 	Recurrence         Optional[recurrence.RuleInput] `json:"recurrence"`
 }
 
@@ -229,6 +240,17 @@ func pgDatePtr(d pgtype.Date) *string {
 	return &s
 }
 
+func pgTimePtr(t pgtype.Time) *string {
+	if !t.Valid || t.Microseconds < 0 {
+		return nil
+	}
+	totalMins := t.Microseconds / 60_000_000
+	h := totalMins / 60
+	m := totalMins % 60
+	s := fmt.Sprintf("%02d:%02d", h, m)
+	return &s
+}
+
 func TaskFromModel(t sqlc.Task, catName, catColor *string, chkTotal, chkDone, sessCount int64) TaskDTO {
 	return TaskDTO{
 		ID:                 t.ID,
@@ -239,6 +261,7 @@ func TaskFromModel(t sqlc.Task, catName, catColor *string, chkTotal, chkDone, se
 		OrgID:              nullUUIDPtr(t.OrgID),
 		GoalID:             nullUUIDPtr(t.GoalID),
 		MilestoneID:        nullUUIDPtr(t.MilestoneID),
+		HabitID:            nullUUIDPtr(t.HabitID),
 		Title:              t.Title,
 		Description:        t.Description,
 		Notes:              t.Notes,
@@ -247,6 +270,8 @@ func TaskFromModel(t sqlc.Task, catName, catColor *string, chkTotal, chkDone, se
 		Status:             t.Status,
 		DueDate:            pgDatePtr(t.DueDate),
 		DueAt:              t.DueAt,
+		StartTime:          pgTimePtr(t.StartTime),
+		EndTime:            pgTimePtr(t.EndTime),
 		CompletedAt:        t.CompletedAt,
 		ArchivedAt:         t.ArchivedAt,
 		CreatedAt:          t.CreatedAt,
@@ -273,6 +298,8 @@ func TaskFromListRow(r sqlc.ListTasksByUserRow) TaskDTO {
 		GoalTitle:          r.GoalTitle,
 		MilestoneID:        nullUUIDPtr(r.MilestoneID),
 		MilestoneTitle:     r.MilestoneTitle,
+		HabitID:            nullUUIDPtr(r.HabitID),
+		HabitTitle:         r.HabitTitle,
 		Title:              r.Title,
 		Description:        r.Description,
 		Notes:              r.Notes,
@@ -281,6 +308,8 @@ func TaskFromListRow(r sqlc.ListTasksByUserRow) TaskDTO {
 		Status:             r.Status,
 		DueDate:            pgDatePtr(r.DueDate),
 		DueAt:              r.DueAt,
+		StartTime:          pgTimePtr(r.StartTime),
+		EndTime:            pgTimePtr(r.EndTime),
 		CompletedAt:        r.CompletedAt,
 		ArchivedAt:         r.ArchivedAt,
 		CreatedAt:          r.CreatedAt,
@@ -309,6 +338,8 @@ func TaskFromGetRow(r sqlc.GetTaskByIDRow) TaskDTO {
 		GoalTitle:          r.GoalTitle,
 		MilestoneID:        nullUUIDPtr(r.MilestoneID),
 		MilestoneTitle:     r.MilestoneTitle,
+		HabitID:            nullUUIDPtr(r.HabitID),
+		HabitTitle:         r.HabitTitle,
 		Title:              r.Title,
 		Description:        r.Description,
 		Notes:              r.Notes,
@@ -317,11 +348,17 @@ func TaskFromGetRow(r sqlc.GetTaskByIDRow) TaskDTO {
 		Status:             r.Status,
 		DueDate:            pgDatePtr(r.DueDate),
 		DueAt:              r.DueAt,
+		StartTime:          pgTimePtr(r.StartTime),
+		EndTime:            pgTimePtr(r.EndTime),
 		CompletedAt:        r.CompletedAt,
-		ArchivedAt:         r.ArchivedAt,
+		ArchivedAt:         tPtrCopy(r.ArchivedAt),
 		CreatedAt:          r.CreatedAt,
 		UpdatedAt:          r.UpdatedAt,
 	}
+}
+
+func tPtrCopy(t *time.Time) *time.Time {
+	return t
 }
 
 func ToChecklistItemDTO(c sqlc.TaskChecklistItem) ChecklistItemDTO {

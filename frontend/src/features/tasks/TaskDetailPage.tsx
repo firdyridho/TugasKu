@@ -48,6 +48,7 @@ import {
 } from '@/features/tasks/taskUtils';
 import { useCategories } from '@/lib/api/categories';
 import { useGoalDetail, useGoals } from '@/lib/api/goals';
+import { useHabits } from '@/lib/api/habits';
 import {
   DEFAULT_RECURRENCE_INPUT,
   formatRecurrenceSummary,
@@ -82,6 +83,7 @@ export function TaskDetailPage() {
   const { data: task, isLoading, isError } = useTaskDetail(id);
   const { data: categories = [] } = useCategories(false);
   const { data: goals = [] } = useGoals({ includeArchived: false });
+  const { data: habits = [] } = useHabits(false);
   const { data: linkedGoalDetail } = useGoalDetail(task?.goal_id ?? undefined);
   const goalMilestones = linkedGoalDetail?.milestones ?? [];
 
@@ -108,6 +110,8 @@ export function TaskDetailPage() {
   const [deadlineMode, setDeadlineMode] = React.useState<DeadlineMode>('none');
   const [dueDate, setDueDate] = React.useState('');
   const [dueDatetime, setDueDatetime] = React.useState('');
+  const [startTime, setStartTime] = React.useState('');
+  const [endTime, setEndTime] = React.useState('');
 
   const [newSubtask, setNewSubtask] = React.useState('');
   const [sessionStart, setSessionStart] = React.useState('');
@@ -138,6 +142,8 @@ export function TaskDetailPage() {
       setDueDate('');
       setDueDatetime('');
     }
+    setStartTime(task.start_time ?? '');
+    setEndTime(task.end_time ?? '');
 
     if (task.recurrence_rule) {
       setRecurrenceEnabled(true);
@@ -279,17 +285,28 @@ export function TaskDetailPage() {
       payloadAt = new Date(dueDatetime).toISOString();
     }
 
+    if ((startTime && !endTime) || (!startTime && endTime)) {
+      toast.error('Isi jam mulai dan jam selesai secara berpasangan.');
+      return;
+    }
+    if (startTime && endTime && endTime <= startTime) {
+      toast.error('Jam selesai harus lebih akhir dari jam mulai.');
+      return;
+    }
+
     try {
       await updateTask.mutateAsync({
         id: task.id,
         data: {
           due_date: payloadDate,
           due_at: payloadAt,
+          start_time: startTime || null,
+          end_time: endTime || null,
           recurrence:
             recurrenceEnabled && (payloadDate || payloadAt) ? recurrenceInput : null,
         },
       });
-      toast.success('Deadline & pengaturan pengulangan diperbarui.');
+      toast.success('Deadline & jam kalender diperbarui.');
     } catch (err) {
       if (err instanceof ApiError) toast.error(err.message);
       else toast.error('Gagal memperbarui deadline.');
@@ -807,6 +824,36 @@ export function TaskDetailPage() {
                 />
               )}
 
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <div className="space-y-1">
+                  <Label htmlFor="detail-start-time" className="text-xs text-ink-secondary">
+                    Jam Mulai
+                  </Label>
+                  <Input
+                    id="detail-start-time"
+                    type="time"
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                    className="font-mono text-xs tabular-nums"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="detail-end-time" className="text-xs text-ink-secondary">
+                    Jam Selesai
+                  </Label>
+                  <Input
+                    id="detail-end-time"
+                    type="time"
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                    className="font-mono text-xs tabular-nums"
+                  />
+                </div>
+              </div>
+              <p className="text-[11px] text-ink-secondary">
+                Punya jam → tampil di grid jam Kalender Mingguan; kosong → masuk baris Seharian.
+              </p>
+
               <RecurrenceFields
                 enabled={recurrenceEnabled}
                 onToggle={setRecurrenceEnabled}
@@ -1055,6 +1102,40 @@ export function TaskDetailPage() {
                     <SelectItem value="low">Rendah</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+
+              <div className="space-y-1.5 border-t border-subtle pt-3">
+                <Label>Tautkan ke Habit (Opsional)</Label>
+                <Select
+                  value={task.habit_id ?? 'none'}
+                  onValueChange={(val) =>
+                    void updateTask
+                      .mutateAsync({
+                        id: task.id,
+                        data: { habit_id: val === 'none' ? null : val },
+                      })
+                      .then(() => toast.success('Tautan kebiasaan diperbarui'))
+                      .catch((err) =>
+                        toast.error(err instanceof ApiError ? err.message : 'Gagal menautkan kebiasaan'),
+                      )
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Pilih kebiasaan" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Tanpa Habit Tertaut</SelectItem>
+                    {habits.map((h) => (
+                      <SelectItem key={h.id} value={h.id}>
+                        {h.title}
+                        {h.start_time && h.end_time ? ` (${h.start_time}–${h.end_time})` : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-[11px] text-ink-secondary">
+                  Status Belum, Sedang, dan Selesai akan ikut tersinkron dengan kebiasaan terpilih.
+                </p>
               </div>
             </CardContent>
           </Card>

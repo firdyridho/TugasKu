@@ -76,6 +76,7 @@ INSERT INTO tasks (
     org_id,
     goal_id,
     milestone_id,
+    habit_id,
     title,
     description,
     notes,
@@ -84,11 +85,13 @@ INSERT INTO tasks (
     status,
     due_date,
     due_at,
+    start_time,
+    end_time,
     completed_at
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19
 )
-RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, title, description, notes, submission_location, priority, status, due_date, due_at, completed_at, archived_at, created_at, updated_at, deleted_at;
+RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, habit_id, title, description, notes, submission_location, priority, status, due_date, due_at, start_time, end_time, completed_at, archived_at, created_at, updated_at, deleted_at;
 
 -- name: GetTaskByID :one
 SELECT
@@ -99,6 +102,7 @@ SELECT
     t.org_id,
     t.goal_id,
     t.milestone_id,
+    t.habit_id,
     t.title,
     t.description,
     t.notes,
@@ -107,45 +111,8 @@ SELECT
     t.status,
     t.due_date,
     t.due_at,
-    t.completed_at,
-    t.archived_at,
-    t.created_at,
-    t.updated_at,
-    t.deleted_at,
-    c.name AS category_name,
-    c.color_hex AS category_color_hex,
-    co.title AS course_title,
-    co.lecturer AS course_lecturer,
-    co.class_code AS course_class_code,
-    o.name AS org_name,
-    g.title AS goal_title,
-    gm.title AS milestone_title
-FROM tasks t
-LEFT JOIN categories c ON c.id = t.category_id AND c.deleted_at IS NULL
-LEFT JOIN courses co ON co.id = t.course_id AND co.deleted_at IS NULL
-LEFT JOIN organisations o ON o.id = t.org_id AND o.deleted_at IS NULL
-LEFT JOIN goals g ON g.id = t.goal_id AND g.deleted_at IS NULL
-LEFT JOIN goal_milestones gm ON gm.id = t.milestone_id
-WHERE t.id = $1 AND t.user_id = $2 AND t.deleted_at IS NULL
-LIMIT 1;
-
--- name: ListTasksByUser :many
-SELECT
-    t.id,
-    t.user_id,
-    t.category_id,
-    t.course_id,
-    t.org_id,
-    t.goal_id,
-    t.milestone_id,
-    t.title,
-    t.description,
-    t.notes,
-    t.submission_location,
-    t.priority,
-    t.status,
-    t.due_date,
-    t.due_at,
+    t.start_time,
+    t.end_time,
     t.completed_at,
     t.archived_at,
     t.created_at,
@@ -159,6 +126,51 @@ SELECT
     o.name AS org_name,
     g.title AS goal_title,
     gm.title AS milestone_title,
+    h.title AS habit_title
+FROM tasks t
+LEFT JOIN categories c ON c.id = t.category_id AND c.deleted_at IS NULL
+LEFT JOIN courses co ON co.id = t.course_id AND co.deleted_at IS NULL
+LEFT JOIN organisations o ON o.id = t.org_id AND o.deleted_at IS NULL
+LEFT JOIN goals g ON g.id = t.goal_id AND g.deleted_at IS NULL
+LEFT JOIN goal_milestones gm ON gm.id = t.milestone_id
+LEFT JOIN habits h ON h.id = t.habit_id AND h.deleted_at IS NULL
+WHERE t.id = $1 AND t.user_id = $2 AND t.deleted_at IS NULL
+LIMIT 1;
+
+-- name: ListTasksByUser :many
+SELECT
+    t.id,
+    t.user_id,
+    t.category_id,
+    t.course_id,
+    t.org_id,
+    t.goal_id,
+    t.milestone_id,
+    t.habit_id,
+    t.title,
+    t.description,
+    t.notes,
+    t.submission_location,
+    t.priority,
+    t.status,
+    t.due_date,
+    t.due_at,
+    t.start_time,
+    t.end_time,
+    t.completed_at,
+    t.archived_at,
+    t.created_at,
+    t.updated_at,
+    t.deleted_at,
+    c.name AS category_name,
+    c.color_hex AS category_color_hex,
+    co.title AS course_title,
+    co.lecturer AS course_lecturer,
+    co.class_code AS course_class_code,
+    o.name AS org_name,
+    g.title AS goal_title,
+    gm.title AS milestone_title,
+    h.title AS habit_title,
     (SELECT COUNT(*)::BIGINT FROM task_checklist_items ci WHERE ci.task_id = t.id) AS checklist_total,
     (SELECT COUNT(*)::BIGINT FROM task_checklist_items ci WHERE ci.task_id = t.id AND ci.is_completed = TRUE) AS checklist_completed,
     (SELECT COUNT(*)::BIGINT FROM task_work_sessions ws WHERE ws.task_id = t.id AND ws.status != 'cancelled') AS session_count,
@@ -170,6 +182,7 @@ LEFT JOIN courses co ON co.id = t.course_id AND co.deleted_at IS NULL
 LEFT JOIN organisations o ON o.id = t.org_id AND o.deleted_at IS NULL
 LEFT JOIN goals g ON g.id = t.goal_id AND g.deleted_at IS NULL
 LEFT JOIN goal_milestones gm ON gm.id = t.milestone_id
+LEFT JOIN habits h ON h.id = t.habit_id AND h.deleted_at IS NULL
 WHERE t.user_id = $1
   AND t.deleted_at IS NULL
   AND (
@@ -267,18 +280,21 @@ UPDATE tasks
 SET category_id = $3,
     goal_id = $4,
     milestone_id = $5,
-    title = $6,
-    description = $7,
-    notes = $8,
-    submission_location = $9,
-    priority = $10,
-    status = $11,
-    due_date = $12,
-    due_at = $13,
-    completed_at = $14,
+    habit_id = $6,
+    title = $7,
+    description = $8,
+    notes = $9,
+    submission_location = $10,
+    priority = $11,
+    status = $12,
+    due_date = $13,
+    due_at = $14,
+    start_time = $15,
+    end_time = $16,
+    completed_at = $17,
     updated_at = NOW()
 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
-RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, title, description, notes, submission_location, priority, status, due_date, due_at, completed_at, archived_at, created_at, updated_at, deleted_at;
+RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, habit_id, title, description, notes, submission_location, priority, status, due_date, due_at, start_time, end_time, completed_at, archived_at, created_at, updated_at, deleted_at;
 
 -- name: SyncMonthlyChecklistsByTaskStatus :exec
 UPDATE monthly_checklist_items
@@ -298,7 +314,7 @@ UPDATE tasks
 SET archived_at = CASE WHEN $3::BOOLEAN THEN COALESCE(archived_at, NOW()) ELSE NULL END,
     updated_at = NOW()
 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
-RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, title, description, notes, submission_location, priority, status, due_date, due_at, completed_at, archived_at, created_at, updated_at, deleted_at;
+RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, habit_id, title, description, notes, submission_location, priority, status, due_date, due_at, start_time, end_time, completed_at, archived_at, created_at, updated_at, deleted_at;
 
 -- name: SoftDeleteTask :execrows
 UPDATE tasks
@@ -312,7 +328,7 @@ SET status = 'completed',
     completed_at = COALESCE(completed_at, NOW()),
     updated_at = NOW()
 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
-RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, title, description, notes, submission_location, priority, status, due_date, due_at, completed_at, archived_at, created_at, updated_at, deleted_at;
+RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, habit_id, title, description, notes, submission_location, priority, status, due_date, due_at, start_time, end_time, completed_at, archived_at, created_at, updated_at, deleted_at;
 
 -- name: ReopenTask :one
 UPDATE tasks
@@ -320,7 +336,7 @@ SET status = $3,
     completed_at = NULL,
     updated_at = NOW()
 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
-RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, title, description, notes, submission_location, priority, status, due_date, due_at, completed_at, archived_at, created_at, updated_at, deleted_at;
+RETURNING id, user_id, category_id, course_id, org_id, goal_id, milestone_id, habit_id, title, description, notes, submission_location, priority, status, due_date, due_at, start_time, end_time, completed_at, archived_at, created_at, updated_at, deleted_at;
 
 -- name: CancelFuturePlannedWorkSessionsByTask :execrows
 UPDATE task_work_sessions

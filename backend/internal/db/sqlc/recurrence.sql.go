@@ -416,6 +416,7 @@ func (q *Queries) ListRecurringPersonalEventsForCalendar(ctx context.Context, us
 const listRecurringTasksForCalendar = `-- name: ListRecurringTasksForCalendar :many
 SELECT
     t.id, t.user_id, t.title, t.status, t.priority, t.due_date, t.due_at,
+    t.start_time, t.end_time, t.habit_id,
     t.submission_location, t.category_id,
     c.name AS category_name, c.color_hex AS category_color_hex,
     t.course_id, cr.title AS course_title,
@@ -444,6 +445,9 @@ type ListRecurringTasksForCalendarRow struct {
 	Priority           string        `json:"priority"`
 	DueDate            pgtype.Date   `json:"due_date"`
 	DueAt              *time.Time    `json:"due_at"`
+	StartTime          pgtype.Time   `json:"start_time"`
+	EndTime            pgtype.Time   `json:"end_time"`
+	HabitID            uuid.NullUUID `json:"habit_id"`
 	SubmissionLocation *string       `json:"submission_location"`
 	CategoryID         uuid.NullUUID `json:"category_id"`
 	CategoryName       *string       `json:"category_name"`
@@ -479,6 +483,9 @@ func (q *Queries) ListRecurringTasksForCalendar(ctx context.Context, userID uuid
 			&i.Priority,
 			&i.DueDate,
 			&i.DueAt,
+			&i.StartTime,
+			&i.EndTime,
+			&i.HabitID,
 			&i.SubmissionLocation,
 			&i.CategoryID,
 			&i.CategoryName,

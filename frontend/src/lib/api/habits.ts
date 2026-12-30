@@ -5,6 +5,7 @@ import type { DayOfWeek } from './courses';
 export type HabitType = 'binary' | 'measurable';
 export type ScheduleType = 'daily' | 'selected_days' | 'weekly_quota';
 export type ExceptionType = 'rest_day' | 'skip_day';
+export type HabitDailyStatus = 'pending' | 'in_progress' | 'completed';
 
 export interface ScheduleDayDTO {
   day_of_week: DayOfWeek;
@@ -33,9 +34,17 @@ export interface DailySummaryDTO {
   total_value: number;
   percent: number;
   is_completed: boolean;
+  status: HabitDailyStatus;
   is_scheduled: boolean;
   exception_id?: string | null;
   exception_type?: ExceptionType | null;
+}
+
+export interface LinkedHabitTaskDTO {
+  id: string;
+  title: string;
+  status: string;
+  due_date: string | null;
 }
 
 export interface HabitDTO {
@@ -49,17 +58,21 @@ export interface HabitDTO {
   target_value: number | null;
   unit: string | null;
   weekly_quota: number | null;
+  start_time: string | null;
+  end_time: string | null;
   notes: string | null;
   archived_at: string | null;
   created_at: string;
   updated_at: string;
   schedule_days: ScheduleDayDTO[];
+  linked_tasks: LinkedHabitTaskDTO[];
   daily_streak: number;
   weekly_streak: number;
   week_unique_days: number;
   today_value: number;
   today_percent: number;
   today_completed: boolean;
+  today_status: HabitDailyStatus;
   today_scheduled: boolean;
   today_exception: HabitExceptionDTO | null;
 }
@@ -78,6 +91,9 @@ export interface CreateHabitPayload {
   target_value?: number | null;
   unit?: string | null;
   weekly_quota?: number | null;
+  start_time?: string | null;
+  end_time?: string | null;
+  linked_task_id?: string | null;
   notes?: string | null;
   schedule_days?: ScheduleDayDTO[];
 }
@@ -117,6 +133,9 @@ export function useCreateHabit() {
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: ['tasks'] });
+      void qc.invalidateQueries({ queryKey: ['calendar'] });
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }
@@ -132,6 +151,9 @@ export function useUpdateHabit() {
     onSuccess: (_, vars) => {
       void qc.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: [...HABITS_QUERY_KEY, 'detail', vars.id] });
+      void qc.invalidateQueries({ queryKey: ['tasks'] });
+      void qc.invalidateQueries({ queryKey: ['calendar'] });
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }
@@ -146,6 +168,8 @@ export function useArchiveHabit() {
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: ['calendar'] });
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }
@@ -159,6 +183,38 @@ export function useDeleteHabit() {
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: ['tasks'] });
+      void qc.invalidateQueries({ queryKey: ['calendar'] });
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}
+
+export function useSetHabitDailyStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      habitId,
+      date,
+      status,
+    }: {
+      habitId: string;
+      date?: string;
+      status: HabitDailyStatus;
+    }) =>
+      apiRequest<{ habit_id: string; date: string; status: HabitDailyStatus }>(
+        `/habits/${habitId}/status`,
+        {
+          method: 'PUT',
+          body: JSON.stringify({ date, status }),
+        },
+      ),
+    onSuccess: (_, vars) => {
+      void qc.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: [...HABITS_QUERY_KEY, 'detail', vars.habitId] });
+      void qc.invalidateQueries({ queryKey: ['tasks'] });
+      void qc.invalidateQueries({ queryKey: ['calendar'] });
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }
@@ -184,6 +240,9 @@ export function useCreateHabitLog() {
     onSuccess: (_, vars) => {
       void qc.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: [...HABITS_QUERY_KEY, 'detail', vars.habitId] });
+      void qc.invalidateQueries({ queryKey: ['tasks'] });
+      void qc.invalidateQueries({ queryKey: ['calendar'] });
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }
@@ -198,6 +257,9 @@ export function useDeleteHabitLog() {
     onSuccess: (_, vars) => {
       void qc.invalidateQueries({ queryKey: HABITS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: [...HABITS_QUERY_KEY, 'detail', vars.habitId] });
+      void qc.invalidateQueries({ queryKey: ['tasks'] });
+      void qc.invalidateQueries({ queryKey: ['calendar'] });
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }

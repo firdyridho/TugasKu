@@ -332,6 +332,7 @@ func (q *Queries) ListCalendarWorkSessions(ctx context.Context, arg ListCalendar
 const listCalendarTaskDeadlines = `-- name: ListCalendarTaskDeadlines :many
 SELECT
     t.id, t.title, t.status, t.priority, t.due_date, t.due_at,
+    t.start_time, t.end_time, t.habit_id,
     t.submission_location, t.category_id,
     c.name AS category_name, c.color_hex AS category_color_hex,
     t.course_id, cr.title AS course_title,
@@ -366,6 +367,9 @@ type ListCalendarTaskDeadlinesRow struct {
 	Priority           string        `json:"priority"`
 	DueDate            pgtype.Date   `json:"due_date"`
 	DueAt              *time.Time    `json:"due_at"`
+	StartTime          pgtype.Time   `json:"start_time"`
+	EndTime            pgtype.Time   `json:"end_time"`
+	HabitID            uuid.NullUUID `json:"habit_id"`
 	SubmissionLocation *string       `json:"submission_location"`
 	CategoryID         uuid.NullUUID `json:"category_id"`
 	CategoryName       *string       `json:"category_name"`
@@ -389,6 +393,7 @@ func (q *Queries) ListCalendarTaskDeadlines(ctx context.Context, arg ListCalenda
 		var i ListCalendarTaskDeadlinesRow
 		if err := rows.Scan(
 			&i.ID, &i.Title, &i.Status, &i.Priority, &i.DueDate, &i.DueAt,
+			&i.StartTime, &i.EndTime, &i.HabitID,
 			&i.SubmissionLocation, &i.CategoryID, &i.CategoryName, &i.CategoryColorHex,
 			&i.CourseID, &i.CourseTitle, &i.OrgID, &i.OrgName,
 		); err != nil {

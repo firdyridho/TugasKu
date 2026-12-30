@@ -60,6 +60,7 @@ type Task struct {
 	OrgID              uuid.NullUUID `json:"org_id"`
 	GoalID             uuid.NullUUID `json:"goal_id"`
 	MilestoneID        uuid.NullUUID `json:"milestone_id"`
+	HabitID            uuid.NullUUID `json:"habit_id"`
 	Title              string        `json:"title"`
 	Description        *string       `json:"description"`
 	Notes              *string       `json:"notes"`
@@ -68,6 +69,8 @@ type Task struct {
 	Status             string        `json:"status"`
 	DueDate            pgtype.Date   `json:"due_date"`
 	DueAt              *time.Time    `json:"due_at"`
+	StartTime          pgtype.Time   `json:"start_time"`
+	EndTime            pgtype.Time   `json:"end_time"`
 	CompletedAt        *time.Time    `json:"completed_at"`
 	ArchivedAt         *time.Time    `json:"archived_at"`
 	CreatedAt          time.Time     `json:"created_at"`
@@ -228,11 +231,21 @@ type Habit struct {
 	TargetValue  *float64      `json:"target_value"`
 	Unit         *string       `json:"unit"`
 	WeeklyQuota  *int32        `json:"weekly_quota"`
+	StartTime    pgtype.Time   `json:"start_time"`
+	EndTime      pgtype.Time   `json:"end_time"`
 	Notes        *string       `json:"notes"`
 	ArchivedAt   *time.Time    `json:"archived_at"`
 	CreatedAt    time.Time     `json:"created_at"`
 	UpdatedAt    time.Time     `json:"updated_at"`
 	DeletedAt    *time.Time    `json:"deleted_at"`
+}
+
+type HabitDailyState struct {
+	HabitID   uuid.UUID   `json:"habit_id"`
+	UserID    uuid.UUID   `json:"user_id"`
+	StateDate pgtype.Date `json:"state_date"`
+	Status    string      `json:"status"`
+	UpdatedAt time.Time   `json:"updated_at"`
 }
 
 type HabitScheduleDay struct {

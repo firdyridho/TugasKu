@@ -26,6 +26,7 @@ import {
   usePersonalEvents,
 } from '@/lib/api/calendar';
 import { useCategories } from '@/lib/api/categories';
+import { CalendarStatusButton } from './CalendarStatusButton';
 import { PersonalEventModal } from './PersonalEventModal';
 import { RecurringActionDialog } from './RecurringActionDialog';
 
@@ -292,6 +293,7 @@ export function CalendarDailyDetailPage() {
                       </div>
 
                       <div className="flex shrink-0 items-center gap-1">
+                        <CalendarStatusButton item={item} />
                         {item.is_recurring && (
                           <Button
                             type="button"
@@ -388,6 +390,7 @@ export function CalendarDailyDetailPage() {
                       </div>
 
                       <div className="flex shrink-0 items-center gap-1">
+                        <CalendarStatusButton item={item} />
                         {item.is_recurring && (
                           <Button
                             type="button"

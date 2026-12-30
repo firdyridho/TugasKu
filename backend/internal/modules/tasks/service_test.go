@@ -282,3 +282,81 @@ func TestConvertInboxTaskToGoal(t *testing.T) {
 		t.Fatalf("unexpected convert result: %+v", res)
 	}
 }
+
+type stubHabitSyncHook struct {
+	lastStatus string
+	lastDate   string
+}
+
+func (h *stubHabitSyncHook) SyncFromTask(_ context.Context, _ uuid.UUID, _ uuid.UUID, dateStr, taskStatus string) error {
+	h.lastDate = dateStr
+	h.lastStatus = taskStatus
+	return nil
+}
+
+type stubSyncFromHabitQuerier struct {
+	sqlc.Querier
+	linked      []sqlc.LinkedHabitTaskRow
+	completedID uuid.UUID
+	reopenedSt  string
+}
+
+func (s *stubSyncFromHabitQuerier) GetUserPreferences(_ context.Context, userID uuid.UUID) (sqlc.UserPreference, error) {
+	return sqlc.UserPreference{UserID: userID, Timezone: "Asia/Jakarta"}, nil
+}
+
+func (s *stubSyncFromHabitQuerier) ListLinkedTasksByHabit(_ context.Context, _ sqlc.ListLinkedTasksByHabitParams) ([]sqlc.LinkedHabitTaskRow, error) {
+	return s.linked, nil
+}
+
+func (s *stubSyncFromHabitQuerier) GetRecurrenceRuleByTaskID(_ context.Context, _ sqlc.GetRecurrenceRuleByTaskIDParams) (sqlc.RecurrenceRule, error) {
+	return sqlc.RecurrenceRule{}, context.Canceled
+}
+
+func (s *stubSyncFromHabitQuerier) CompleteTask(_ context.Context, arg sqlc.CompleteTaskParams) (sqlc.Task, error) {
+	s.completedID = arg.ID
+	return sqlc.Task{ID: arg.ID, UserID: arg.UserID, Status: "completed"}, nil
+}
+
+func (s *stubSyncFromHabitQuerier) CancelFuturePlannedWorkSessionsByTask(_ context.Context, _ sqlc.CancelFuturePlannedWorkSessionsByTaskParams) (int64, error) {
+	return 0, nil
+}
+
+func (s *stubSyncFromHabitQuerier) SyncMonthlyChecklistsByTaskStatus(_ context.Context, _ sqlc.SyncMonthlyChecklistsByTaskStatusParams) error {
+	return nil
+}
+
+func (s *stubSyncFromHabitQuerier) ReopenTask(_ context.Context, arg sqlc.ReopenTaskParams) (sqlc.Task, error) {
+	s.reopenedSt = arg.Status
+	return sqlc.Task{ID: arg.ID, UserID: arg.UserID, Status: arg.Status}, nil
+}
+
+func TestSyncFromHabitUpdatesLinkedTasks(t *testing.T) {
+	userID := uuid.New()
+	habitID := uuid.New()
+	taskID := uuid.New()
+	loc, _ := time.LoadLocation("Asia/Jakarta")
+	nowLocal := time.Now().In(loc)
+	todayStr := nowLocal.Format("2006-01-02")
+
+	q := &stubSyncFromHabitQuerier{
+		linked: []sqlc.LinkedHabitTaskRow{
+			{ID: taskID, Title: "Latihan Soal", Status: "todo"},
+		},
+	}
+	svc := NewService(nil, q)
+
+	if err := svc.SyncFromHabit(context.Background(), userID, habitID, todayStr, "in_progress"); err != nil {
+		t.Fatalf("unexpected error syncing in_progress: %v", err)
+	}
+	if q.reopenedSt != "in_progress" {
+		t.Fatalf("expected task reopened to in_progress, got %q", q.reopenedSt)
+	}
+
+	if err := svc.SyncFromHabit(context.Background(), userID, habitID, todayStr, "completed"); err != nil {
+		t.Fatalf("unexpected error syncing completed: %v", err)
+	}
+	if q.completedID != taskID {
+		t.Fatalf("expected task %s to be completed, got %s", taskID, q.completedID)
+	}
+}

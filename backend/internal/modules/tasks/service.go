@@ -36,10 +36,15 @@ type ReminderCanceller interface {
 	CancelForTask(ctx context.Context, userID, taskID uuid.UUID)
 }
 
+type HabitSyncHook interface {
+	SyncFromTask(ctx context.Context, userID, habitID uuid.UUID, dateStr, taskStatus string) error
+}
+
 type Service struct {
 	pool              *pgxpool.Pool
 	queries           sqlc.Querier
 	reminderCanceller ReminderCanceller
+	habitSyncHook     HabitSyncHook
 }
 
 func NewService(pool *pgxpool.Pool, queries sqlc.Querier) *Service {
@@ -51,6 +56,81 @@ func NewService(pool *pgxpool.Pool, queries sqlc.Querier) *Service {
 
 func (s *Service) SetReminderCanceller(rc ReminderCanceller) {
 	s.reminderCanceller = rc
+}
+
+func (s *Service) SetHabitSyncHook(hook HabitSyncHook) {
+	s.habitSyncHook = hook
+}
+
+func parseOptionalPGTime(raw *string) (pgtype.Time, error) {
+	if raw == nil || strings.TrimSpace(*raw) == "" {
+		return pgtype.Time{Valid: false}, nil
+	}
+	trimmed := strings.TrimSpace(*raw)
+	for _, layout := range []string{"15:04", "15:04:05"} {
+		if parsed, err := time.Parse(layout, trimmed); err == nil {
+			micro := int64(parsed.Hour())*3600_000_000 + int64(parsed.Minute())*60_000_000 + int64(parsed.Second())*1_000_000
+			return pgtype.Time{Microseconds: micro, Valid: true}, nil
+		}
+	}
+	return pgtype.Time{}, errors.New("invalid time")
+}
+
+func validateOptionalTimeWindow(startStr, endStr *string) (pgtype.Time, pgtype.Time, []response.FieldError) {
+	var errs []response.FieldError
+	st, errS := parseOptionalPGTime(startStr)
+	if errS != nil {
+		errs = append(errs, response.FieldError{Field: "start_time", Message: "Format jam mulai harus JJ:MM."})
+	}
+	et, errE := parseOptionalPGTime(endStr)
+	if errE != nil {
+		errs = append(errs, response.FieldError{Field: "end_time", Message: "Format jam selesai harus JJ:MM."})
+	}
+	if len(errs) > 0 {
+		return pgtype.Time{Valid: false}, pgtype.Time{Valid: false}, errs
+	}
+	if st.Valid != et.Valid {
+		errs = append(errs, response.FieldError{Field: "end_time", Message: "Isi jam mulai dan jam selesai secara berpasangan."})
+		return pgtype.Time{Valid: false}, pgtype.Time{Valid: false}, errs
+	}
+	if st.Valid && et.Valid && et.Microseconds <= st.Microseconds {
+		errs = append(errs, response.FieldError{Field: "end_time", Message: "Jam selesai harus lebih akhir dari jam mulai."})
+		return pgtype.Time{Valid: false}, pgtype.Time{Valid: false}, errs
+	}
+	return st, et, nil
+}
+
+func (s *Service) userTodayDate(ctx context.Context, userID uuid.UUID) time.Time {
+	tz := s.resolveUserTimezone(ctx, userID, "")
+	loc, err := time.LoadLocation(tz)
+	if err != nil {
+		loc = time.FixedZone("WIB", 7*3600)
+	}
+	now := time.Now().In(loc)
+	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+}
+
+func (s *Service) taskActiveDateString(ctx context.Context, userID uuid.UUID, dueDate pgtype.Date, dueAt *time.Time) string {
+	if dueAt != nil {
+		tz := s.resolveUserTimezone(ctx, userID, "")
+		loc, err := time.LoadLocation(tz)
+		if err != nil {
+			loc = time.FixedZone("WIB", 7*3600)
+		}
+		return dueAt.In(loc).Format("2006-01-02")
+	}
+	if dueDate.Valid {
+		return dueDate.Time.Format("2006-01-02")
+	}
+	return s.userTodayDate(ctx, userID).Format("2006-01-02")
+}
+
+func (s *Service) notifyLinkedHabit(ctx context.Context, userID uuid.UUID, habitID uuid.NullUUID, dueDate pgtype.Date, dueAt *time.Time, status string) {
+	if s.habitSyncHook == nil || !habitID.Valid {
+		return
+	}
+	dateStr := s.taskActiveDateString(ctx, userID, dueDate, dueAt)
+	_ = s.habitSyncHook.SyncFromTask(ctx, userID, habitID.UUID, dateStr, status)
 }
 
 func isValidPriority(p string) bool {
@@ -418,6 +498,31 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, req CreateTaskRe
 		return nil, &ValidationError{Fields: gmErrs}
 	}
 
+	var habitNull uuid.NullUUID
+	if req.HabitID != nil {
+		if _, errH := s.queries.GetHabitByID(ctx, sqlc.GetHabitByIDParams{
+			ID:     *req.HabitID,
+			UserID: userID,
+		}); errH != nil {
+			if errors.Is(errH, pgx.ErrNoRows) {
+				return nil, &ValidationError{
+					Fields: []response.FieldError{{Field: "habit_id", Message: "Kebiasaan yang ditautkan tidak ditemukan."}},
+				}
+			}
+			return nil, errH
+		}
+		habitNull = uuid.NullUUID{UUID: *req.HabitID, Valid: true}
+	}
+
+	startTime, endTime, timeErrs := validateOptionalTimeWindow(req.StartTime, req.EndTime)
+	if len(timeErrs) > 0 {
+		return nil, &ValidationError{Fields: timeErrs}
+	}
+	if startTime.Valid && !dueDate.Valid && req.DueAt == nil {
+		today := s.userTodayDate(ctx, userID)
+		dueDate = pgtype.Date{Time: today, Valid: true}
+	}
+
 	if req.Recurrence != nil {
 		if !dueDate.Valid && req.DueAt == nil {
 			return nil, &ValidationError{
@@ -444,6 +549,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, req CreateTaskRe
 			OrgID:              orgNull,
 			GoalID:             goalNull,
 			MilestoneID:        msNull,
+			HabitID:            habitNull,
 			Title:              strings.TrimSpace(req.Title),
 			Description:        sanitizeOptText(req.Description),
 			Notes:              sanitizeOptText(req.Notes),
@@ -452,6 +558,8 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, req CreateTaskRe
 			Status:             status,
 			DueDate:            dueDate,
 			DueAt:              req.DueAt,
+			StartTime:          startTime,
+			EndTime:            endTime,
 			CompletedAt:        completedAt,
 		})
 		if errC != nil {
@@ -490,6 +598,10 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, req CreateTaskRe
 		if errExec != nil {
 			return nil, errExec
 		}
+	}
+
+	if created.HabitID.Valid && (created.Status == "in_progress" || created.Status == "completed") {
+		s.notifyLinkedHabit(ctx, userID, created.HabitID, created.DueDate, created.DueAt, created.Status)
 	}
 
 	row, err := s.queries.GetTaskByID(ctx, sqlc.GetTaskByIDParams{ID: created.ID, UserID: userID})
@@ -708,6 +820,46 @@ func (s *Service) Update(ctx context.Context, userID, taskID uuid.UUID, req Upda
 		errs = append(errs, rErrs...)
 	}
 
+	habitNull := existing.HabitID
+	if req.HabitID.Set {
+		if req.HabitID.Value == nil {
+			habitNull = uuid.NullUUID{Valid: false}
+		} else {
+			if _, errH := s.queries.GetHabitByID(ctx, sqlc.GetHabitByIDParams{
+				ID:     *req.HabitID.Value,
+				UserID: userID,
+			}); errH != nil {
+				if errors.Is(errH, pgx.ErrNoRows) {
+					errs = append(errs, response.FieldError{Field: "habit_id", Message: "Kebiasaan yang ditautkan tidak ditemukan."})
+				} else {
+					return nil, errH
+				}
+			} else {
+				habitNull = uuid.NullUUID{UUID: *req.HabitID.Value, Valid: true}
+			}
+		}
+	}
+
+	startTime := existing.StartTime
+	endTime := existing.EndTime
+	if req.StartTime.Set || req.EndTime.Set {
+		sVal := pgTimePtr(existing.StartTime)
+		eVal := pgTimePtr(existing.EndTime)
+		if req.StartTime.Set {
+			sVal = req.StartTime.Value
+		}
+		if req.EndTime.Set {
+			eVal = req.EndTime.Value
+		}
+		parsedS, parsedE, timeErrs := validateOptionalTimeWindow(sVal, eVal)
+		errs = append(errs, timeErrs...)
+		startTime = parsedS
+		endTime = parsedE
+	}
+	if startTime.Valid && !dueDate.Valid && dueAt == nil {
+		dueDate = pgtype.Date{Time: s.userTodayDate(ctx, userID), Valid: true}
+	}
+
 	if len(errs) > 0 {
 		return nil, &ValidationError{Fields: errs}
 	}
@@ -719,6 +871,7 @@ func (s *Service) Update(ctx context.Context, userID, taskID uuid.UUID, req Upda
 			CategoryID:         categoryID,
 			GoalID:             goalNull,
 			MilestoneID:        msNull,
+			HabitID:            habitNull,
 			Title:              title,
 			Description:        description,
 			Notes:              notes,
@@ -727,6 +880,8 @@ func (s *Service) Update(ctx context.Context, userID, taskID uuid.UUID, req Upda
 			Status:             status,
 			DueDate:            dueDate,
 			DueAt:              dueAt,
+			StartTime:          startTime,
+			EndTime:            endTime,
 			CompletedAt:        completedAt,
 		})
 		if errU != nil {
@@ -794,6 +949,9 @@ func (s *Service) Update(ctx context.Context, userID, taskID uuid.UUID, req Upda
 	if s.reminderCanceller != nil && (updated.Status == "completed" || updated.Status == "cancelled") {
 		s.reminderCanceller.CancelForTask(ctx, userID, taskID)
 	}
+	if req.Status.Set || req.HabitID.Set {
+		s.notifyLinkedHabit(ctx, userID, updated.HabitID, updated.DueDate, updated.DueAt, updated.Status)
+	}
 
 	row, err := s.queries.GetTaskByID(ctx, sqlc.GetTaskByIDParams{ID: updated.ID, UserID: userID})
 	if err != nil {
@@ -857,10 +1015,20 @@ func (s *Service) Delete(ctx context.Context, userID, taskID uuid.UUID) error {
 
 // Complete marks a task completed and atomically cancels its future planned work sessions inside a transaction.
 func (s *Service) Complete(ctx context.Context, userID, taskID uuid.UUID) (*CompleteTaskResult, error) {
+	afterComplete := func(res *CompleteTaskResult) {
+		if s.reminderCanceller != nil {
+			s.reminderCanceller.CancelForTask(ctx, userID, taskID)
+		}
+		if res != nil && res.Task.HabitID != nil {
+			d, _ := parsePGDate(res.Task.DueDate)
+			s.notifyLinkedHabit(ctx, userID, uuid.NullUUID{UUID: *res.Task.HabitID, Valid: true}, d, res.Task.DueAt, "completed")
+		}
+	}
+
 	if s.pool == nil {
 		res, err := s.completeWithQuerier(ctx, s.queries, userID, taskID)
-		if err == nil && s.reminderCanceller != nil {
-			s.reminderCanceller.CancelForTask(ctx, userID, taskID)
+		if err == nil {
+			afterComplete(res)
 		}
 		return res, err
 	}
@@ -879,9 +1047,7 @@ func (s *Service) Complete(ctx context.Context, userID, taskID uuid.UUID) (*Comp
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
-	if s.reminderCanceller != nil {
-		s.reminderCanceller.CancelForTask(ctx, userID, taskID)
-	}
+	afterComplete(res)
 	return res, nil
 }
 
@@ -943,6 +1109,7 @@ func (s *Service) Reopen(ctx context.Context, userID, taskID uuid.UUID, targetSt
 		return nil, err
 	}
 	s.syncLinkedChecklistsOnTaskStatus(ctx, s.queries, userID, taskID, reopened.Status)
+	s.notifyLinkedHabit(ctx, userID, reopened.HabitID, reopened.DueDate, reopened.DueAt, reopened.Status)
 
 	row, err := s.queries.GetTaskByID(ctx, sqlc.GetTaskByIDParams{ID: reopened.ID, UserID: userID})
 	if err != nil {
@@ -951,6 +1118,87 @@ func (s *Service) Reopen(ctx context.Context, userID, taskID uuid.UUID, targetSt
 	}
 	dto := TaskFromGetRow(row)
 	return &dto, nil
+}
+
+// SyncFromHabit propagates a habit's daily status (pending/in_progress/completed) to linked tasks
+// for dateStr without triggering HabitSyncHook again.
+func (s *Service) SyncFromHabit(ctx context.Context, userID, habitID uuid.UUID, dateStr, habitStatus string) error {
+	linked, err := s.queries.ListLinkedTasksByHabit(ctx, sqlc.ListLinkedTasksByHabitParams{
+		HabitID: habitID,
+		UserID:  userID,
+	})
+	if err != nil || len(linked) == 0 {
+		return err
+	}
+
+	mappedStatus := "todo"
+	switch habitStatus {
+	case "completed":
+		mappedStatus = "completed"
+	case "in_progress":
+		mappedStatus = "in_progress"
+	case "pending":
+		mappedStatus = "todo"
+	}
+
+	todayStr := s.userTodayDate(ctx, userID).Format("2006-01-02")
+	parsedOccDate, _ := time.Parse("2006-01-02", dateStr)
+
+	for _, t := range linked {
+		activeDate := s.taskActiveDateString(ctx, userID, t.DueDate, t.DueAt)
+		rule, errRule := s.queries.GetRecurrenceRuleByTaskID(ctx, sqlc.GetRecurrenceRuleByTaskIDParams{
+			TaskID: uuid.NullUUID{UUID: t.ID, Valid: true},
+			UserID: userID,
+		})
+		hasRule := errRule == nil
+
+		if hasRule && parsedOccDate.Year() > 1 {
+			exType := "modified"
+			if mappedStatus == "completed" {
+				exType = "completed"
+			}
+			exID, errID := uuidutil.NewV7()
+			if errID == nil {
+				_, _ = s.queries.UpsertRecurrenceException(ctx, sqlc.UpsertRecurrenceExceptionParams{
+					ID:             exID,
+					RuleID:         rule.ID,
+					UserID:         userID,
+					OccurrenceDate: pgtype.Date{Time: parsedOccDate, Valid: true},
+					ExceptionType:  exType,
+					OverrideStatus: &mappedStatus,
+				})
+			}
+		}
+
+		// Sync the concrete task row when date matches activeDate (or task has no fixed date and habit date is today).
+		hasExplicitDate := t.DueDate.Valid || t.DueAt != nil
+		shouldUpdateBase := activeDate == dateStr || (!hasExplicitDate && dateStr == todayStr)
+		if !shouldUpdateBase {
+			continue
+		}
+
+		if mappedStatus == "completed" {
+			if _, errC := s.queries.CompleteTask(ctx, sqlc.CompleteTaskParams{ID: t.ID, UserID: userID}); errC == nil {
+				_, _ = s.queries.CancelFuturePlannedWorkSessionsByTask(ctx, sqlc.CancelFuturePlannedWorkSessionsByTaskParams{
+					TaskID: t.ID,
+					UserID: userID,
+				})
+				s.syncLinkedChecklistsOnTaskStatus(ctx, s.queries, userID, t.ID, "completed")
+				if s.reminderCanceller != nil {
+					s.reminderCanceller.CancelForTask(ctx, userID, t.ID)
+				}
+			}
+		} else {
+			if _, errR := s.queries.ReopenTask(ctx, sqlc.ReopenTaskParams{
+				ID:     t.ID,
+				UserID: userID,
+				Status: mappedStatus,
+			}); errR == nil {
+				s.syncLinkedChecklistsOnTaskStatus(ctx, s.queries, userID, t.ID, mappedStatus)
+			}
+		}
+	}
+	return nil
 }
 
 func (s *Service) ListSessions(ctx context.Context, userID, taskID uuid.UUID) ([]WorkSessionDTO, error) {

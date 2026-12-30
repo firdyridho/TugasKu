@@ -21,6 +21,8 @@ export interface TaskDTO {
   goal_title: string | null;
   milestone_id: string | null;
   milestone_title: string | null;
+  habit_id: string | null;
+  habit_title: string | null;
   title: string;
   description: string | null;
   notes: string | null;
@@ -29,6 +31,8 @@ export interface TaskDTO {
   status: TaskStatus;
   due_date: string | null;
   due_at: string | null;
+  start_time: string | null;
+  end_time: string | null;
   completed_at: string | null;
   archived_at: string | null;
   created_at: string;
@@ -112,6 +116,7 @@ export interface CreateTaskPayload {
   org_id?: string | null;
   goal_id?: string | null;
   milestone_id?: string | null;
+  habit_id?: string | null;
   description?: string | null;
   notes?: string | null;
   submission_location?: string | null;
@@ -119,6 +124,8 @@ export interface CreateTaskPayload {
   status?: TaskStatus;
   due_date?: string | null;
   due_at?: string | null;
+  start_time?: string | null;
+  end_time?: string | null;
   recurrence?: RecurrenceRuleInput | null;
 }
 
@@ -127,6 +134,7 @@ export interface UpdateTaskPayload {
   category_id?: string | null;
   goal_id?: string | null;
   milestone_id?: string | null;
+  habit_id?: string | null;
   description?: string | null;
   notes?: string | null;
   submission_location?: string | null;
@@ -134,6 +142,8 @@ export interface UpdateTaskPayload {
   status?: TaskStatus;
   due_date?: string | null;
   due_at?: string | null;
+  start_time?: string | null;
+  end_time?: string | null;
   recurrence?: RecurrenceRuleInput | null;
 }
 
@@ -199,6 +209,9 @@ export function useCreateTask() {
       void qc.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: ['courses'] });
       void qc.invalidateQueries({ queryKey: ['organisations'] });
+      void qc.invalidateQueries({ queryKey: ['habits'] });
+      void qc.invalidateQueries({ queryKey: ['calendar'] });
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }
@@ -216,6 +229,9 @@ export function useUpdateTask() {
       void qc.invalidateQueries({ queryKey: [...TASKS_QUERY_KEY, 'detail', vars.id] });
       void qc.invalidateQueries({ queryKey: ['goals'] });
       void qc.invalidateQueries({ queryKey: ['monthly-plans'] });
+      void qc.invalidateQueries({ queryKey: ['habits'] });
+      void qc.invalidateQueries({ queryKey: ['calendar'] });
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }
@@ -316,6 +332,9 @@ export function useCompleteTask() {
     onSettled: (_res, _err, id) => {
       void qc.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: [...TASKS_QUERY_KEY, 'detail', id] });
+      void qc.invalidateQueries({ queryKey: ['habits'] });
+      void qc.invalidateQueries({ queryKey: ['calendar'] });
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }
@@ -331,6 +350,9 @@ export function useReopenTask() {
     onSettled: (_res, _err, vars) => {
       void qc.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: [...TASKS_QUERY_KEY, 'detail', vars.id] });
+      void qc.invalidateQueries({ queryKey: ['habits'] });
+      void qc.invalidateQueries({ queryKey: ['calendar'] });
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }

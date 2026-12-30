@@ -31,6 +31,7 @@ import {
   useUpdateCalendarPreferences,
 } from '@/lib/api/calendar';
 import { cn } from '@/lib/utils';
+import { CalendarStatusButton } from './CalendarStatusButton';
 import { PersonalEventModal } from './PersonalEventModal';
 import { RecurringActionDialog } from './RecurringActionDialog';
 
@@ -739,29 +740,47 @@ export function CalendarPage() {
                 );
                 return (
                   <div key={iso} className="space-y-1 border-r border-subtle p-1.5">
-                    {allDayItems.slice(0, 4).map((item) =>
-                      item.is_recurring ? (
-                        <button
+                    {allDayItems.slice(0, 4).map((item) => {
+                      const canToggle =
+                        item.activity_type === 'habit_occurrence' ||
+                        (item.source_type === 'task' && item.activity_type === 'deadline_marker');
+                      return (
+                        <div
                           key={item.id}
-                          type="button"
-                          onClick={() => setRecurringActionItem(item)}
-                          className="flex w-full items-center gap-1 truncate rounded border-l-2 bg-canvas px-1.5 py-0.5 text-left text-[11px] font-medium text-ink hover:opacity-80"
+                          className="flex items-center gap-1 rounded border-l-2 bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink hover:opacity-90"
                           style={{ borderLeftColor: item.color_hex }}
                         >
-                          <Repeat className="h-2.5 w-2.5 shrink-0 text-burgundy" strokeWidth={1.75} />
-                          <span className="truncate">{item.title}</span>
-                        </button>
-                      ) : (
-                        <Link
-                          key={item.id}
-                          to={item.href}
-                          className="block truncate rounded border-l-2 bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-ink hover:opacity-80"
-                          style={{ borderLeftColor: item.color_hex }}
-                        >
-                          {item.title}
-                        </Link>
-                      ),
-                    )}
+                          {canToggle && <CalendarStatusButton item={item} compact />}
+                          {item.is_recurring ? (
+                            <button
+                              type="button"
+                              onClick={() => setRecurringActionItem(item)}
+                              className="flex min-w-0 flex-1 items-center gap-1 truncate text-left"
+                            >
+                              <Repeat className="h-2.5 w-2.5 shrink-0 text-burgundy" strokeWidth={1.75} />
+                              <span
+                                className={cn(
+                                  'truncate',
+                                  item.status === 'completed' && 'line-through opacity-70',
+                                )}
+                              >
+                                {item.title}
+                              </span>
+                            </button>
+                          ) : (
+                            <Link
+                              to={item.href}
+                              className={cn(
+                                'min-w-0 flex-1 truncate',
+                                item.status === 'completed' && 'line-through opacity-70',
+                              )}
+                            >
+                              {item.title}
+                            </Link>
+                          )}
+                        </div>
+                      );
+                    })}
                     {allDayItems.length > 4 && (
                       <button
                         type="button"
@@ -805,51 +824,65 @@ export function CalendarPage() {
                         : startMins + 45;
                       const topPx = ((startMins - 6 * 60) / 60) * 56;
                       const heightPx = Math.max(26, ((endMins - startMins) / 60) * 56);
+                      const canToggle =
+                        item.activity_type === 'habit_occurrence' ||
+                        (item.source_type === 'task' && item.activity_type === 'deadline_marker');
 
-                      return item.is_recurring ? (
-                        <button
+                      return (
+                        <div
                           key={item.id}
-                          type="button"
-                          onClick={() => setRecurringActionItem(item)}
                           style={{
                             top: `${topPx}px`,
                             height: `${heightPx}px`,
                             borderLeftColor: item.color_hex,
                             backgroundColor: `${item.color_hex}1E`,
                           }}
-                          className="absolute left-1 right-1 overflow-hidden rounded-md border-l-4 px-1.5 py-1 text-left transition-opacity hover:opacity-90"
+                          className="absolute left-1 right-1 flex items-start gap-1 overflow-hidden rounded-md border-l-4 px-1.5 py-1 text-left transition-opacity hover:opacity-90"
                         >
-                          <p className="flex items-center gap-1 font-mono text-[10px] font-semibold tabular-nums text-ink">
-                            <Repeat className="h-2.5 w-2.5 shrink-0 text-burgundy" strokeWidth={1.75} />
-                            <span>
-                              {item.start_time}
-                              {item.end_time ? `–${item.end_time}` : ''}
-                            </span>
-                          </p>
-                          <p className="truncate text-[11px] font-semibold text-ink">
-                            {item.title}
-                          </p>
-                        </button>
-                      ) : (
-                        <Link
-                          key={item.id}
-                          to={item.href}
-                          style={{
-                            top: `${topPx}px`,
-                            height: `${heightPx}px`,
-                            borderLeftColor: item.color_hex,
-                            backgroundColor: `${item.color_hex}1E`,
-                          }}
-                          className="absolute left-1 right-1 overflow-hidden rounded-md border-l-4 px-1.5 py-1 text-left transition-opacity hover:opacity-90"
-                        >
-                          <p className="font-mono text-[10px] font-semibold tabular-nums text-ink">
-                            {item.start_time}
-                            {item.end_time ? `–${item.end_time}` : ''}
-                          </p>
-                          <p className="truncate text-[11px] font-semibold text-ink">
-                            {item.title}
-                          </p>
-                        </Link>
+                          {canToggle && (
+                            <div className="pt-0.5">
+                              <CalendarStatusButton item={item} compact />
+                            </div>
+                          )}
+                          {item.is_recurring ? (
+                            <button
+                              type="button"
+                              onClick={() => setRecurringActionItem(item)}
+                              className="min-w-0 flex-1 text-left"
+                            >
+                              <p className="flex items-center gap-1 font-mono text-[10px] font-semibold tabular-nums text-ink">
+                                <Repeat className="h-2.5 w-2.5 shrink-0 text-burgundy" strokeWidth={1.75} />
+                                <span>
+                                  {item.start_time}
+                                  {item.end_time ? `–${item.end_time}` : ''}
+                                </span>
+                              </p>
+                              <p
+                                className={cn(
+                                  'truncate text-[11px] font-semibold text-ink',
+                                  item.status === 'completed' && 'line-through opacity-70',
+                                )}
+                              >
+                                {item.title}
+                              </p>
+                            </button>
+                          ) : (
+                            <Link to={item.href} className="min-w-0 flex-1">
+                              <p className="font-mono text-[10px] font-semibold tabular-nums text-ink">
+                                {item.start_time}
+                                {item.end_time ? `–${item.end_time}` : ''}
+                              </p>
+                              <p
+                                className={cn(
+                                  'truncate text-[11px] font-semibold text-ink',
+                                  item.status === 'completed' && 'line-through opacity-70',
+                                )}
+                              >
+                                {item.title}
+                              </p>
+                            </Link>
+                          )}
+                        </div>
                       );
                     })}
                   </div>
@@ -884,6 +917,9 @@ export function CalendarPage() {
             ) : (
               <div className="space-y-2.5">
                 {items.map((item) => {
+                  const canToggle =
+                    item.activity_type === 'habit_occurrence' ||
+                    (item.source_type === 'task' && item.activity_type === 'deadline_marker');
                   const content = (
                     <>
                       <div className="flex min-w-0 items-start gap-3">
@@ -904,7 +940,14 @@ export function CalendarPage() {
                                 </span>
                               )}
                             </span>
-                            <p className="font-semibold text-ink">{item.title}</p>
+                            <p
+                              className={cn(
+                                'font-semibold text-ink',
+                                item.status === 'completed' && 'line-through opacity-75',
+                              )}
+                            >
+                              {item.title}
+                            </p>
                             {item.is_recurring && (
                               <Badge variant="outline" className="gap-1 text-[10px] text-burgundy">
                                 <Repeat className="h-2.5 w-2.5" strokeWidth={1.75} />
@@ -923,9 +966,15 @@ export function CalendarPage() {
                           </div>
                         </div>
                       </div>
-                      <Badge variant="outline" className="shrink-0 capitalize">
-                        {item.status.replace('_', ' ')}
-                      </Badge>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {canToggle ? (
+                          <CalendarStatusButton item={item} />
+                        ) : (
+                          <Badge variant="outline" className="shrink-0 capitalize">
+                            {item.status.replace('_', ' ')}
+                          </Badge>
+                        )}
+                      </div>
                     </>
                   );
 

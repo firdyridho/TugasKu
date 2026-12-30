@@ -23,6 +23,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { RecurrenceFields } from '@/components/common/RecurrenceFields';
 import { useCategories } from '@/lib/api/categories';
 import { useGoalDetail, useGoals } from '@/lib/api/goals';
+import { useHabits } from '@/lib/api/habits';
 import { DEFAULT_RECURRENCE_INPUT, type RecurrenceRuleInput } from '@/lib/api/recurrence';
 import { useCreateTask, type TaskPriority } from '@/lib/api/tasks';
 import { ApiError } from '@/lib/api/client';
@@ -44,6 +45,7 @@ export function QuickAddDialog({
 }: QuickAddDialogProps) {
   const { data: categories = [] } = useCategories(false);
   const { data: goals = [] } = useGoals({ includeArchived: false });
+  const { data: habits = [] } = useHabits(false);
   const createTask = useCreateTask();
 
   const [mode, setMode] = React.useState<'inbox' | 'todo'>(defaultMode);
@@ -51,12 +53,15 @@ export function QuickAddDialog({
   const [categoryId, setCategoryId] = React.useState<string>('none');
   const [goalId, setGoalId] = React.useState<string>('none');
   const [milestoneId, setMilestoneId] = React.useState<string>('none');
+  const [habitId, setHabitId] = React.useState<string>('none');
   const [priority, setPriority] = React.useState<TaskPriority>('medium');
   const [deadlineMode, setDeadlineMode] = React.useState<DeadlineMode>(
     defaultDueDate ? 'date' : 'none',
   );
   const [dueDate, setDueDate] = React.useState(defaultDueDate);
   const [dueDatetime, setDueDatetime] = React.useState('');
+  const [startTime, setStartTime] = React.useState('');
+  const [endTime, setEndTime] = React.useState('');
   const [submissionLocation, setSubmissionLocation] = React.useState('');
   const [description, setDescription] = React.useState('');
   const [recurrenceEnabled, setRecurrenceEnabled] = React.useState(false);
@@ -74,10 +79,13 @@ export function QuickAddDialog({
       setCategoryId('none');
       setGoalId('none');
       setMilestoneId('none');
+      setHabitId('none');
       setPriority('medium');
       setDeadlineMode(defaultDueDate ? 'date' : 'none');
       setDueDate(defaultDueDate);
       setDueDatetime('');
+      setStartTime('');
+      setEndTime('');
       setSubmissionLocation('');
       setDescription('');
       setRecurrenceEnabled(false);
@@ -98,6 +106,15 @@ export function QuickAddDialog({
       parsedDueAt = new Date(dueDatetime).toISOString();
     }
 
+    if ((startTime && !endTime) || (!startTime && endTime)) {
+      toast.error('Isi jam mulai dan jam selesai secara berpasangan.');
+      return;
+    }
+    if (startTime && endTime && endTime <= startTime) {
+      toast.error('Jam selesai harus lebih akhir dari jam mulai.');
+      return;
+    }
+
     try {
       await createTask.mutateAsync({
         title: trimmedTitle,
@@ -105,9 +122,12 @@ export function QuickAddDialog({
         category_id: categoryId !== 'none' ? categoryId : null,
         goal_id: goalId !== 'none' ? goalId : null,
         milestone_id: goalId !== 'none' && milestoneId !== 'none' ? milestoneId : null,
+        habit_id: mode === 'todo' && habitId !== 'none' ? habitId : null,
         priority,
         due_date: parsedDueDate,
         due_at: parsedDueAt,
+        start_time: startTime || null,
+        end_time: endTime || null,
         submission_location: submissionLocation.trim() || null,
         description: description.trim() || null,
         recurrence:
@@ -260,10 +280,57 @@ export function QuickAddDialog({
                 onChange={(e) => setDueDatetime(e.target.value)}
               />
             )}
+
+            <div className="grid gap-3 pt-1 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="quick_start_time" className="text-xs text-ink-secondary">
+                  Jam Mulai (Opsional)
+                </Label>
+                <Input
+                  id="quick_start_time"
+                  type="time"
+                  value={startTime}
+                  onChange={(e) => setStartTime(e.target.value)}
+                  className="font-mono tabular-nums"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="quick_end_time" className="text-xs text-ink-secondary">
+                  Jam Selesai (Opsional)
+                </Label>
+                <Input
+                  id="quick_end_time"
+                  type="time"
+                  value={endTime}
+                  onChange={(e) => setEndTime(e.target.value)}
+                  className="font-mono tabular-nums"
+                />
+              </div>
+            </div>
+            <p className="text-[11px] text-ink-secondary">
+              Punya jam → masuk grid jam Kalender; tanpa jam → masuk baris Seharian.
+            </p>
           </div>
 
           {mode === 'todo' && (
             <>
+              <div className="space-y-1.5">
+                <Label>Tautkan ke Habit (Opsional)</Label>
+                <Select value={habitId} onValueChange={setHabitId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Pilih kebiasaan" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Tanpa Habit Tertaut</SelectItem>
+                    {habits.map((h) => (
+                      <SelectItem key={h.id} value={h.id}>
+                        {h.title}
+                        {h.start_time && h.end_time ? ` (${h.start_time}–${h.end_time})` : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label>Tautkan Goal (Opsional)</Label>
